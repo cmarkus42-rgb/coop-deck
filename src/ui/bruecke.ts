@@ -1,7 +1,10 @@
 /** Typen und Zugang zur Hülle. Die Oberfläche kennt den Kern nur über diese Brücke. */
+import type { KonnektorAngabe, Verknuepfung } from '../core/konnektor'
 
-export interface Projekt { id: string; pfad: string; name: string; favorit: boolean; ausgeblendet: boolean; zuletzt: number; cli: string; autostart: 'neu' | 'fortsetzen' | 'nein'; hatCoop: boolean }
-export interface Artefakt { id: string; titel: string; typ: string; adresse: string; url?: string; quelle?: string }
+export interface ProjektMeta { veroeffentlichung: 'privat' | 'vorbereitet' | 'veroeffentlicht'; lizenz?: string; ort?: string; grundregel: boolean }
+export interface WeitererOrdner { pfad: string; rolle: 'lesen' | 'schreiben'; beschreibung?: string; da?: boolean }
+export interface Projekt { id: string; pfad: string; name: string; favorit: boolean; ausgeblendet: boolean; zuletzt: number; cli: string; autostart: 'neu' | 'fortsetzen' | 'nein'; hatCoop: boolean; meta: ProjektMeta; ordner: WeitererOrdner[]; ordnerOffen?: boolean }
+export interface Artefakt { id: string; titel: string; typ: string; adresse: string; url?: string; quelle?: string; konnektor?: KonnektorAngabe }
 export interface Sitzung { id: string; projektId: string; art: 'cli' | 'terminal'; cli: string | null; titel: string; zweck?: string; roadmap?: { artefakt: string; punkt: string }; erstellt: number; aktiv: number; zustand: 'arbeitet' | 'ruhig' | 'wartet' | 'beendet'; achtung?: 'fertig' | 'wartet'; ergebnis?: string; schlange?: number; frei?: boolean }
 export interface Dienst { name: string; url: string; start: string; gemeinsam: boolean; zweck: string; hilfe: string; kennung: string; laeuft: boolean; freigegeben: boolean; vonUns: boolean }
 export interface Bezug { ref?: string; label?: string; selektor?: string; inhalt?: string; datei?: string; zeile?: number; kontext?: unknown; unsicher: boolean }
@@ -17,9 +20,9 @@ export interface TelegramLage { an: boolean; tokenDa: boolean; tokenGueltig: boo
 export interface Cli { id: string; name: string; da: boolean; fortsetzenGenau: boolean }
 export interface Typ { id: string; name: string; zweck: string }
 export interface Raum { projekt: Projekt; artefakte: Artefakt[]; sitzungen: Sitzung[]; dienste: Dienst[]; hinweise: Hinweis[]; layout: Layout | null }
-export interface Layout { reiter: { art: string; id?: string; adresse?: string; titel?: string }[]; aktiv?: string; teilung?: number; sicht?: Sicht; leisteZu?: boolean }
+export interface Layout { reiter: { art: string; id?: string; adresse?: string; titel?: string }[]; aktiv?: string; teilung?: number; sicht?: Sicht; leisteZu?: boolean; verknuepfungen?: Record<string, Verknuepfung> }
 export type Sicht = 'beide' | 'links' | 'rechts'
-export interface Zustand { projekte: Projekt[]; clis: Cli[]; typen: Typ[]; basis: string; token: string; startfehler: string[]; einstellungen: { thema: 'dunkel' | 'hell'; letztesProjekt?: string; alleProjekteOffen?: boolean }; kern: { ohneRueckfragen: boolean; name: string; sprache?: Sprache; anzeigesprache: 'de' | 'en' }; wurzeln: string[] }
+export interface Zustand { projekte: Projekt[]; clis: Cli[]; typen: Typ[]; basis: string; token: string; startfehler: string[]; einstellungen: { thema: 'dunkel' | 'daemmer' | 'hell'; letztesProjekt?: string; alleProjekteOffen?: boolean; terminalSchrift?: number }; kern: { ohneRueckfragen: boolean; name: string; sprache?: Sprache; anzeigesprache: 'de' | 'en' }; wurzeln: string[] }
 
 interface Bruecke {
   ruf(name: string, ...args: unknown[]): Promise<unknown>

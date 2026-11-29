@@ -10,7 +10,7 @@ Im **{{ui.eingang}}** steht alles, was auf dich wartet, über alle Projekte hinw
 | **{{ui.eingang.art.sitzung}}** | Eine Session ist fertig oder wartet auf eine Freigabe. | **{{ui.eingang.hin}}** |
 | **{{ui.eingang.art.hinweis}}** | Die Session weist auf etwas hin, oft mit einer Stelle im Artefakt. | Ansehen, dann **{{ui.eingang.gesehen}}** |
 | **{{ui.eingang.art.schlange}}** | Aufträge warten, bis die Session Eingabe annimmt. | Warten oder **{{ui.eingang.jetzt}}** |
-| **{{ui.eingang.art.anfrage}}** | Die Session hat Fotos oder Ton vom Handy angefordert. | Am Handy liefern, siehe [Handy und Tablet](06-handy-und-tablet.md) |
+| **{{ui.eingang.art.anfrage}}** | Die Session hat Fotos oder Ton vom Handy angefordert. | Am Handy liefern, siehe [Handy und Tablet](06-handy-und-tablet.md), oder **{{ui.eingang.zurueckziehen}}**, wenn nichts kommt; die Session erfährt es |
 | **{{ui.eingang.art.lieferung}}** | Vom Handy ist etwas gekommen, das noch keine Session abgeholt hat. | Ansehen |
 | **{{ui.eingang.art.dienst}}** | Ein Dienst soll allen Projekten angeboten werden und braucht deine Bestätigung. | **{{ui.eingang.pruefen}}** |
 

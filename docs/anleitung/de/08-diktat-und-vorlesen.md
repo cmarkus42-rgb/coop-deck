@@ -15,7 +15,7 @@ Voraussetzung sind `whisper-cli` und `ffmpeg` im Suchpfad und ein Whisper-Modell
 
 ## Vorlesen
 
-Unter **Sprache und Fernbedienung** schaltest du das Vorlesen ein. Vorgelesen werden Hinweise und Fragen der Session, die du gerade vor dir hast, und alles, was eine Session mit `coop melden` meldet.
+Unter **Sprache und Fernbedienung** schaltest du das Vorlesen ein und aus; der Haken wirkt sofort, eine laufende Ansage bricht beim Ausschalten ab. Vorgelesen werden Hinweise und Fragen der Session, die du gerade vor dir hast, und alles, was eine Session mit `coop melden` meldet.
 
 - Ohne weitere Angabe spricht die Stimme des Systems (`say` unter macOS, `espeak-ng` unter Linux).
 - Für eine Piper-Stimme trägst du den Pfad einer `.onnx`-Datei ein. Liegt neben dem Modell eine Aussprachetabelle, wird sie benutzt.

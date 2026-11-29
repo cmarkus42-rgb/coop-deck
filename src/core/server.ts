@@ -11,6 +11,8 @@ import { APP_ROOT, BIN, TYPEN, VERBINDUNG, ensureDir, innerhalb, writeFileAtomic
 import type { Deck } from './deck'
 import * as rm from './roadmap'
 import * as wt from './weitere'
+import * as ds from './design'
+import { metaRegeln } from './projekte'
 import { readJson, nutzer } from './basis'
 import { t, sprache, typTexte, gebiet } from '../texte'
 
@@ -18,7 +20,7 @@ const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.md': 'text/plain; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
-  '.gif': 'image/gif', '.webp': 'image/webp', '.pdf': 'application/pdf', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg',
+  '.gif': 'image/gif', '.webp': 'image/webp', '.pdf': 'application/pdf', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.otf': 'font/otf', '.mp3': 'audio/mpeg',
   '.wav': 'audio/wav', '.mp4': 'video/mp4', '.stl': 'model/stl', '.csv': 'text/csv; charset=utf-8',
 }
 
@@ -142,7 +144,7 @@ async function handle(deck: Deck, sse: Map<string, Set<http.ServerResponse>>, re
     res.setHeader('access-control-allow-origin', '*')
     const rest = teile.slice(1).join('/')
     // Texte der Typseiten in der gewählten Sprache (UI-09); `coop.t` in `/lib/coop.js` liest sie.
-    if (rest === 'texte.js') return senden(res, 200, `window.COOP_TEXTE = ${JSON.stringify({ sprache: sprache(), gebiet: gebiet(), texte: typTexte() }).replace(/</g, '\\u003c')};\n`, MIME['.js'])
+    if (rest === 'texte.js') return senden(res, 200, `window.COOP_TEXTE = ${JSON.stringify({ sprache: sprache(), gebiet: gebiet(), texte: typTexte(), dunkel: deck.dunkelThema }).replace(/</g, '\\u003c')};\n`, MIME['.js'])
     if (rest === 'marked.js') return datei(res, path.join(APP_ROOT, 'node_modules', 'marked', 'lib', 'marked.umd.js'), '')
     if (teile[1] === 'fonts') {
       const name = path.basename(teile[2] ?? '')
@@ -153,6 +155,15 @@ async function handle(deck: Deck, sse: Map<string, Set<http.ServerResponse>>, re
 
   // Fremder Inhalt aus dem Projekt: eigene Kennung im Pfad, kein Cookie, abgeschottet.
   if (teile[0] === 'u' && methode === 'GET') {
+    // Dateien eines Designsystems (R-36): eigene Kennung je System, abgeschottet wie Projektinhalt.
+    if (teile[2] === 'd') {
+      const sy = ds.holen(deck.designOrdner(), teile[3])
+      if (!sy || !sicherGleich(String(teile[1]), deck.designKennung(sy.id))) return senden(res, 403, t('server.keinZugriff'))
+      const ziel = ds.datei(sy, teile.slice(4).join('/') || 'README.md')
+      // Schriften lädt eine abgeschottete Vorschau aus leerer Herkunft: ohne diese Freigabe blieben sie aus.
+      if (ziel && /\.(ttf|otf|woff2?)$/i.test(ziel)) res.setHeader('access-control-allow-origin', '*')
+      return datei(res, ziel, cspFremd(deck))
+    }
     const [, kennung, , pid, art, ...rest] = teile
     const p = pid ? deck.projekte.get(pid) : null
     if (!p || teile[2] !== 'p' || !sicherGleich(String(kennung), leseKennung(deck, p.id))) return senden(res, 403, t('server.keinZugriff'))
@@ -266,7 +277,22 @@ async function handle(deck: Deck, sse: Map<string, Set<http.ServerResponse>>, re
       }
       const sitzungen = deck.sitzungen.liste(p.id).filter((s) => s.roadmap?.artefakt === a.id)
         .map((s) => ({ id: s.id, titel: s.titel, zustand: s.zustand, punkt: s.roadmap!.punkt, ergebnis: s.ergebnis }))
-      return json(res, 200, { artefakt: a, daten, datenPfad: pfad ? path.relative(p.pfad, pfad) : null, projekt: { id: p.id, name: p.name }, nutzer: nutzer(), fehler, sitzungen, ungemeldet: a.typ === 'roadmap' ? deck.aenderungenOffen(p.id, a.id) : null, fremdBasis: `${fremdBasis(deck, p.id)}/a/${a.id}/` })
+      let design: unknown = undefined
+      if (a.typ === 'designsystem') {
+        const sy = deck.designZu(p, a)
+        if (!sy) fehler.push(deck.designOrdner().length ? t('design.unbekannt', { system: String(readJson<{ system?: unknown }>(pfad ?? '', {}).system ?? ''), liste: deck.designsysteme().map((x) => x.id).join(', ') || '—' }) : t('design.keinOrdner'))
+        else {
+          const lies = (rel: string) => { const f = ds.datei(sy, rel); try { return f ? fs.readFileSync(f, 'utf-8') : '' } catch { return '' } }
+          let tokens: unknown = null
+          try { tokens = JSON.parse(lies('tokens.json')) } catch (e) { fehler.push(t('daten.keinJson', { grund: (e as Error).message })) }
+          design = {
+            id: sy.id, name: sy.name, version: sy.version, pfad: sy.pfad, dateien: sy.dateien, tokens, readme: lies('README.md'),
+            bausteine: sy.bausteine.map((b) => ({ ...b, text: b.readme ? lies(`components/${b.name}/README.md`) : '', vorschau: b.vorschau ? deck.designUrl(sy.id, `components/${encodeURIComponent(b.name)}/preview.html`) : null })),
+            basis: deck.designUrl(sy.id), projekte: deck.designNutzer(sy.id),
+          }
+        }
+      }
+      return json(res, 200, { artefakt: a, daten, design, datenPfad: pfad ? path.relative(p.pfad, pfad) : null, projekt: { id: p.id, name: p.name, ...(a.typ === 'projektblatt' ? { meta: p.meta, regeln: metaRegeln(p.meta), ordner: p.ordner.length } : {}) }, nutzer: nutzer(), fehler, sitzungen, ungemeldet: a.typ === 'roadmap' ? deck.aenderungenOffen(p.id, a.id) : null, fremdBasis: `${fremdBasis(deck, p.id)}/a/${a.id}/` })
     }
     if (methode === 'PUT' && rest[1] === 'daten') {
       const fehler = deck.datenSchreiben(p, a, await koerper(req))

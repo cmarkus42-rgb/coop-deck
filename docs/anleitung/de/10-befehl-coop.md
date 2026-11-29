@@ -8,7 +8,9 @@ Mit `coop` bedient eine Session das Deck. Der Befehl liegt in jeder Session des 
 coop — Verbindung einer Session zum Coop Deck
 
   coop artefakt liste
-  coop artefakt neu <typ> "<titel>" [--quelle <datei>] [--url <adresse>]
+  coop artefakt neu <typ> "<titel>" [--quelle <datei>] [--url <adresse>] [--system <kennung>]
+  coop artefakt loesen <id>                    Designsystem vom Projekt lösen
+  coop design liste                            Designsysteme in den Sammelordnern
   coop artefakt import <datei.html> "<titel>" [--herkunft <adresse>]
   coop zeigen <artefakt|datei|adresse> [--ref <bezug>]
   coop hinweis "<text>" [--artefakt <id>] [--ref <bezug>]
@@ -17,9 +19,11 @@ coop — Verbindung einer Session zum Coop Deck
   coop frage zurueck <frage-id>                Frage zurückziehen, wenn sie sich erledigt hat
   coop melden "<text>"                         Ergebnis melden: Telegram, sonst Mitteilung am Rechner
   coop dienst liste | starte <name>            Dienste des Projekts und gemeinsame Dienste des Rechners
+  coop inhalt [neu]                            Inhaltsverzeichnisse der Projektordner: Pfade, oder frisch erzeugen
   coop anfordern "<titel>" [--text "…"] [--art foto|ton|beides] [--warten]     Fotos oder Ton vom Handy
   coop anfrage liste | zeige <kennung> | erledigt <kennung>
   coop bild <artefakt|datei|adresse> [--breite 1280] [--hoehe 900]
+  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|day]   das Deck selbst
   coop roadmap liste | zeige <R-n> | status <R-n> <offen|in-arbeit|pruefen|erledigt|verworfen> [--notiz "…"]
   coop roadmap neu "<titel>" [--meilenstein <id>] [--beschreibung "…"] [--abnahme "…"]…
   coop roadmap notiz <R-n> "<text>"            (alle roadmap-Befehle: [--artefakt <id>])

@@ -129,6 +129,13 @@ export interface NeueRueckmeldung {
   bildPng?: Buffer
 }
 
+/** Neue Kennung aus Sekunde und Zufall, die im Ordner noch frei ist: zwei Einträge in derselben Sekunde überschreiben sich nicht. */
+function freieKennung(d: string): string {
+  let k = `${stempel()}-${id(3)}`
+  while (fs.existsSync(path.join(d, `${k}.json`))) k = `${stempel()}-${id(3)}`
+  return k
+}
+
 export function rueckmeldungAnlegen(projektPfad: string, n: NeueRueckmeldung): { r: Rueckmeldung; md: string; json: string; bild?: string } {
   const d = dir(projektPfad, 'rueckmeldungen')
   ensureDir(d)
@@ -164,7 +171,7 @@ export function rueckmeldungAendern(projektPfad: string, rid: string, patch: Par
 
 export function hinweisAnlegen(projektPfad: string, h: Omit<Hinweis, 'format' | 'id' | 'zeit'>): Hinweis {
   const d = dir(projektPfad, 'hinweise')
-  const hid = `${stempel()}-${id(3)}`
+  const hid = freieKennung(d)
   const voll: Hinweis = { format: 1, id: hid, zeit: new Date().toISOString(), ...h }
   writeJson(path.join(d, `${hid}.json`), voll)
   return voll
@@ -184,7 +191,7 @@ export function hinweisGesehen(projektPfad: string, hid: string): void {
 
 export function frageAnlegen(projektPfad: string, f: Omit<Frage, 'format' | 'id' | 'zeit'>): { frage: Frage; datei: string } {
   const d = dir(projektPfad, 'fragen')
-  const fid = `${stempel()}-${id(3)}`
+  const fid = freieKennung(d)
   const voll: Frage = { format: 1, id: fid, zeit: new Date().toISOString(), ...f }
   const datei = path.join(d, `${fid}.json`)
   writeJson(datei, voll)
@@ -294,7 +301,7 @@ export function anfrageOrdner(projektPfad: string, aid: string): string {
 }
 
 export function anfrageAnlegen(projektPfad: string, a: Pick<Anfrage, 'von' | 'titel'> & Partial<Pick<Anfrage, 'an' | 'text' | 'art' | 'wartend'>>): { anfrage: Anfrage; datei: string } {
-  const aid = `${stempel()}-${id(3)}`
+  const aid = freieKennung(dir(projektPfad, 'anfragen'))
   const voll: Anfrage = { format: 1, id: aid, zeit: new Date().toISOString(), von: a.von, an: a.an, titel: kurz(a.titel.trim(), 160), text: a.text?.trim() || undefined, art: a.art ?? 'foto', status: 'offen', wartend: a.wartend || undefined, dateien: [] }
   ensureDir(dir(projektPfad, 'anfragen'))
   const datei = anfrageDatei(projektPfad, aid)

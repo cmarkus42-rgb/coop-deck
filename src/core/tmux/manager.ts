@@ -165,9 +165,11 @@ export class TmuxClient {
       stdio: ['pipe', 'pipe', 'pipe'],
       env: umgebung({ TERM: 'xterm-256color' }),
     })
-    const decoder = new StringDecoder('utf-8')
     this.parser.onEvent((e) => this.handle(e))
-    this.proc.stdout?.on('data', (c: Buffer) => this.parser.feed(decoder.write(c)))
+    // Als latin1, ein Zeichen je Byte: tmux schneidet rohes UTF-8 in %output mitten im Zeichen und
+    // schließt die Zeile. Ein Decoder vor dem Zerlegen in Zeilen machte daraus Ersatzzeichen, die zwei
+    // Spalten statt einer belegen; die Ausgabe der CLI verrutschte. Zu Text wird erst hinter dem Parser.
+    this.proc.stdout?.on('data', (c: Buffer) => this.parser.feed(c.toString('latin1')))
     this.proc.stderr?.on('data', () => undefined)
     this.proc.on('exit', () => this.finish())
     this.proc.on('error', () => this.finish())
@@ -196,7 +198,7 @@ export class TmuxClient {
         this.current = this.inOwnBlock ? (this.waiters.shift() ?? null) : null
         break
       case 'block-line':
-        if (this.inOwnBlock) this.current?.lines.push(e.text)
+        if (this.inOwnBlock) this.current?.lines.push(Buffer.from(e.text, 'latin1').toString('utf-8'))
         break
       case 'end':
       case 'error': {

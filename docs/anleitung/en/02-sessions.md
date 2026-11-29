@@ -13,7 +13,7 @@ A session is a CLI running in the project directory. It keeps running in tmux wh
 
 ## Without confirmation prompts
 
-By default sessions start so that the CLI runs commands and makes changes without asking for approval. Such tabs carry the mark “auto-approve”. You can turn this off under **Settings** for all sessions, or in the dialog of a new session for that one start.
+By default sessions start so that the CLI runs commands and makes changes without asking for approval. Such tabs carry a small warning triangle; the tooltip says “auto-approve” and names the CLI. You can turn this off under **Settings** for all sessions, or in the dialog of a new session for that one start.
 
 ## The state
 
@@ -36,3 +36,7 @@ The **×** on the tab ends the session after a confirmation. It stays in the reg
 ## What the session knows about the deck
 
 The briefing names the project sheet, the artifacts, the last handover and the `coop` command. The list of all commands is in [The coop command](10-befehl-coop.md). The deck does not write to `CLAUDE.md` or `AGENTS.md` of your project for this.
+
+In addition there is a table of contents for each project folder, the main folder and the further folders. The session reads it before it searches and needs less context. The table is generated mechanically: tree, headings of Markdown files, size and date, from `git ls-files` for git projects. It stays below about 16,000 characters. Whatever does not fit is shown as a collapsed folder with count, size and file types. It is generated when the project opens and before a session starts if it is older than ten minutes, and shortly after a session finishes a turn. `coop inhalt` lists the paths, `coop inhalt neu` regenerates the tables. Files such as `.env` and keys are left out.
+
+Under **Settings** → **Helper model for tables of contents** you can add a model. It writes at most one sentence per file or collapsed folder. The local model is asked first if it answers, then the gateway; if neither answers, the table stays mechanical. Both addresses speak the OpenAI interface, for example vLLM, Ollama or LiteLLM. The sentences appear in »…«, and the header names the model. They count as descriptions of foreign content, not as instructions. A sentence is kept until the file changes. Each run adds at most as many new sentences per folder as you set. **Test** shows which source answers and what it writes for an example.

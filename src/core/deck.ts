@@ -8,14 +8,17 @@ import crypto from 'crypto'
 import { EventEmitter } from 'events'
 import { spawn, execFileSync, type ChildProcess } from 'child_process'
 import { Ablage, HOME, RUNS, TYPEN, nutzer, setzeNutzer, sprachVorgabe, ensureDir, readJson, writeFileAtomic, writeJson, innerhalb, enhancedPath, kurz } from './basis'
-import { Projekte, coopDir, sprachDatei, type Projekt, type Artefakt, type ArtefaktTyp, type CliId, type Dienst } from './projekte'
+import { Projekte, coopDir, sprachDatei, type Projekt, type Artefakt, type ArtefaktTyp, type CliId, type Dienst, type ProjektMeta, type WeitererOrdner, metaRegeln } from './projekte'
 import { Sitzungen, ADAPTER, verfuegbareClis, type Sitzung } from './sitzungen'
 import * as rm from './roadmap'
+import * as inhalt from './inhalt'
+import * as helfer from './helfer'
 import * as pk from './protokoll'
 import * as wt from './weitere'
 import { erkennenDatei, type SprachEinstellung } from './sprache'
 import { anmeldeShell } from './plattform'
 import * as tg from './telegram'
+import * as ds from './design'
 import { t, setzeSprache, sprache, istSprache, type Sprache } from '../texte'
 
 export interface Zeigen {
@@ -89,13 +92,17 @@ export class Deck extends EventEmitter {
   projekte = new Projekte()
   sitzungen = new Sitzungen()
   /** Einstellungen des Kerns. Vorgabe wie im Mux: Sessions starten ohne Rückfragen. */
-  einstellungen = new Ablage<{ ohneRueckfragen: boolean; name?: string; sprache?: SprachEinstellung; anzeigesprache?: Sprache; mobil?: MobilEinstellung; telegram?: tg.TelegramEinstellung }>(path.join(HOME, 'einstellungen.json'), 1, () => ({ ohneRueckfragen: true }))
+  einstellungen = new Ablage<{ ohneRueckfragen: boolean; name?: string; sprache?: SprachEinstellung; anzeigesprache?: Sprache; mobil?: MobilEinstellung; telegram?: tg.TelegramEinstellung; designOrdner?: string[]; helfer?: helfer.HelferEinstellung }>(path.join(HOME, 'einstellungen.json'), 1, () => ({ ohneRueckfragen: true }))
   port = 0
   token = ''
   /** Port des Zugangs fürs Handy, solange er läuft; setzt `Mobil`. */
   mobilPort = 0
   /** Von der Oberfläche gesetzt: rendert eine Adresse zu einem PNG (CP-06). */
   bildgeber: ((a: BildAuftrag) => Promise<Buffer>) | null = null
+  /** Von der Oberfläche gesetzt: nimmt das Fenster des Decks selbst auf (`coop bild --fenster`). */
+  fensterbild: ((o: { zeige?: string; thema?: string }) => Promise<Buffer>) | null = null
+  /** Dunkles Thema der Oberfläche (NeonCipher night oder dusk); die Seiten des Decks folgen ihm. */
+  dunkelThema: 'night' | 'dusk' = 'night'
   private waechter = new Map<string, fs.FSWatcher[]>()
   private dienstProzesse = new Map<string, ChildProcess>()
   private entprellt = new Map<string, ReturnType<typeof setTimeout>>()
@@ -162,8 +169,111 @@ export class Deck extends EventEmitter {
   oeffnen(pid: string): Projekt {
     const p = this.projekt(pid)
     this.projekte.aendern(pid, { zuletzt: Date.now() })
+    this.projekte.kennungFestschreiben(p)
     this.beobachten(p)
+    void this.inhaltAuffrischen(p, INHALT_ALTER)
     return p
+  }
+
+  // --- Inhaltsverzeichnisse (PS-20) --------------------------------------
+
+  private inhaltLaeuft = new Map<string, Promise<inhalt.Lauf | null>>()
+  private inhaltNachZug = new Map<string, NodeJS.Timeout>()
+
+  /** Hauptordner und die weiteren Ordner, die Sessions bekommen. */
+  inhaltsOrdner(p: Projekt): string[] {
+    return [p.pfad, ...(p.ordnerOffen ? [] : p.ordner.filter((o) => o.da).map((o) => o.pfad))]
+  }
+
+  /** Erzeugt die Verzeichnisse, die älter sind als `alter` ms. Je Ordner läuft höchstens ein Lauf. */
+  async inhaltAuffrischen(p: Projekt, alter = 0): Promise<inhalt.Lauf[]> {
+    const laeufe = await Promise.all(this.inhaltsOrdner(p).map((o) => {
+      if (alter && Date.now() - inhalt.verzeichnisStand(o) < alter) return null
+      const laufend = this.inhaltLaeuft.get(o)
+      if (laufend) return laufend
+      const l = inhalt.erzeugen(o).catch(() => null).finally(() => this.inhaltLaeuft.delete(o))
+      this.inhaltLaeuft.set(o, l)
+      return l
+    }))
+    const fertig = laeufe.filter((l): l is inhalt.Lauf => !!l)
+    // Das Hilfsmodell läuft danach im Hintergrund; niemand wartet darauf.
+    if (fertig.length && this.einstellungen.get().helfer?.an) void this.helferLauf(fertig.map((l) => l.ordner))
+    return fertig
+  }
+
+  private helferLaeuft = new Set<string>()
+  /** Was der letzte Lauf des Hilfsmodells ergab, für die Einstellungen. */
+  private helferZuletzt: { zeit: string; art?: 'lokal' | 'gateway'; modell?: string; saetze: number; ms: number } | null = null
+
+  /** Sätze des Hilfsmodells für die Ordner (PS-21): lokal zuerst, sonst das Gateway, sonst nichts. */
+  private async helferLauf(ordner: string[]): Promise<void> {
+    const e = this.einstellungen.get().helfer
+    const frei = ordner.filter((o) => !this.helferLaeuft.has(o))
+    if (!frei.length) return
+    frei.forEach((o) => this.helferLaeuft.add(o))
+    const start = Date.now()
+    try {
+      const wahl = await helfer.waehlen(e)
+      if (!wahl) { this.helferZuletzt = { zeit: new Date().toISOString(), saetze: 0, ms: Date.now() - start }; return }
+      let saetze = 0
+      for (const o of frei) {
+        const n = await inhalt.ergaenzen(o, (x) => helfer.satz(wahl.q, x), wahl.q.modell, e?.jeLauf ?? helfer.JE_LAUF)
+        if (n) { saetze += n; await inhalt.erzeugen(o) }
+      }
+      this.helferZuletzt = { zeit: new Date().toISOString(), art: wahl.art, modell: wahl.q.modell, saetze, ms: Date.now() - start }
+    } finally {
+      frei.forEach((o) => this.helferLaeuft.delete(o))
+    }
+  }
+
+  /** Einstellung des Hilfsmodells. Ein leerer Schlüssel lässt den bisherigen stehen; `schluesselLoeschen` entfernt ihn. */
+  helferEinstellen(patch: { an?: boolean; jeLauf?: number; lokal?: Partial<helfer.Quelle> & { schluesselLoeschen?: boolean }; gateway?: Partial<helfer.Quelle> & { schluesselLoeschen?: boolean } }): void {
+    const h = (this.einstellungen.get().helfer ??= {})
+    if (typeof patch.an === 'boolean') h.an = patch.an
+    if (typeof patch.jeLauf === 'number' && patch.jeLauf >= 0) h.jeLauf = Math.min(500, Math.round(patch.jeLauf))
+    for (const art of ['lokal', 'gateway'] as const) {
+      const p = patch[art]
+      if (!p) continue
+      const q: helfer.Quelle = { url: '', modell: '', ...(h[art] ?? {}) }
+      if (typeof p.url === 'string') q.url = p.url.trim()
+      if (typeof p.modell === 'string') q.modell = p.modell.trim()
+      if (p.schluesselLoeschen) delete q.schluessel
+      else if (p.schluessel?.trim()) q.schluessel = p.schluessel.trim()
+      h[art] = q
+    }
+    this.einstellungen.save()
+    this.geheimHalten()
+  }
+
+  /** Was die Oberfläche sieht: Adressen und Modelle, ob ein Schlüssel da ist, nie den Schlüssel. */
+  helferLage(): { an: boolean; jeLauf: number; lokal: { url: string; modell: string; schluesselDa: boolean }; gateway: { url: string; modell: string; schluesselDa: boolean }; zuletzt: Deck['helferZuletzt'] } {
+    const h = this.einstellungen.get().helfer ?? {}
+    const sicht = (q?: helfer.Quelle) => ({ url: q?.url ?? '', modell: q?.modell ?? '', schluesselDa: !!q?.schluessel })
+    return { an: !!h.an, jeLauf: h.jeLauf ?? helfer.JE_LAUF, lokal: sicht(h.lokal), gateway: sicht(h.gateway), zuletzt: this.helferZuletzt }
+  }
+
+  /** Antwortet eine der Quellen, und was sagt sie zu einer Probe? */
+  async helferProbe(): Promise<{ art?: 'lokal' | 'gateway'; modell?: string; satz?: string; ms: number }> {
+    const start = Date.now()
+    const wahl = await helfer.waehlen({ ...(this.einstellungen.get().helfer ?? {}), an: true })
+    if (!wahl) return { ms: Date.now() - start }
+    const satz = await helfer.satz(wahl.q, { rel: 'README.md', art: 'datei', inhalt: '# Wetterstation\n\nMisst Temperatur und Luftdruck im Garten und schickt die Werte alle zehn Minuten an den Server.' }, 60000)
+    return { art: wahl.art, modell: wahl.q.modell, satz: satz ?? undefined, ms: Date.now() - start }
+  }
+
+  /** Nach einem Zug einer Session: das Verzeichnis nachführen, gesammelt und mit Abstand. */
+  private inhaltNachZugPlanen(p: Projekt): void {
+    clearTimeout(this.inhaltNachZug.get(p.id))
+    this.inhaltNachZug.set(p.id, setTimeout(() => { this.inhaltNachZug.delete(p.id); void this.inhaltAuffrischen(p) }, 20000).unref())
+  }
+
+  /** Name, Angaben und weitere Ordner des Projekts (PS-16, PS-17, PS-19). */
+  projektSpeichern(pid: string, o: { name?: string; meta?: Partial<ProjektMeta>; ordner?: WeitererOrdner[] }): Projekt {
+    const id = this.projekt(pid).id
+    if (o.name !== undefined) this.projekte.umbenennen(id, o.name)
+    if (o.meta) this.projekte.metaSetzen(id, o.meta)
+    if (o.ordner) this.projekte.ordnerSetzen(id, o.ordner)
+    return this.projekt(id)
   }
 
   private beobachten(p: Projekt): void {
@@ -282,6 +392,9 @@ export class Deck extends EventEmitter {
       if (!e || !rm.kennungOk(e.id)) return null
       return { art: 'sitzung-neu', titel: t('auftrag.uebergabeTitel', { id: e.id }), text: t('auftrag.uebergabe', { id: e.id, pfad }) }
     }
+    if (b.art === 'design-loesen' && a.typ === 'designsystem') {
+      return this.designLoesen(p.id, a.id) ? { art: 'design-geloest', artefakt: a.id } : null
+    }
     if (b.art === 'aenderungen-senden' && a.typ === 'roadmap') {
       const m = this.aenderungenMelden(p.id, a.id)
       return m.sonst ? { art: 'auftrag', text: m.sonst } : { art: 'gemeldet' }
@@ -303,12 +416,71 @@ export class Deck extends EventEmitter {
     return null
   }
 
-  neuesArtefakt(pid: string, o: { typ: ArtefaktTyp; titel: string; quelle?: string; url?: string }): Artefakt {
+  neuesArtefakt(pid: string, o: { typ: ArtefaktTyp; titel: string; quelle?: string; url?: string; system?: string; id?: string }): Artefakt {
     const p = this.projekt(pid)
+    if (o.typ === 'designsystem') {
+      // Ohne Kennung gilt der Titel als Name des Systems: „Mein System“ findet `mein-system`.
+      const s = ds.holen(this.designOrdner(), o.system?.trim() || ds.kennung(o.titel))
+      if (!s) throw new Error(this.designOrdner().length ? t('design.unbekannt', { system: o.system || o.titel, liste: this.designsysteme().map((x) => x.id).join(', ') || '—' }) : t('design.keinOrdner'))
+      const schon = this.projekte.artefakte(p).find((x) => x.typ === 'designsystem' && this.designZu(p, x)?.id === s.id)
+      if (schon) return schon
+      o = { ...o, system: s.id, id: s.id }
+    }
     const a = this.projekte.neuesArtefakt(p, o)
     this.beobachten(p)
     this.emit('dateien', p.id, 'artefakte')
     return a
+  }
+
+  // --- Designsysteme (R-36) ----------------------------------------------
+
+  /** Sammelordner der Designsysteme aus den Einstellungen; ohne Eintrag gibt es keine. */
+  designOrdner(): string[] {
+    return (this.einstellungen.get().designOrdner ?? []).filter(Boolean)
+  }
+
+  designOrdnerSetzen(o: string[]): string[] {
+    const liste = o.map((x) => x.trim()).filter(Boolean).map(ds.ordnerAufloesen)
+    this.einstellungen.get().designOrdner = liste.length ? [...new Set(liste)] : undefined
+    this.einstellungen.save()
+    return this.designOrdner()
+  }
+
+  designsysteme(): ds.Designsystem[] {
+    return ds.finden(this.designOrdner())
+  }
+
+  /** Das System, das ein Artefakt vom Typ `designsystem` nennt. Das Projekt nennt nur die Kennung. */
+  designZu(p: Projekt, a: Artefakt): ds.Designsystem | null {
+    if (a.typ !== 'designsystem') return null
+    const pfad = this.projekte.datenPfad(p, a)
+    return ds.holen(this.designOrdner(), pfad ? readJson<{ system?: unknown }>(pfad, {}).system : null)
+  }
+
+  /** Projekte, denen ein System zugeordnet ist: für die Anzeige im System selbst. */
+  designNutzer(id: string): { id: string; name: string }[] {
+    return this.projekte.liste()
+      .filter((p) => this.projekte.artefakte(p).some((a) => a.typ === 'designsystem' && this.designZu(p, a)?.id === id))
+      .map((p) => ({ id: p.id, name: p.name }))
+  }
+
+  /** Löst ein System vom Projekt: das Artefakt geht, der Ordner des Systems bleibt unberührt. */
+  designLoesen(pid: string, aid: string): boolean {
+    const p = this.projekt(pid)
+    const a = this.projekte.artefakt(p, aid)
+    if (!a || a.typ !== 'designsystem') return false
+    this.projekte.artefaktEntfernen(p, a.id)
+    this.emit('dateien', p.id, 'artefakte')
+    return true
+  }
+
+  /** Abgeschottete Adresse für Dateien eines Systems: eigene Kennung je System, ohne Zugang zu `/api` (V10). */
+  designUrl(id: string, rest = ''): string {
+    return `${this.basis()}/u/${this.designKennung(id)}/d/${id}/${rest}`
+  }
+
+  designKennung(id: string): string {
+    return crypto.createHmac('sha256', this.token).update(`design:${id}`).digest('hex').slice(0, 32)
   }
 
   /**
@@ -430,6 +602,23 @@ export class Deck extends EventEmitter {
     const artefakte = this.projekte.artefakte(p)
     z.push(t('briefing.titel', { titel: s.titel }), '')
     z.push(t('briefing.lage', { projekt: p.name, pfad: p.pfad, name: nutzer() }))
+    {
+      // Angaben zum Projekt und was aus ihnen folgt (PS-17, PS-18); weitere Ordner (PS-19).
+      const m = p.meta
+      const ein = (x: string) => kurz(x.replace(/[\s`]+/g, ' ').trim(), 300)
+      z.push('', t('briefing.meta', { stand: t(`meta.stand.${m.veroeffentlichung}`), lizenz: m.lizenz ? t('briefing.metaLizenz', { lizenz: ein(m.lizenz) }) : '', ort: m.ort ? t('briefing.metaOrt', { ort: ein(m.ort) }) : '', name: nutzer() }))
+      const regeln = metaRegeln(m)
+      if (regeln.length) z.push(t('briefing.metaRegeln'), ...regeln.map((r) => `- ${r}`))
+      const verzeichnisse = this.inhaltsOrdner(p).filter((o) => fs.existsSync(inhalt.verzeichnisPfad(o)))
+      if (verzeichnisse.length) {
+        z.push('', t('briefing.inhalt'))
+        for (const o of verzeichnisse) z.push(t('briefing.inhaltZeile', { ordner: o, datei: inhalt.verzeichnisPfad(o) }))
+      }
+      if (p.ordner.length && !p.ordnerOffen) {
+        z.push('', t('briefing.ordner'))
+        for (const o of p.ordner) z.push(t('briefing.ordnerZeile', { pfad: o.pfad, rolle: t(`briefing.rolle.${o.rolle}`), beschreibung: o.beschreibung ? ` — ${ein(o.beschreibung)}` : '', fehlt: o.da ? '' : t('briefing.ordnerFehlt') }))
+      }
+    }
     if (s.zweck) z.push('', t('briefing.zweck', { zweck: s.zweck }))
     z.push('', t('briefing.zusammenarbeit'), '')
     z.push(t('briefing.coop'), '')
@@ -470,8 +659,15 @@ export class Deck extends EventEmitter {
       z.push('', t('briefing.keineArtefakteTitel'), '', t('briefing.keineArtefakte', { typen: this.projekte.typen().map((x) => x.id).join(', ') }))
     }
 
+    const systeme = artefakte.map((a) => this.designZu(p, a)).filter((x): x is ds.Designsystem => !!x)
+    if (systeme.length) {
+      z.push('', t('briefing.design'), '')
+      for (const sy of systeme) z.push(ds.alsText(sy), '')
+      z.push(t('briefing.designRegel'))
+    }
+
     const ue = artefakte.find((a) => a.typ === 'uebergabe')
-    const letzte = ue ? wt.uebergabenNormalisieren(readJson(this.projekte.datenPfad(p, ue) ?? '', {})).eintraege[0] : undefined
+    const letzte = ue ? wt.uebergabenNormalisieren(readJson(this.projekte.datenPfad(p, ue) ?? '', {})).eintraege.find((e) => !e.erledigt) : undefined
     if (letzte) z.push('', t('briefing.letzteUebergabe'), '', wt.uebergabeAlsText(letzte))
 
     if (s.roadmap) {
@@ -496,6 +692,8 @@ export class Deck extends EventEmitter {
 
   async sitzungStarten(o: { projektId: string; art?: 'cli' | 'terminal'; cli?: CliId; titel?: string; zweck?: string; roadmap?: Sitzung['roadmap']; auftrag?: string; ohneRueckfragen?: boolean }): Promise<Sitzung> {
     const p = this.projekt(o.projektId)
+    // Das Briefing nennt die Verzeichnisse: vor dem Start erzeugen, was fehlt oder alt ist.
+    await this.inhaltAuffrischen(p, INHALT_ALTER)
     let auftrag = o.auftrag?.trim() || undefined
     let titel = o.titel
     if (o.roadmap) {
@@ -794,6 +992,28 @@ export class Deck extends EventEmitter {
     this.emit('eingang')
   }
 
+  /**
+   * Im Eingang zurückgezogen: es kommt nichts vom Handy. Ein wartender Befehl endet mit dieser Zeile;
+   * ohne ihn bekommt die Session sie getippt, damit sie nicht weiter auf die Fotos zählt.
+   */
+  anfrageZurueckziehen(pid: string, aid: string): void {
+    const p = this.projekt(pid)
+    const vorher = pk.anfrage(p.pfad, aid)
+    if (!vorher || vorher.status !== 'offen') return
+    const zeile = t('anfrage.zurueckgezogen', { name: nutzer(), titel: kurz(vorher.titel, 60) })
+    pk.anfrageAendern(p.pfad, aid, (a) => {
+      a.status = 'erledigt'
+      a.antwort = { zeit: new Date().toISOString() }
+      a.ausgabe = zeile
+    })
+    if (!vorher.wartend) {
+      const s = this.sitzungen.get(vorher.von)
+      if (s && s.zustand !== 'beendet') this.sitzungen.zustellen(s.id, zeile, `an:${aid}`)
+      pk.anfrageAendern(p.pfad, aid, (a) => { a.abgeholt = true })
+    }
+    this.emit('eingang')
+  }
+
   anfrageGesehen(pid: string, aid: string): void {
     pk.anfrageAendern(this.projekt(pid).pfad, aid, (a) => { a.gesehen = true })
     this.emit('eingang')
@@ -953,6 +1173,7 @@ export class Deck extends EventEmitter {
       if (s) {
         this.sitzungen.ereignis(s.id, rest[0] ?? '')
         if (rest[0] === 'arbeitet') this.fragenImGespraechGeklaert(s)
+        if (rest[0] === 'ruhig') { const q = this.projekte.get(s.projektId); if (q) this.inhaltNachZugPlanen(q) }
       }
       return ok('')
     }
@@ -966,9 +1187,15 @@ export class Deck extends EventEmitter {
           const typ = rest[1] as ArtefaktTyp
           if (!this.projekte.typen().some((x) => x.id === typ)) throw new Error(t('befehl.typFehlt', { typ, typen: this.projekte.typen().map((x) => x.id).join(', ') }))
           if (!rest[2]) throw new Error(t('befehl.titelFehlt'))
-          const a = this.neuesArtefakt(p.id, { typ, titel: rest[2], quelle: flag('quelle'), url: flag('url') })
+          const a = this.neuesArtefakt(p.id, { typ, titel: rest[2], quelle: flag('quelle'), url: flag('url'), system: flag('system') })
           const d = this.projekte.datenPfad(p, a)
           return ok(`${t('befehl.angelegt', { id: a.id, typ: a.typ })}${d ? `\n${t('befehl.daten', { pfad: d })}` : ''}\n${this.projekte.anleitung(a.typ)}`)
+        }
+        if (rest[0] === 'loesen') {
+          const a = this.projekte.artefakt(p, rest[1] ?? '')
+          if (!a || a.typ !== 'designsystem') throw new Error(t('design.loesenAufruf'))
+          this.designLoesen(p.id, a.id)
+          return ok(t('design.geloest', { id: a.id }))
         }
         if (rest[0] === 'import') {
           if (!rest[1] || !rest[2]) throw new Error(t('befehl.importAufruf'))
@@ -1009,6 +1236,24 @@ export class Deck extends EventEmitter {
         this.emit('frage', p.id, frage)
         this.emit('eingang')
         return { code: 0, aus: t(flag('warten') !== undefined ? 'befehl.frageWartet' : 'befehl.frageGestellt', { id: frage.id }), warteAuf: flag('warten') !== undefined ? datei : undefined }
+      }
+      case 'design': {
+        if (rest[0] && rest[0] !== 'liste') throw new Error(t('design.aufruf'))
+        if (!this.designOrdner().length) return ok(t('design.keinOrdner'))
+        const hier = new Set(this.projekte.artefakte(p).map((a) => this.designZu(p, a)?.id).filter(Boolean))
+        const liste = this.designsysteme()
+        if (!liste.length) return ok(t('design.keine', { ordner: this.designOrdner().join(', ') }))
+        return ok(liste.map((x) => `${x.id}\t${x.name}${x.version ? ` ${x.version}` : ''}\t${x.pfad}${hier.has(x.id) ? `\t${t('design.zugeordnet')}` : ''}`).join('\n'))
+      }
+      case 'inhalt': {
+        if (rest[0] === 'neu') {
+          const laeufe = await this.inhaltAuffrischen(p)
+          return ok(laeufe.map((l) => t('befehl.inhaltNeu', { ordner: l.ordner, n: l.dateien, zeichen: l.zeichen, ms: l.ms, quelle: l.quelle, gekuerzt: l.gekuerzt ? t('befehl.inhaltGekuerzt') : '', datei: l.datei })).join('\n'))
+        }
+        return ok(this.inhaltsOrdner(p).map((o) => {
+          const stand = inhalt.verzeichnisStand(o)
+          return t('befehl.inhaltZeile', { ordner: o, datei: inhalt.verzeichnisPfad(o), stand: stand ? new Date(stand).toLocaleString() : t('befehl.inhaltFehlt') })
+        }).join('\n'))
       }
       case 'dienst': {
         const eigene = this.projekte.datei(p).dienste.map((d) => ({ projekt: p, dienst: d }))
@@ -1065,6 +1310,16 @@ export class Deck extends EventEmitter {
       }
       case 'bild': {
         if (!this.bildgeber) throw new Error(t('befehl.bildOhneFenster'))
+        // Das Deck selbst: wer an der Oberfläche arbeitet, sieht so, was der Mensch sieht.
+        if (flag('fenster') !== undefined && this.fensterbild) {
+          const ziel = path.join(coopDir(p), 'ansichten', `deck-${Date.now()}.png`)
+          const zeige = flag('zeige')
+          const thema = flag('thema')
+          if (zeige && !FENSTER_ZEIGE.includes(zeige)) throw new Error(t('befehl.bildZeige', { liste: FENSTER_ZEIGE.join(', ') }))
+          if (thema && !['night', 'dusk', 'day'].includes(thema)) throw new Error(t('befehl.bildThema'))
+          writeFileAtomic(ziel, await this.fensterbild({ zeige, thema }))
+          return ok(ziel)
+        }
         if (!rest[0]) throw new Error(t('befehl.bildWovon'))
         const z = this.zielAufloesen(p, rest[0])
         const a = z.artefakt ? this.projekte.artefakt(p, z.artefakt) : null
@@ -1213,6 +1468,12 @@ async function erreichbar(url: string): Promise<boolean> {
 }
 
 /** Zerlegt `a b --flag wert --schalter` in Positionen und Flags; Flags dürfen sich wiederholen. */
+/** Was `coop bild --fenster --zeige …` für das Bild öffnet. */
+/** Verzeichnisse, die jünger sind, werden beim Öffnen und vor einem Start nicht neu erzeugt. */
+const INHALT_ALTER = 10 * 60 * 1000
+
+export const FENSTER_ZEIGE = ['eingang', 'palette', 'einstellungen', 'artefakt', 'sitzung', 'projekt-neu', 'projekt', 'dienst', 'rueck', 'menue-sitzung', 'menue-artefakt', 'reiterliste', 'beenden', 'dienst-start', 'fehlerbericht']
+
 export function argumente(argv: string[]): { pos: string[]; flag: (n: string) => string | undefined; alle: (n: string) => string[] } {
   const pos: string[] = []
   const flags = new Map<string, string[]>()

@@ -12,7 +12,7 @@ Im **Eingang** steht alles, was auf dich wartet, über alle Projekte hinweg. Die
 | **Session** | Eine Session ist fertig oder wartet auf eine Freigabe. | **Hingehen** |
 | **Hinweis** | Die Session weist auf etwas hin, oft mit einer Stelle im Artefakt. | Ansehen, dann **Gesehen** |
 | **Schlange** | Aufträge warten, bis die Session Eingabe annimmt. | Warten oder **Jetzt senden** |
-| **Anfrage ans Handy** | Die Session hat Fotos oder Ton vom Handy angefordert. | Am Handy liefern, siehe [Handy und Tablet](06-handy-und-tablet.md) |
+| **Anfrage ans Handy** | Die Session hat Fotos oder Ton vom Handy angefordert. | Am Handy liefern, siehe [Handy und Tablet](06-handy-und-tablet.md), oder **Zurückziehen**, wenn nichts kommt; die Session erfährt es |
 | **Vom Handy** | Vom Handy ist etwas gekommen, das noch keine Session abgeholt hat. | Ansehen |
 | **Dienst** | Ein Dienst soll allen Projekten angeboten werden und braucht deine Bestätigung. | **Ansehen und bestätigen** |
 

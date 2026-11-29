@@ -10,7 +10,7 @@ The **{{ui.eingang}}** holds everything that is waiting for you, across all proj
 | **{{ui.eingang.art.sitzung}}** | A session is done or waits for an approval. | **{{ui.eingang.hin}}** |
 | **{{ui.eingang.art.hinweis}}** | The session points something out, often with a place in the artifact. | Look, then **{{ui.eingang.gesehen}}** |
 | **{{ui.eingang.art.schlange}}** | Tasks wait until the session accepts input. | Wait or **{{ui.eingang.jetzt}}** |
-| **{{ui.eingang.art.anfrage}}** | The session has requested photos or audio from the phone. | Deliver on the phone, see [Phone and tablet](06-handy-und-tablet.md) |
+| **{{ui.eingang.art.anfrage}}** | The session has requested photos or audio from the phone. | Deliver on the phone, see [Phone and tablet](06-handy-und-tablet.md), or **{{ui.eingang.zurueckziehen}}** if nothing will come; the session is told |
 | **{{ui.eingang.art.lieferung}}** | Something has arrived from the phone that no session has picked up yet. | Look at it |
 | **{{ui.eingang.art.dienst}}** | A service is to be offered to all projects and needs your confirmation. | **{{ui.eingang.pruefen}}** |
 

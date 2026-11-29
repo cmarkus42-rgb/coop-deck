@@ -15,7 +15,7 @@ It needs `whisper-cli` and `ffmpeg` on your path and a Whisper model (a file `gg
 
 ## Reading aloud
 
-Under **Voice and remote control** you turn reading aloud on. Read aloud are notes and questions of the session you have in front of you, and everything a session reports with `coop melden`.
+Under **Voice and remote control** you turn reading aloud on and off; the checkbox takes effect at once, and turning it off stops what is being read. Read aloud are notes and questions of the session you have in front of you, and everything a session reports with `coop melden`.
 
 - Without further settings the voice of the system speaks (`say` on macOS, `espeak-ng` on Linux).
 - For a Piper voice, enter the path of an `.onnx` file. If a pronunciation table lies next to the model, it is used.

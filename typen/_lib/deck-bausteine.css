@@ -1,0 +1,207 @@
+/*
+ * Bausteine des Decks im Material von NeonCipher (V6, R-37).
+ *
+ * Die Regeln folgen den Bausteinen aus `components/bundle.css` des Systems (Button, TextField, Tabs,
+ * Navigation, List, Panel, Dialog, StatusTag) und tragen die Namen, die Oberfläche, Typseiten und
+ * Handyseite schon benutzen. Werte nur aus den Tokens. Geschnittene Formen liegen in ::before (Kante,
+ * Seitenfläche) und ::after (Fläche), damit Fokusring und Schatten nicht mit abgeschnitten werden.
+ * Night betont mit Licht (Glow, Glanz), Day mit Masse (Tintenkante, harter Schatten).
+ */
+
+@import 'deck-icons.css';
+
+/* ---------- Titel mit Fehldruck (nur ab 24 px) ---------- */
+.fehldruck { font-family: var(--font-display); font-weight: 700; text-shadow: 3px 3px 0 var(--misprint); }
+
+/* ---------- Taste (Button) ---------- */
+.knopf {
+  --nc-fill: var(--surface-raised);
+  --nc-side: var(--cyan);
+  --nc-inset: var(--stroke-md);
+  --nc-press: 0px;
+  --nc-text: var(--cyan-ink);
+  --nc-glow: var(--cyan-glow);
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  min-height: var(--control-sm);
+  padding: var(--nc-press) var(--space-3) calc(var(--depth) - var(--nc-press));
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nc-text);
+  font-family: var(--font-display);
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: filter var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+.knopf::before, .knopf::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  clip-path: polygon(var(--cut-sm) 0, 100% 0, 100% calc(100% - var(--cut-sm)), calc(100% - var(--cut-sm)) 100%, 0 100%, 0 var(--cut-sm));
+}
+.knopf::before { inset: var(--nc-press) 0 0 0; background: var(--nc-side); }
+.knopf::after {
+  inset: calc(var(--nc-press) + var(--nc-inset)) var(--nc-inset) calc(var(--depth) - var(--nc-press) + var(--nc-inset)) var(--nc-inset);
+  background: linear-gradient(180deg, var(--shine), transparent 55%), var(--nc-fill);
+}
+.knopf:hover { --nc-fill: var(--cyan-wash); filter: drop-shadow(0 0 8px var(--nc-glow)); }
+.knopf:active { --nc-press: 3px; filter: none; transform: none; }
+.knopf:focus-visible { outline: var(--stroke-md) solid var(--focus); outline-offset: 3px; }
+/* Die eine Hauptaktion: volle Cyan-Füllung. */
+.knopf.haupt { --nc-fill: var(--cyan); --nc-side: var(--cyan-deep); --nc-inset: 0px; --nc-text: var(--on-neon); }
+.knopf.haupt:hover { --nc-fill: var(--cyan); }
+/* Eingeschaltet: Wash statt Füllung, die Seitenfläche bleibt cyan. */
+.knopf.an { --nc-fill: var(--cyan-wash); --nc-text: var(--ink); }
+.knopf.gefahr, .knopf.mikro.nimmt { --nc-fill: var(--danger); --nc-side: var(--danger-deep); --nc-inset: 0px; --nc-text: var(--on-neon); --nc-glow: transparent; }
+.knopf.mikro.erkennt { --nc-fill: var(--warning); --nc-side: var(--edge-lo); --nc-inset: 0px; --nc-text: var(--on-neon); }
+/* Leise Taste: ohne Fläche, bis der Zeiger darauf liegt. */
+.knopf.flach { --nc-fill: transparent; --nc-side: transparent; --nc-text: var(--ink); --nc-inset: 0px; filter: none; }
+.knopf.flach::after { background: var(--nc-fill); }
+.knopf.flach:hover { --nc-fill: var(--surface-overlay); --nc-side: var(--edge-lo); filter: none; }
+.knopf:disabled, .knopf[aria-disabled="true"] {
+  --nc-fill: var(--surface-overlay); --nc-side: var(--edge-lo); --nc-inset: 0px; --nc-press: 0px; --nc-text: var(--ink-faint);
+  cursor: not-allowed; filter: none; transform: none; opacity: 1;
+}
+.knopf:disabled::after { background: var(--nc-fill); }
+/* Tasten mit einem Satz statt einem Verb (Antwortoptionen): Text statt Versalien. */
+.knopf.satz { font-family: var(--font-text); font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; white-space: normal; text-align: left; justify-content: flex-start; }
+[data-theme='day'] .knopf { --nc-side: var(--ink); --nc-text: var(--ink); filter: drop-shadow(2px 2px 0 var(--ink)); }
+[data-theme='day'] .knopf:hover { filter: drop-shadow(3px 3px 0 var(--ink)); transform: translate(-1px, -1px); }
+[data-theme='day'] .knopf:active { filter: none; transform: translate(2px, 2px); }
+[data-theme='day'] .knopf.haupt { --nc-inset: var(--stroke-md); --nc-text: var(--on-neon); }
+[data-theme='day'] .knopf.gefahr, [data-theme='day'] .knopf.mikro.nimmt { --nc-inset: var(--stroke-md); --nc-text: var(--on-neon); }
+[data-theme='day'] .knopf.flach { --nc-side: transparent; filter: none; }
+[data-theme='day'] .knopf.flach:hover { --nc-side: var(--ink); transform: none; }
+[data-theme='day'] .knopf:disabled { --nc-side: var(--line); filter: none; transform: none; }
+@media (prefers-reduced-motion: reduce) { .knopf { transition: none; } }
+
+/* ---------- Feld (TextField): Mulde ---------- */
+.feld {
+  box-sizing: border-box;
+  min-height: var(--control-sm);
+  padding: 0 var(--space-3);
+  border: var(--stroke-md) solid var(--line-strong);
+  border-radius: var(--radius-xs);
+  background: var(--well);
+  box-shadow: var(--sunk);
+  color: var(--ink);
+  caret-color: var(--cyan-ink);
+  font-family: var(--font-text);
+  font-size: 14px;
+  line-height: 20px;
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+textarea.feld { padding: var(--space-2) var(--space-3); }
+select.feld { padding: 0 var(--space-2); }
+.feld::placeholder { color: var(--ink-faint); opacity: 1; }
+.feld:hover { border-color: var(--ink); }
+.feld:focus-visible { outline: var(--stroke-md) solid var(--focus); outline-offset: 2px; border-color: var(--focus); box-shadow: var(--sunk), var(--signal); }
+.feld:disabled { border-color: var(--line); background: var(--surface-overlay); box-shadow: none; color: var(--ink-faint); }
+
+/* ---------- Lampe (StatusTag ohne Wort): Form und Farbe, nie Farbe allein ---------- */
+.led {
+  --nc-fill: var(--ink-faint);
+  display: inline-block; flex: none; box-sizing: border-box;
+  width: 10px; height: 10px;
+  background: radial-gradient(circle at 35% 30%, var(--shine), transparent 65%), var(--nc-fill);
+  filter: drop-shadow(0 0 4px var(--nc-fill));
+}
+/* Arbeitet: Cyan heißt „hier passiert etwas“, ruhig leuchtend (nichts blinkt). */
+.led.arbeitet, .led.an { --nc-fill: var(--cyan); border-radius: var(--radius-pill); }
+.led.fertig { --nc-fill: var(--success); border-radius: var(--radius-pill); }
+.led.wartet {
+  --nc-fill: var(--warning);
+  width: 0; height: 0; background: none;
+  border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 10px solid var(--nc-fill);
+}
+.led.fehler { --nc-fill: var(--danger); }
+.led.ruhig, .led.beendet, .led.aus { background: none; filter: none; border: var(--stroke-md) solid var(--ink-faint); border-radius: var(--radius-pill); }
+.led.ruhig { border-color: var(--ink-muted); }
+[data-theme='day'] .led { filter: drop-shadow(1.5px 0 0 var(--ink)) drop-shadow(-1.5px 0 0 var(--ink)) drop-shadow(0 1.5px 0 var(--ink)) drop-shadow(0 -1.5px 0 var(--ink)); }
+[data-theme='day'] .led.ruhig, [data-theme='day'] .led.beendet, [data-theme='day'] .led.aus { filter: none; border-color: var(--ink); }
+
+/* ---------- Zähler: kleiner Stempel ---------- */
+.zaehler {
+  display: inline-block; min-width: 18px; padding: 0 var(--space-1); margin-left: var(--space-2);
+  background: var(--warning); color: var(--on-neon);
+  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+  font-family: var(--font-mono); font-size: 12px; line-height: 16px; font-weight: 700; text-align: center; letter-spacing: 0;
+}
+
+/* ---------- Klebeband-Etikett: Kennung über der Plattenkante ---------- */
+.etikett {
+  display: inline-block; padding: var(--space-1) var(--space-3);
+  background: var(--ink); color: var(--ground);
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  transform: rotate(-1.5deg);
+  font-family: var(--font-display); font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+}
+
+/* ---------- Platte (Panel): Lichtkante, Schattenkante, Dicke ---------- */
+.platte {
+  --nc-edge: linear-gradient(135deg, var(--edge-hi), var(--edge-lo) 60%);
+  --nc-face: linear-gradient(160deg, var(--surface-raised), var(--surface));
+  --nc-cut: var(--cut-lg);
+  position: relative;
+  isolation: isolate;
+  background: none;
+  border: 0;
+  filter: drop-shadow(0 var(--depth) 0 var(--edge-lo)) drop-shadow(0 12px 14px var(--shade));
+}
+.platte::before, .platte::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  clip-path: polygon(var(--nc-cut) 0, 100% 0, 100% calc(100% - var(--nc-cut)), calc(100% - var(--nc-cut)) 100%, 0 100%, 0 var(--nc-cut));
+}
+.platte::before { inset: 0; background: var(--nc-edge); }
+.platte::after { inset: var(--stroke-md); background: var(--nc-face); }
+.platte.hoch { --nc-face: linear-gradient(160deg, var(--surface-overlay), var(--surface-raised)); }
+[data-theme='day'] .platte { --nc-edge: var(--ink); --nc-face: var(--surface-raised); filter: drop-shadow(6px 6px 0 var(--ink)); }
+
+/* ---------- Bildlaufleiste ---------- */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--line-strong); border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* ---------- Kachel (List-Zeile als Platte) für die Karten der Typseiten ----------
+   Night: Verlauf, Lichtkante links, Schattenkante unten. Day: Tintenrahmen, harter Schatten.
+   Die Typseiten setzen nur noch die Farbe des Markierungsbalkens links. */
+:root, [data-theme='night'] {
+  --kachel-flaeche: linear-gradient(160deg, var(--surface-raised), var(--surface));
+  --kachel-kante: transparent;
+  --kachel-balken: var(--edge-hi);
+  --kachel-schatten: 0 3px 0 var(--edge-lo);
+}
+[data-theme='day'] {
+  --kachel-flaeche: var(--surface-raised);
+  --kachel-kante: var(--ink);
+  --kachel-balken: var(--ink);
+  --kachel-schatten: 4px 4px 0 var(--ink);
+}
+
+/* ---------- Icon: Linie in der Schriftfarbe, als Maske (NeonCipher, Icon) ---------- */
+.nc-icon {
+  display: inline-block; flex: none; width: 18px; height: 18px;
+  background: currentColor;
+  -webkit-mask-position: center; mask-position: center;
+  -webkit-mask-size: contain; mask-size: contain;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+}
+.nc-icon--lg { width: 24px; height: 24px; }
+.knopf .nc-icon { margin: 0 -2px; }
+/* Taste nur mit Icon: quadratisch, das Wort steht in aria-label und title. */
+.knopf.icon { padding-left: 0; padding-right: 0; width: var(--control-sm); }

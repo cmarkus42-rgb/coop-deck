@@ -16,15 +16,14 @@ import http from 'http'
 import fs from 'fs'
 import path from 'path'
 import crypto from 'crypto'
-import { APP_ROOT, ensureDir, nutzer } from './basis'
+import { APP_ROOT, TYPEN, ensureDir, nutzer, innerhalb } from './basis'
 import type { Deck } from './deck'
 import * as pk from './protokoll'
 import { t, sprache, mobilTexte } from '../texte'
 
 const SEITE = path.join(APP_ROOT, 'mobil')
-const FONT_DIRS = ['pixelify-sans', 'atkinson-hyperlegible-next', 'jetbrains-mono'].map((n) => path.join(APP_ROOT, 'node_modules', '@fontsource', n, 'files'))
 const MIME: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2',
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.ttf': 'font/ttf',
   '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif', '.heic': 'image/heic', '.heif': 'image/heif',
 }
 const CSP = "default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
@@ -111,11 +110,10 @@ export class Mobil {
         return datei(path.join(SEITE, 'index.html'))
       }
       if (url.pathname === '/app.js' || url.pathname === '/stil.css') return datei(path.join(SEITE, url.pathname.slice(1)))
-      if (url.pathname === '/texte.js') return senden(200, `window.COOP_TEXTE = ${JSON.stringify({ sprache: sprache(), texte: mobilTexte() }).replace(/</g, '\\u003c')};\n`, MIME['.js'])
-      if (url.pathname.startsWith('/fonts/')) {
-        const name = path.basename(url.pathname)
-        return datei(FONT_DIRS.map((d) => path.join(d, name)).find((f) => fs.existsSync(f)) ?? null)
-      }
+      if (url.pathname === '/texte.js') return senden(200, `window.COOP_TEXTE = ${JSON.stringify({ sprache: sprache(), texte: mobilTexte(), dunkel: this.deck.dunkelThema }).replace(/</g, '\\u003c')};\n`, MIME['.js'])
+      // Farben und Schriften nach NeonCipher (V6): dieselben Dateien wie für die Typseiten des Decks.
+      if (url.pathname === '/deck-farben.css' || url.pathname === '/deck-bausteine.css') return datei(path.join(TYPEN, '_lib', url.pathname.slice(1)))
+      if (url.pathname.startsWith('/neoncipher/')) return datei(innerhalb(path.join(TYPEN, '_lib', 'neoncipher'), url.pathname.slice('/neoncipher/'.length)))
       if (url.pathname === '/api/lage') return json(200, this.lage())
       if (url.pathname === '/api/datei') {
         const ziel = this.ziel(url)

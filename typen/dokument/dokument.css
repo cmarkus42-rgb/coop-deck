@@ -7,3 +7,11 @@
 .dok table { font-size: 14px; }
 .dok footer { margin-top: 40px; border-top: 2px solid var(--kante); padding-top: 8px; }
 .dok img { max-width: 100%; }
+
+/* Projektblatt: Angaben zum Projekt (PS-17, PS-18). */
+.dok .meta { position: relative; isolation: isolate; margin: var(--space-4) 0 var(--space-6); padding: var(--space-6) var(--space-6) var(--space-4); max-width: 74ch; }
+.dok .meta .etikett { position: absolute; top: calc(-1 * var(--space-3)); left: var(--space-4); transform: rotate(-1.5deg); }
+.dok .meta-zeile { display: grid; grid-template-columns: 16ch 1fr; align-items: baseline; gap: var(--space-3); padding: var(--space-1) 0; border-bottom: var(--stroke-md) solid var(--line); }
+.dok .meta-k { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-muted); }
+.dok .meta > .meta-k { margin-top: var(--space-3); }
+.dok .meta p { margin: var(--space-3) 0 0; font-size: 13px; }

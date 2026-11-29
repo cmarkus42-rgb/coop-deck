@@ -1,13 +1,15 @@
-import { render } from 'preact'
+import { render, type ComponentChildren } from 'preact'
 import { Lokal } from '@lokal/ui'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import '@xterm/xterm/css/xterm.css'
 import './stil.css'
+import { I } from './icon'
 import { deck, ruf, type Artefakt, type Cli, type Dienst, type Hinweis, type Layout, type Marke, type Posten, type Projekt, type Raum, type Sicht, type Sitzung, type SprachLage, type Treffer, type Zustand } from './bruecke'
 import * as T from './terminal'
 import { Dialoge, type DialogArt } from './dialoge'
 import { gebiet, setzeSprache, sprache, t, tIn, SPRACHEN, type Schluessel, type Sprache } from '../texte'
 import { befehl, kuerzel } from './plattform'
+import { angemeldet, aufrufPruefen, ruecksprung, type Verknuepfung } from '../core/konnektor'
 
 interface Reiter { key: string; art: 'artefakt' | 'web' | 'datei'; id?: string; titel: string; adresse: string; partition: string }
 interface MenuePunkt { titel?: string; neben?: string; aktion?: () => void; trenner?: boolean; abschnitt?: string }
@@ -21,14 +23,19 @@ const WERKZEUGE: [string, Schluessel, Schluessel][] = [
   ['text', 'ui.werkzeug.text', 'ui.werkzeug.text.hilfe'],
 ]
 
+const WERKZEUG_ICON: Record<string, string> = { zeigen: 'target', rahmen: 'frame', pfeil: 'arrow-diagonal', freihand: 'edit', text: 'text' }
+
 // --- Ansichten (webview) leben außerhalb von Preact, damit Reiter beim Umschalten ihren Zustand behalten.
 const ansichten = new Map<string, any>()
 let ansichtEreignis: (key: string, name: string, daten?: any) => void = () => undefined
 const wartendeSpruenge = new Map<string, string>()
+/** Von der App gesetzt: Darf die Ansicht Ereignisse des Konnektors bekommen (angemeldet, richtige Herkunft)? */
+let konnektorDarf: (key: string) => boolean = () => false
 
 function springe(key: string, ref: string): void {
   const wv = ansichten.get(key)
   if (!wv) return
+  if (konnektorDarf(key)) { try { wv.send('coop-konnektor-ereignis', { name: 'springe', daten: { ref } }) } catch { /* lädt noch */ } }
   const js = `window.coopSpringe && window.coopSpringe(${JSON.stringify(ref)})`
   try { wv.executeJavaScript(js).catch(() => undefined) } catch { wartendeSpruenge.set(key, ref) }
 }
@@ -157,6 +164,57 @@ function Palette({ fest, hier, waehle, zu }: { fest: Eintrag[]; hier?: string; w
   )
 }
 
+/**
+ * Reiterleiste mit Überlauf (R-43): passen die Reiter nicht in die Breite, schieben Pfeile die Spur, und eine
+ * Auswahlliste nennt alle. Der aktive Reiter rückt ins Bild; das + steht neben der Spur und überdeckt nichts.
+ */
+function Leiste(p: { aktiv: string | null; liste: () => MenuePunkt[]; listeTitel: string; menue: (e: MouseEvent, punkte: MenuePunkt[]) => void; plus: ComponentChildren; children: ComponentChildren }) {
+  const spur = useRef<HTMLDivElement>(null)
+  const [rand, setRand] = useState({ links: false, rechts: false })
+  const messen = () => {
+    const s = spur.current
+    if (!s) return
+    const neu = { links: s.scrollLeft > 2, rechts: s.scrollLeft + s.clientWidth < s.scrollWidth - 2 }
+    setRand((r) => (r.links === neu.links && r.rechts === neu.rechts ? r : neu))
+  }
+  /** Den aktiven Reiter ganz ins Bild rücken, ohne die Seite zu bewegen. */
+  const zeigeAktiv = () => {
+    const s = spur.current
+    const a = s?.querySelector<HTMLElement>('.reiter.aktiv')
+    if (!s || !a) return
+    if (a.offsetLeft < s.scrollLeft) s.scrollLeft = a.offsetLeft
+    else if (a.offsetLeft + a.offsetWidth > s.scrollLeft + s.clientWidth) s.scrollLeft = a.offsetLeft + a.offsetWidth - s.clientWidth
+  }
+  useEffect(() => {
+    const s = spur.current
+    if (!s) return
+    const ro = new ResizeObserver(() => { zeigeAktiv(); messen() })
+    ro.observe(s)
+    const mo = new MutationObserver(messen)
+    mo.observe(s, { childList: true, subtree: true, characterData: true })
+    return () => { ro.disconnect(); mo.disconnect() }
+  }, [])
+  // Auch wenn Pfeile erscheinen: sie nehmen der Spur Platz, der aktive Reiter bleibt trotzdem ganz sichtbar.
+  const ueber = rand.links || rand.rechts
+  useEffect(() => { zeigeAktiv(); messen() }, [p.aktiv, ueber])
+  const schieben = (richtung: number) => {
+    const s = spur.current
+    if (s) s.scrollBy({ left: richtung * Math.max(120, s.clientWidth * 0.7), behavior: 'smooth' })
+  }
+  return (
+    <div class={`reiterleiste${ueber ? ' ueber' : ''}`}>
+      {ueber && <button class="knopf icon pfeil" disabled={!rand.links} title={t('ui.leiste.links')} aria-label={t('ui.leiste.links')} onClick={() => schieben(-1)}><span class="gedreht"><I n="chevron-right" /></span></button>}
+      <div class="reiter-spur" ref={spur} role="tablist" onScroll={messen}
+        onWheel={(e) => { if (spur.current && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { spur.current.scrollLeft += e.deltaY; e.preventDefault() } }}>
+        {p.children}
+      </div>
+      {ueber && <button class="knopf icon pfeil" disabled={!rand.rechts} title={t('ui.leiste.rechts')} aria-label={t('ui.leiste.rechts')} onClick={() => schieben(1)}><I n="chevron-right" /></button>}
+      {ueber && <button class="knopf icon liste" title={p.listeTitel} aria-label={p.listeTitel} onClick={(e) => p.menue(e, [{ abschnitt: p.listeTitel }, ...p.liste()])}><I n="chevron-down" /></button>}
+      {p.plus}
+    </div>
+  )
+}
+
 function App() {
   const [z, setZ] = useState<Zustand | null>(null)
   const [raum, setRaum] = useState<Raum | null>(null)
@@ -189,10 +247,20 @@ function App() {
   const [vorschau, setVorschau] = useState<string | null>(null)
   const [hinweise, setHinweise] = useState<Hinweis[]>([])
   const [meldung, setMeldung] = useState<string | null>(null)
-  const [thema, setThema] = useState<'dunkel' | 'hell'>('dunkel')
+  const letztesThema = useRef<string | null>(null)
+  const rueckVorBild = useRef<boolean | null>(null)
+  const [thema, setThema] = useState<'dunkel' | 'daemmer' | 'hell'>('dunkel')
   const [freiText, setFreiText] = useState<Record<string, string>>({})
-  const stand = useRef({ raum, aktivS, reiter, aktivR, z, werkzeug })
-  stand.current = { raum, aktivS, reiter, aktivR, z, werkzeug }
+  // Konnektor: Verknüpfungen je Session (im Layout gemerkt), letzter Bezug und mitgegebenes Bild je Ansicht.
+  const [verkn, setVerkn] = useState<Record<string, Verknuepfung>>({})
+  const bezuege = useRef(new Map<string, { ref: string; label?: string }>())
+  // Bild, das eine Seite mitgegeben hat: es wird in der Rückmeldung gezeigt und lässt sich weglassen, bevor es mitgeht.
+  const [seitenBilder, setSeitenBilder] = useState<Record<string, string>>({})
+  const bildWeg = (key: string) => setSeitenBilder((b) => { if (!(key in b)) return b; const n = { ...b }; delete n[key]; return n })
+  const vorigeS = useRef<string | null>(null)
+  const vorigesR = useRef<string | null>(null)
+  const stand = useRef({ raum, aktivS, reiter, aktivR, z, werkzeug, rueckOffen, thema, verkn })
+  stand.current = { raum, aktivS, reiter, aktivR, z, werkzeug, rueckOffen, thema, verkn }
   const zaehler = useRef(0)
   const [benenne, setBenenne] = useState<string | null>(null)
   const offenesFeld = useRef<string | null>(null)
@@ -213,7 +281,16 @@ function App() {
 
   const mitToken = (adr: string) => {
     const zz = stand.current.z
-    return zz && adr.startsWith(zz.basis) && !adr.startsWith(zz.basis + '/u/') ? adr + (adr.includes('?') ? '&' : '?') + 't=' + zz.token : adr
+    if (!zz) return adr
+    // Den Schlüssel bekommt nur das Deck selbst: gleiche Herkunft nach dem Zerlegen, ohne Name und Kennwort, nicht der abgeschottete Teil.
+    let u: URL
+    try { u = new URL(adr) } catch { return adr }
+    if (u.origin !== new URL(zz.basis).origin || u.username || u.password) return adr
+    // Den Pfad so zerlegen wie der Server (src/core/server.ts): leere Teile fallen weg, jeder Teil wird entschlüsselt.
+    let erster: string
+    try { erster = u.pathname.split('/').filter(Boolean).map(decodeURIComponent)[0] ?? '' } catch { return adr }
+    if (erster === 'u') return adr
+    return adr + (adr.includes('?') ? '&' : '?') + 't=' + zz.token
   }
   const lokal = (adr: string) => /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(adr) || adr === 'about:blank'
 
@@ -263,6 +340,8 @@ function App() {
       return neu
     })
     setMarken((m) => { const n = { ...m }; delete n[key]; return n })
+    bezuege.current.delete(key)
+    bildWeg(key)
   }
 
   // --- Projekt -----------------------------------------------------------
@@ -286,6 +365,8 @@ function App() {
     if (!r) return
     for (const s of stand.current.raum?.sitzungen ?? []) T.vergessen(s.id)
     setWerkzeug(null); setMarken({}); setNotizen({}); setRueckOffen(false); setVorschau(null); setVersteckt([])
+    bezuege.current.clear(); setSeitenBilder({}); vorigeS.current = null
+    setVerkn(r.layout?.verknuepfungen ?? {})
     setRaum(r)
     T.setzeProjektPfad(r.projekt.pfad)
     setHinweise(r.hinweise)
@@ -368,6 +449,34 @@ function App() {
         return
       }
       if (name === 'fernbedienung') return aktion.current(a[0], a[1])
+      // coop bild --fenster --zeige … --thema …: kurz öffnen, aufnehmen lassen, zurückstellen.
+      if (name === 'fensterbild') {
+        const o = a[0] as { zeige?: string; thema?: string; fertig?: boolean }
+        const wurzel = document.documentElement
+        if (o.fertig) {
+          setDialog(null); setEingangOffen(false); setPalette(false); setMenue(null)
+          if (rueckVorBild.current !== null) { setRueckOffen(rueckVorBild.current); rueckVorBild.current = null }
+          document.querySelector('.schleier .dialog')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+          const th = letztesThema.current ?? 'dunkel'
+          wurzel.dataset.theme = th === 'hell' ? 'day' : th === 'daemmer' ? 'dusk' : 'night'
+          T.setzeThema(th as 'dunkel')
+          return
+        }
+        if (o.thema) { wurzel.dataset.theme = o.thema; T.setzeThema(o.thema === 'day' ? 'hell' : o.thema === 'dusk' ? 'daemmer' : 'dunkel') }
+        const r = stand.current.raum
+        if (o.zeige === 'eingang') setEingangOffen(true)
+        else if (o.zeige === 'palette') setPalette(true)
+        else if (o.zeige === 'rueck') { rueckVorBild.current = stand.current.rueckOffen; setRueckOffen(true) }
+        // Menüs über einen echten Klick auf das +, damit sie dort stehen, wo der Mensch sie sieht.
+        else if (o.zeige === 'menue-sitzung' || o.zeige === 'menue-artefakt') (document.querySelectorAll<HTMLElement>('.reiterleiste .plus')[o.zeige === 'menue-sitzung' ? 0 : 1])?.click()
+        // Die Auswahlliste der Reiterleiste, wenn sie überläuft (R-43); sonst die erste, die eine hat.
+        else if (o.zeige === 'reiterliste') document.querySelector<HTMLElement>('.reiterleiste .liste')?.click()
+        else if (o.zeige === 'fehlerbericht') dispatchEvent(new KeyboardEvent('keydown', { key: 'b', metaKey: true, shiftKey: true }))
+        else if (o.zeige === 'beenden') { const s = r?.sitzungen.find((x) => x.id === stand.current.aktivS) ?? r?.sitzungen[0]; if (s) setDialog({ art: 'beenden', sitzung: s }) }
+        else if (o.zeige === 'dienst-start') { const d = r?.dienste[0]; if (d && r) setDialog({ art: 'dienst-start', dienst: d, projektId: r.projekt.id }) }
+        else if (o.zeige && r) setDialog({ art: o.zeige } as DialogArt)
+        return
+      }
       if (name === 'neuer-reiter') return void oeffneZiel(a[0])
       if (name === 'zeigen') {
         void (async () => {
@@ -386,6 +495,8 @@ function App() {
         if (!r || a[0] !== r.projekt.id) return
         if (akt.art === 'sitzung-starten') setDialog({ art: 'sitzung', roadmap: { artefakt: akt.artefakt!, punkt: akt.punkt!, titel: akt.titel ?? akt.punkt! } })
         if (akt.art === 'sitzung-neu' && akt.text) setDialog({ art: 'sitzung', auftrag: akt.text, titel: akt.titel })
+        // Ein gelöstes Designsystem hat kein Artefakt mehr: sein Reiter geht mit.
+        if (akt.art === 'design-geloest' && akt.artefakt) schliesseReiter(`a:${akt.artefakt}`)
         if (akt.art === 'auftrag' && akt.text) {
           const sid = stand.current.aktivS
           const s = r.sitzungen.find((x) => x.id === sid && x.zustand !== 'beendet')
@@ -400,6 +511,7 @@ function App() {
       setZ(zz)
       stand.current.z = zz
       setThema(zz.einstellungen.thema)
+      T.setzeSchrift(zz.einstellungen.terminalSchrift ?? T.SCHRIFT_VORGABE)
       setAlleOffen(zz.einstellungen.alleProjekteOffen !== false)
       if (zz.startfehler.length) melde(zz.startfehler.join(' '))
       const start = zz.projekte.find((p) => p.id === zz.einstellungen.letztesProjekt)
@@ -410,6 +522,16 @@ function App() {
       if (befehl(e, 'alt') && ['1', '2', '3'].includes(e.key)) { e.preventDefault(); setSicht(['links', 'beide', 'rechts'][Number(e.key) - 1] as Sicht) }
       if (befehl(e) && e.key.toLowerCase() === 'k') { e.preventDefault(); e.stopPropagation(); setPalette((p) => !p) }
       if (befehl(e, 'umschalt') && e.key.toLowerCase() === 'd') { e.preventDefault(); e.stopPropagation(); aktion.current('diktat') }
+      // Schrift der Terminals: ⌘+ größer, ⌘− kleiner, ⌘0 Vorgabe. Nur mit dem Fokus im Terminal, sonst gehört das Kürzel dem Zoom des Fensters.
+      if ((befehl(e) || befehl(e, 'umschalt')) && (document.activeElement as HTMLElement | null)?.closest('.terminal')) {
+        const ziel = e.key === '+' || e.key === '=' ? T.schriftGroesse() + 1 : e.key === '-' || e.key === '_' ? T.schriftGroesse() - 1 : e.key === '0' || e.code === 'Digit0' ? T.SCHRIFT_VORGABE : 0
+        if (ziel) {
+          e.preventDefault(); e.stopPropagation()
+          const vorher = T.schriftGroesse()
+          const neu = T.setzeSchrift(ziel)
+          if (neu !== vorher) void ruf<Zustand['einstellungen']>('einstellen', { terminalSchrift: neu }).then((einstellungen) => setZ((zz) => (zz ? { ...zz, einstellungen } : zz)))
+        }
+      }
       if (e.key === 'Escape') { setMenue(null); setEingangOffen(false); setPalette(false) }
     }
     window.addEventListener('keydown', taste, true)
@@ -418,18 +540,154 @@ function App() {
 
   useEffect(() => {
     document.documentElement.dataset.thema = thema
+    // NeonCipher kennt night und day (V6); die Einstellung des Decks heißt dunkel und hell.
+    document.documentElement.dataset.theme = thema === 'hell' ? 'day' : thema === 'daemmer' ? 'dusk' : 'night'
     T.setzeThema(thema)
+    // Nacht und Dämmerung sind beide „dunkel“: die Seiten des Decks merken den Wechsel nicht am System und laden neu.
+    const vorher = letztesThema.current
+    letztesThema.current = thema
+    if (vorher && vorher !== thema) for (const key of ansichten.keys()) ereignisAn(key, 'thema', { thema: themaName() })
+    if (vorher && vorher !== thema && vorher !== 'hell' && thema !== 'hell') {
+      const basis = stand.current.z?.basis ?? ''
+      for (const w of ansichten.values()) { try { if (basis && w.getURL().startsWith(basis)) w.reload() } catch { /* lädt noch */ } }
+    }
   }, [thema])
 
   // Layout merken (PS-03), entprellt.
   useEffect(() => {
     if (!raum) return
     const timer = setTimeout(() => {
-      const l: Layout = { reiter: reiter.map((r) => ({ art: r.art, id: r.id, adresse: r.art === 'web' ? r.adresse : undefined, titel: r.titel })), aktiv: aktivR ?? undefined, teilung, sicht }
+      // Verknüpfungen nur für Sessions, die es noch gibt.
+      const vk = Object.fromEntries(Object.entries(verkn).filter(([sid]) => raum.sitzungen.some((s) => s.id === sid)))
+      const l: Layout = { reiter: reiter.map((r) => ({ art: r.art, id: r.id, adresse: r.art === 'web' ? r.adresse : undefined, titel: r.titel })), aktiv: aktivR ?? undefined, teilung, sicht, verknuepfungen: vk }
       void ruf('layoutSpeichern', raum.projekt.id, l)
     }, 600)
     return () => clearTimeout(timer)
-  }, [raum?.projekt.id, reiter, aktivR, teilung, sicht])
+  }, [raum?.projekt.id, reiter, aktivR, teilung, sicht, verkn])
+
+  // --- Konnektor (web-Artefakte eigener Dienste) -------------------------
+
+  const artVon = (key: string): Artefakt | null => {
+    const r = stand.current.reiter.find((x) => x.key === key)
+    return r?.art === 'artefakt' ? stand.current.raum?.artefakte.find((a) => a.id === r.id) ?? null : null
+  }
+  konnektorDarf = (key) => {
+    const a = artVon(key)
+    if (!a?.konnektor) return false
+    try { return angemeldet(a, ansichten.get(key)?.getURL() ?? '') } catch { return false }
+  }
+  const ereignisAn = (key: string, name: string, daten: unknown) => {
+    if (!konnektorDarf(key)) return
+    try { ansichten.get(key)?.send('coop-konnektor-ereignis', { name, daten }) } catch { /* lädt noch */ }
+  }
+  const themaName = () => (stand.current.thema === 'hell' ? 'day' : stand.current.thema === 'daemmer' ? 'dusk' : 'night')
+  const sitzungInfo = (aid: string) => {
+    const s = stand.current.raum?.sitzungen.find((x) => x.id === stand.current.aktivS)
+    return s ? { id: s.id, titel: s.titel, verknuepft: stand.current.verkn[s.id]?.artefakt === aid } : null
+  }
+  /** Den Stand dieses Artefakts mit der vorderen Session verknüpfen („Link to session“). */
+  const verknuepfe = (key: string): boolean => {
+    const sid = stand.current.aktivS
+    const s = stand.current.raum?.sitzungen.find((x) => x.id === sid)
+    const a = artVon(key)
+    const r = stand.current.reiter.find((x) => x.key === key)
+    if (!s || !a || !r) return false
+    let adr = r.adresse
+    try { adr = ansichten.get(key)?.getURL() || adr } catch { /* noch nicht geladen */ }
+    const b = konnektorDarf(key) ? bezuege.current.get(key) : undefined
+    // Nur eine Adresse derselben Herkunft wie das Artefakt wird gemerkt; ist die Seite weggesurft, gilt seine eigene.
+    const gleich = (x: string, y: string) => { try { return new URL(x).origin === new URL(y).origin } catch { return false } }
+    const v: Verknuepfung = { artefakt: a.id, adresse: ohneToken(gleich(adr, a.adresse) ? adr : a.adresse), ref: b?.ref, label: b?.label, zeit: Date.now() }
+    stand.current.verkn = { ...stand.current.verkn, [s.id]: v }
+    setVerkn((x) => ({ ...x, [s.id]: v }))
+    ereignisAn(key, 'sitzung', { id: s.id, titel: s.titel, verknuepft: true })
+    melde(t('ui.verkn.gemerkt', { titel: a.titel, sitzung: s.titel }))
+    return true
+  }
+  const loese = (sid: string) => {
+    const v = stand.current.verkn[sid]
+    setVerkn((x) => { const n = { ...x }; delete n[sid]; return n })
+    if (v) {
+      const s = stand.current.raum?.sitzungen.find((x) => x.id === sid)
+      stand.current.verkn = { ...stand.current.verkn }
+      delete stand.current.verkn[sid]
+      if (s) ereignisAn(`a:${v.artefakt}`, 'sitzung', { id: s.id, titel: s.titel, verknuepft: false })
+    }
+  }
+  const konnektorAufruf = (key: string, m: { id?: unknown; aufruf?: unknown; daten?: unknown; nrs?: unknown }) => {
+    const wv = ansichten.get(key)
+    const antwort = (wert: unknown) => { try { wv?.send('coop-konnektor-antwort', { id: m?.id, wert }) } catch { /* Ansicht weg */ } }
+    const a = artVon(key)
+    const auf = aufrufPruefen(m?.aufruf, m?.daten)
+    const r = stand.current.raum
+    if (!a || !r || !auf || !konnektorDarf(key)) return antwort(m?.aufruf === 'bereit' ? null : false)
+    switch (auf.aufruf) {
+      case 'bereit':
+        return antwort({ version: 1, projekt: r.projekt.id, artefakt: a.id, sitzung: sitzungInfo(a.id), thema: themaName(), sichtbar: key === stand.current.aktivR })
+      case 'bezug':
+        bezuege.current.set(key, { ref: auf.ref, label: auf.label })
+        return antwort(true)
+      case 'verknuepfen':
+        return antwort(verknuepfe(key))
+      case 'hinweis': {
+        const von = `artefakt:${a.id}`
+        let zuViele = false
+        setHinweise((hs) => {
+          zuViele = hs.filter((h) => h.von === von).length >= 3
+          return zuViele ? hs : [...hs, { id: `k-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`, von, artefakt: a.id, text: auf.text }]
+        })
+        return antwort(!zuViele)
+      }
+      case 'rueckmeldung': {
+        // Nur die Seite, die vorne ist, und nur vorfüllen: abschicken tut der Mensch (V10).
+        if (key !== stand.current.aktivR) return antwort(false)
+        const nrs = Array.isArray(m.nrs) ? m.nrs.map(Number).filter((n) => Number.isInteger(n) && n > 0) : []
+        setMarken((mm) => {
+          const da = mm[key] ?? []
+          let frei = Math.max(0, ...da.map((x) => x.nr), ...nrs) + 1
+          const neu = auf.refs.map((b, i) => ({ nr: nrs[i] && !da.some((x) => x.nr === nrs[i]) ? nrs[i] : frei++, art: 'bezug', text: '', bezug: { ref: b.ref, label: b.label, unsicher: false } }))
+          return { ...mm, [key]: [...da, ...neu] }
+        })
+        if (auf.text.trim()) setNotizen((x) => ({ ...x, [key]: [x[key]?.trim(), auf.text.trim()].filter(Boolean).join('\n') }))
+        if (auf.bild) setSeitenBilder((b) => ({ ...b, [key]: auf.bild! }))
+        setRueckOffen(true)
+        setVorschau(null)
+        return antwort(true)
+      }
+    }
+  }
+
+  // Die vordere Session wechselt: den Seiten sagen; ist sie verknüpft, ihr Artefakt auf den gemerkten Stand bringen.
+  useEffect(() => {
+    if (!raum || !aktivS || vorigeS.current === aktivS) return
+    const erste = vorigeS.current === null
+    vorigeS.current = aktivS
+    for (const r of reiter) if (r.art === 'artefakt' && r.id) ereignisAn(r.key, 'sitzung', sitzungInfo(r.id))
+    // Beim Öffnen des Projekts stellt das Layout die rechte Seite her; nur ein Wechsel springt.
+    if (erste) return
+    const v = verkn[aktivS]
+    const a = v && raum.artefakte.find((x) => x.id === v.artefakt)
+    if (!v || !a) return
+    const key = `a:${a.id}`
+    const da = ansichten.has(key)
+    const zz = ruecksprung(v, !!a.konnektor)
+    if ('ref' in zz) return void oeffneArtefakt(a, zz.ref)
+    oeffneArtefakt(a)
+    if (!da) return void setReiter((rs) => rs.map((x) => (x.key === key ? { ...x, adresse: mitToken(zz.adresse) } : x)))
+    const wv = ansichten.get(key)
+    let jetzt = ''
+    try { jetzt = ohneToken(wv.getURL()) } catch { /* lädt noch */ }
+    if (jetzt !== zz.adresse) { try { wv.loadURL(mitToken(zz.adresse)) } catch { /* lädt noch */ } }
+  }, [aktivS, raum?.projekt.id])
+
+  // Reiter vorne oder nicht.
+  useEffect(() => {
+    const vorher = vorigesR.current
+    vorigesR.current = aktivR
+    if (vorher && vorher !== aktivR) ereignisAn(vorher, 'sichtbar', { sichtbar: false })
+    if (aktivR && vorher !== aktivR) ereignisAn(aktivR, 'sichtbar', { sichtbar: true })
+  }, [aktivR])
+
 
   // Ereignisse aus den Ansichten: Marken, Adresse, Titel.
   ansichtEreignis = (key, name, daten) => {
@@ -439,6 +697,7 @@ function App() {
       setTimeout(() => (document.querySelector(`[data-marke="${daten.nr}"]`) as HTMLElement | null)?.focus(), 60)
     }
     if (name === 'coop-abbruch') setWerkzeug(null)
+    if (name === 'coop-konnektor') return void konnektorAufruf(key, daten)
     if (name === 'adresse' && key === stand.current.aktivR) setAdresse(ohneToken(daten))
     if (name === 'adresse') setReiter((rs) => rs.map((r) => (r.key === key && r.art === 'web' ? { ...r, adresse: daten } : r)))
     if (name === 'titel') setReiter((rs) => rs.map((r) => (r.key === key && r.art === 'web' && daten ? { ...r, titel: String(daten).slice(0, 40) } : r)))
@@ -492,8 +751,9 @@ function App() {
     if (!aktuelleMarken.length && !aktuelleNotiz.trim()) return melde(t('ui.rueck.nichts'))
     if (ziel !== 'neu' && !zielSitzung) return melde(t('ui.rueck.keineSitzung'))
     const { n, wcId, key } = await baueRueckmeldung()
-    const erg = await versuche(() => ruf<{ id: string; md: string }>('rueckmeldungSenden', raum.projekt.id, n, wcId, false))
+    const erg = await versuche(() => ruf<{ id: string; md: string }>('rueckmeldungSenden', raum.projekt.id, n, wcId, false, seitenBilder[key]))
     if (!erg) return
+    bildWeg(key)
     if (ziel === 'neu') await starteSitzung({ projektId: raum.projekt.id, titel: t('ui.rueck.sitzungTitel', { titel: n.artefakt?.titel ?? '' }).trim(), auftrag: n.artefakt ? t('ui.rueck.auftragZu', { titel: n.artefakt.titel, md: erg.md }) : t('ui.rueck.auftrag', { md: erg.md }) })
     ansichten.get(key)?.send('coop-leeren')
     setMarken((m) => ({ ...m, [key]: [] }))
@@ -668,21 +928,21 @@ function App() {
     <>
       <div class="kopf">
         <span class="marke">Coop <i>Deck</i></span>
-        <button class="knopf flach" title={t('ui.kopf.leisteTitel')} onClick={() => setLeisteZu(!leisteZu)}>{leisteZu ? t('ui.kopf.projekteZeigen') : t('ui.kopf.projekteAusblenden')}</button>
+        <button class="knopf flach" title={t('ui.kopf.leisteTitel')} onClick={() => setLeisteZu(!leisteZu)}><I n="sidebar" /><span class="wort">{leisteZu ? t('ui.kopf.projekteZeigen') : t('ui.kopf.projekteAusblenden')}</span></button>
         <span class="projektname">{raum?.projekt.name ?? ''}</span>
         <span class="frei" />
         <span class="gruppe" title={t('ui.kopf.bereicheTitel')}>
-          {(['links', 'beide', 'rechts'] as Sicht[]).map((s) => <button class={`knopf${sicht === s ? ' an' : ''}`} onClick={() => setSicht(s)}>{t(`ui.sicht.${s}`)}</button>)}
+          {(['links', 'beide', 'rechts'] as Sicht[]).map((s) => <button class={`knopf${sicht === s ? ' an' : ''}`} title={t(`ui.sicht.${s}`)} onClick={() => setSicht(s)}><I n={s === 'links' ? 'view-left' : s === 'beide' ? 'view-both' : 'view-right'} /><span class="wort">{t(`ui.sicht.${s}`)}</span></button>)}
         </span>
-        <button class={`knopf${eingangOffen ? ' an' : ''}`} onClick={() => setEingangOffen(!eingangOffen)}>{t('ui.eingang')}{dringend ? <span class="zaehler">{dringend}</span> : null}</button>
-        <button class="knopf" onClick={() => { const neu = thema === 'dunkel' ? 'hell' : 'dunkel'; setThema(neu); void ruf('einstellen', { thema: neu }) }}>{thema === 'dunkel' ? t('ui.thema.tag') : t('ui.thema.nacht')}</button>
+        <button class={`knopf${eingangOffen ? ' an' : ''}`} title={t('ui.eingang')} onClick={() => setEingangOffen(!eingangOffen)}><I n="bell" /><span class="wort">{t('ui.eingang')}</span>{dringend ? <span class="zaehler">{dringend}</span> : null}</button>
+        <button class="knopf" title={t('ui.thema.wechseln')} onClick={() => { const neu = thema === 'dunkel' ? 'daemmer' : thema === 'daemmer' ? 'hell' : 'dunkel'; setThema(neu); void ruf('einstellen', { thema: neu }) }}><I n={thema === 'hell' ? 'sun' : 'moon'} /><span class="wort">{t(thema === 'hell' ? 'ui.thema.tag' : thema === 'daemmer' ? 'ui.thema.daemmer' : 'ui.thema.nacht')}</span></button>
         <button class={`knopf mikro ${diktat}`} title={t('ui.diktat.titel', { ziel: diktatZiel() })} onMouseDown={(e) => e.preventDefault()} onClick={() => aktion.current('diktat')}>
-          {diktat === 'nimmt' ? t('ui.diktat.aufnahme', { ziel: diktatZiel() }) : diktat === 'erkennt' ? t('ui.diktat.erkennt') : t('ui.diktat')}
+          <I n="mic" /><span class="wort">{diktat === 'nimmt' ? t('ui.diktat.aufnahme', { ziel: diktatZiel() }) : diktat === 'erkennt' ? t('ui.diktat.erkennt') : t('ui.diktat')}</span>
         </button>
-        <button class="knopf" title={t('ui.suchen.titel')} onClick={() => setPalette(true)}>{t('ui.suchen')}</button>
+        <button class="knopf" title={t('ui.suchen.titel')} onClick={() => setPalette(true)}><I n="search" /><span class="wort">{t('ui.suchen')}</span></button>
         <Lokal lage={() => { const st = stand.current; const s = st.raum?.sitzungen.find((y) => y.id === st.aktivS); const r = st.reiter.find((y) => y.key === st.aktivR); return { projekt: st.raum?.projekt.name, pfad: st.raum?.projekt.pfad, sitzung: s ? `${s.titel} (${s.cli ?? s.art}, ${s.zustand})` : undefined, reiter: r ? `${r.titel} (${r.art})` : undefined, sicht } }} diktat={() => aktion.current('diktat')} diktatLaeuft={diktat !== 'aus'} melde={setMeldung} />
-        <button class="knopf" title={t('ui.hilfe.titel')} onClick={() => oeffneHilfe()}>{t('ui.hilfe')}</button>
-        <button class="knopf" onClick={() => setDialog({ art: 'einstellungen' })}>{t('ui.einstellungen')}</button>
+        <button class="knopf" title={t('ui.hilfe.titel')} onClick={() => oeffneHilfe()}><I n="help" /><span class="wort">{t('ui.hilfe')}</span></button>
+        <button class="knopf" title={t('ui.einstellungen')} onClick={() => setDialog({ art: 'einstellungen' })}><I n="sliders" /><span class="wort">{t('ui.einstellungen')}</span></button>
       </div>
 
       <div class="buehne">
@@ -717,8 +977,8 @@ function App() {
               {!passend.length && <div class="abschnitt">{t('ui.leiste.nichts')}</div>}
             </div>
             <footer>
-              <button class="knopf" onClick={async () => { const p = await ruf<Projekt | null>('projektHinzufuegen'); if (p) { setZ({ ...z, projekte: await ruf<Projekt[]>('projekteSuchen') }); void waehleProjekt(p.id) } }}>{t('ui.verzeichnisHinzufuegen')}</button>
-              <button class="knopf" onClick={() => setDialog({ art: 'projekt-neu' })}>{t('ui.neuesProjekt')}</button>
+              <button class="knopf" onClick={async () => { const p = await ruf<Projekt | null>('projektHinzufuegen'); if (p) { setZ({ ...z, projekte: await ruf<Projekt[]>('projekteSuchen') }); void waehleProjekt(p.id) } }}><I n="folder" />{t('ui.verzeichnisHinzufuegen')}</button>
+              <button class="knopf" onClick={() => setDialog({ art: 'projekt-neu' })}><I n="plus" />{t('ui.neuesProjekt')}</button>
             </footer>
           </aside>
         )}
@@ -728,17 +988,19 @@ function App() {
             <h2>{z.projekte.length ? t('ui.leer.waehle') : t('ui.leer.keinProjekt')}</h2>
             <p>{z.projekte.length ? t('ui.leer.waehleText') : t('ui.leer.keinProjektText')}</p>
             {!z.projekte.length && <div class="reihe">
-              <button class="knopf haupt" onClick={async () => { const p = await ruf<Projekt | null>('projektHinzufuegen'); if (p) { setZ({ ...z, projekte: await ruf<Projekt[]>('projekteSuchen') }); void waehleProjekt(p.id) } }}>{t('ui.verzeichnisHinzufuegen')}</button>
-              <button class="knopf" onClick={() => setDialog({ art: 'projekt-neu' })}>{t('ui.neuesProjekt')}</button>
+              <button class="knopf haupt" onClick={async () => { const p = await ruf<Projekt | null>('projektHinzufuegen'); if (p) { setZ({ ...z, projekte: await ruf<Projekt[]>('projekteSuchen') }); void waehleProjekt(p.id) } }}><I n="folder" />{t('ui.verzeichnisHinzufuegen')}</button>
+              <button class="knopf" onClick={() => setDialog({ art: 'projekt-neu' })}><I n="plus" />{t('ui.neuesProjekt')}</button>
               <button class="knopf" onClick={() => setDialog({ art: 'einstellungen' })}>{t('ui.einstellungen')}</button>
             </div>}
           </div></div></div>
         ) : (
           <div class="arbeitsflaeche">
             <section class="bereich" style={{ width: linksBreite, flex: sicht === 'links' ? 1 : 'none', display: sicht === 'rechts' ? 'none' : 'flex' }}>
-              <div class="reiterleiste">
+              <Leiste aktiv={aktivS} menue={menueBei} listeTitel={t('ui.leiste.alleSitzungen')}
+                liste={() => reiterS.map((s) => ({ titel: `${s.id === aktivS ? '▸ ' : ''}${s.titel}`, neben: t(`ui.leiste.zustand.${led(s)}` as Schluessel), aktion: () => waehleSitzung(s.id) }))}
+                plus={<button class="knopf plus icon" title={t('ui.sitzung.plusTitel')} aria-label={t('ui.sitzung.plusTitel')} onClick={sitzungsMenue}><I n="plus" /></button>}>
                 {reiterS.map((s) => (
-                  <div class={`reiter${s.id === aktivS ? ' aktiv' : ''}`} role="tab" tabIndex={0} title={`${s.titel}${s.zweck ? ` — ${s.zweck}` : ''} · ${t('ui.sitzung.benennen')}`} onClick={() => waehleSitzung(s.id)} onDblClick={() => { offenesFeld.current = s.id; setBenenne(s.id) }}>
+                  <div class={`reiter${s.id === aktivS ? ' aktiv' : ''}`} role="tab" tabIndex={0} title={`${s.titel}${s.zweck ? ` — ${s.zweck}` : ''}${s.cli ? ` · ${s.cli}` : ''}${s.frei ? ` · ${t('ui.sitzung.frei')}` : ''} · ${t('ui.sitzung.benennen')}`} onClick={() => waehleSitzung(s.id)} onDblClick={() => { offenesFeld.current = s.id; setBenenne(s.id) }}>
                     <span class={`led ${led(s)}`} />
                     {benenne === s.id
                       ? <input class="feld name" size={Math.max(8, s.titel.length)} maxLength={60} value={s.titel} title={t('ui.sitzung.benennenFeld')} ref={(el) => { if (el && document.activeElement !== el) { el.focus(); el.select() } }}
@@ -746,18 +1008,17 @@ function App() {
                           onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') benannt(s, (e.target as HTMLInputElement).value); if (e.key === 'Escape') benannt(s, null) }}
                           onBlur={(e) => benannt(s, (e.target as HTMLInputElement).value)} />
                       : <span class="titel">{s.titel}</span>}
-                    {s.cli && !s.titel.toLowerCase().includes(s.cli) ? <span class="art">{s.cli}</span> : null}
-                    {s.frei ? <span class="art" title={t('ui.sitzung.freiTitel')}>{t('ui.sitzung.frei')}</span> : null}
+                    {/* Das Thema der Session hat Vorrang; CLI und „ohne Rückfragen“ stehen im Tooltip, Letzteres zusätzlich als Zeichen. */}
+                    {s.frei ? <span class="frei-zeichen" title={t('ui.sitzung.freiTitel')} aria-label={t('ui.sitzung.frei')}><I n="status-warning" /></span> : null}
                     {s.schlange ? <span class="zaehler" title={t('ui.sitzung.schlangeTitel')}>{s.schlange}</span> : null}
                     <button class="zu" title={s.zustand === 'beendet' ? t('ui.sitzung.ausLeiste') : t('ui.sitzung.beenden')} onClick={(e) => {
                       e.stopPropagation()
                       if (s.zustand === 'beendet') { setVersteckt((v) => [...v, s.id]); if (aktivS === s.id) setAktivS(laufende.at(-1)?.id ?? null) }
                       else setDialog({ art: 'beenden', sitzung: s })
-                    }}>×</button>
+                    }} aria-label={s.zustand === 'beendet' ? t('ui.sitzung.ausLeiste') : t('ui.sitzung.beenden')}><I n="close" /></button>
                   </div>
                 ))}
-                <button class="knopf plus" title={t('ui.sitzung.plusTitel')} onClick={sitzungsMenue}>+</button>
-              </div>
+              </Leiste>
               <div class="inhalt">
                 {aktiveSitzung && aktiveSitzung.zustand !== 'beendet' && <TerminalFlaeche key={aktiveSitzung.id} sid={aktiveSitzung.id} projektId={raum.projekt.id} />}
                 {aktiveSitzung && aktiveSitzung.zustand === 'beendet' && (
@@ -787,22 +1048,23 @@ function App() {
             {sicht === 'beide' && <div class="teiler raster" onMouseDown={ziehen} title={t('ui.teiler')} />}
 
             <section class="bereich" style={{ flex: 1, display: sicht === 'links' ? 'none' : 'flex' }}>
-              <div class="reiterleiste">
+              <Leiste aktiv={aktivR} menue={menueBei} listeTitel={t('ui.leiste.alleReiter')}
+                liste={() => reiter.map((r) => ({ titel: `${r.key === aktivR ? '▸ ' : ''}${r.titel}`, neben: t(`ui.leiste.art.${r.art}` as Schluessel), aktion: () => setAktivR(r.key) }))}
+                plus={<button class="knopf plus icon" title={t('ui.reiter.plusTitel')} aria-label={t('ui.reiter.plusTitel')} onClick={artefaktMenue}><I n="plus" /></button>}>
                 {reiter.map((r) => (
                   <div class={`reiter${r.key === aktivR ? ' aktiv' : ''}`} role="tab" tabIndex={0} title={r.titel} onClick={() => setAktivR(r.key)}>
                     <span class="titel">{r.titel}</span>
                     {(marken[r.key]?.length ?? 0) > 0 && <span class="zaehler">{marken[r.key].length}</span>}
-                    <button class="zu" title={t('ui.reiter.schliessen')} onClick={(e) => { e.stopPropagation(); schliesseReiter(r.key) }}>×</button>
+                    <button class="zu" title={t('ui.reiter.schliessen')} aria-label={t('ui.reiter.schliessen')} onClick={(e) => { e.stopPropagation(); schliesseReiter(r.key) }}><I n="close" /></button>
                   </div>
                 ))}
-                <button class="knopf plus" title={t('ui.reiter.plusTitel')} onClick={artefaktMenue}>+</button>
-              </div>
+              </Leiste>
               {aktiverReiter && (
                 <div class="werkzeugleiste">
                   <span class="gruppe">
-                    <button class="knopf" title={t('ui.reiter.zurueck')} onClick={() => ansichten.get(aktivR!)?.goBack()}>◂</button>
-                    <button class="knopf" title={t('ui.reiter.vor')} onClick={() => ansichten.get(aktivR!)?.goForward()}>▸</button>
-                    <button class="knopf" title={t('ui.reiter.neuLaden')} onClick={() => ansichten.get(aktivR!)?.reload()}>↻</button>
+                    <button class="knopf icon" title={t('ui.reiter.zurueck')} aria-label={t('ui.reiter.zurueck')} onClick={() => ansichten.get(aktivR!)?.goBack()}><I n="arrow-left" /></button>
+                    <button class="knopf icon" title={t('ui.reiter.vor')} aria-label={t('ui.reiter.vor')} onClick={() => ansichten.get(aktivR!)?.goForward()}><I n="arrow-right" /></button>
+                    <button class="knopf icon" title={t('ui.reiter.neuLaden')} aria-label={t('ui.reiter.neuLaden')} onClick={() => ansichten.get(aktivR!)?.reload()}><I n="refresh" /></button>
                   </span>
                   <input class="feld adresse" value={adresse} spellcheck={false} placeholder={t('ui.reiter.adresse')}
                     onInput={(e) => setAdresse((e.target as HTMLInputElement).value)}
@@ -813,16 +1075,20 @@ function App() {
                       else void oeffneZiel(zt)
                     }} />
                   <span class="gruppe">
-                    {WERKZEUGE.map(([id, name, hilfe]) => <button class={`knopf${werkzeug === id ? ' an' : ''}`} title={t(hilfe)} onClick={() => { setWerkzeug(werkzeug === id ? null : id); setRueckOffen(true) }}>{t(name)}</button>)}
+                    {WERKZEUGE.map(([id, name, hilfe]) => <button class={`knopf${werkzeug === id ? ' an' : ''}`} title={t(hilfe)} onClick={() => { setWerkzeug(werkzeug === id ? null : id); setRueckOffen(true) }}><I n={WERKZEUG_ICON[id] ?? 'edit'} /><span class="wort">{t(name)}</span></button>)}
                   </span>
-                  <button class="knopf" title={t('ui.verlauf.titel')} onClick={() => oeffneAdresse(`${stand.current.z!.basis}/p/${raum.projekt.id}/verlauf/${aktiverReiter.art === 'artefakt' ? aktiverReiter.id ?? '' : ''}`, aktiverReiter.art === 'artefakt' ? t('ui.verlauf.von', { titel: aktiverReiter.titel }) : t('ui.verlauf'))}>{t('ui.verlauf')}</button>
-                  <button class={`knopf${rueckOffen ? ' an' : ''}`} onClick={() => setRueckOffen(!rueckOffen)}>{t('ui.rueckmeldung')}{aktuelleMarken.length ? <span class="zaehler">{aktuelleMarken.length}</span> : null}</button>
+                  {aktiverReiter.art === 'artefakt' && aktiveSitzung && (() => {
+                    const an = verkn[aktiveSitzung.id]?.artefakt === aktiverReiter.id
+                    return <button class={`knopf${an ? ' an' : ''}`} title={t(an ? 'ui.verkn.loesenHilfe' : 'ui.verkn.hilfe', { sitzung: aktiveSitzung.titel })} onClick={() => (an ? loese(aktiveSitzung.id) : void verknuepfe(aktivR!))}><I n="link" /><span class="wort">{t(an ? 'ui.verkn.an' : 'ui.verkn.knopf')}</span></button>
+                  })()}
+                  <button class="knopf" title={t('ui.verlauf.titel')} onClick={() => oeffneAdresse(`${stand.current.z!.basis}/p/${raum.projekt.id}/verlauf/${aktiverReiter.art === 'artefakt' ? aktiverReiter.id ?? '' : ''}`, aktiverReiter.art === 'artefakt' ? t('ui.verlauf.von', { titel: aktiverReiter.titel }) : t('ui.verlauf'))}><I n="clock" /><span class="wort">{t('ui.verlauf')}</span></button>
+                  <button class={`knopf${rueckOffen ? ' an' : ''}`} title={t('ui.rueckmeldung')} onClick={() => setRueckOffen(!rueckOffen)}><I n="send" /><span class="wort">{t('ui.rueckmeldung')}</span>{aktuelleMarken.length ? <span class="zaehler">{aktuelleMarken.length}</span> : null}</button>
                 </div>
               )}
               {hinweise.map((h) => {
-                const von = raum.sitzungen.find((s) => s.id === h.von)?.titel ?? t('ui.band.agent')
-                const weg = () => { setHinweise((hs) => hs.filter((x) => x.id !== h.id)); void ruf('hinweisGesehen', raum.projekt.id, h.id) }
                 const art = raum.artefakte.find((a) => a.id === h.artefakt)
+                const von = h.von.startsWith('artefakt:') ? t('ui.band.vomArtefakt', { titel: art?.titel ?? '' }) : raum.sitzungen.find((s) => s.id === h.von)?.titel ?? t('ui.band.agent')
+                const weg = () => { setHinweise((hs) => hs.filter((x) => x.id !== h.id)); if (!h.id.startsWith('k-')) void ruf('hinweisGesehen', raum.projekt.id, h.id) }
                 return (
                   <div class="band">
                     <span class="wer">{von}</span><span class="was">{h.text}</span>
@@ -849,7 +1115,7 @@ function App() {
                 <div class="rueck">
                   <header>
                     <h3>{t('ui.rueck.zu', { titel: aktiverReiter.titel })}</h3>
-                    <button class="knopf flach" onClick={() => { ansichten.get(aktivR!)?.send('coop-leeren'); setMarken((m) => ({ ...m, [aktivR!]: [] })) }}>{t('ui.rueck.leeren')}</button>
+                    <button class="knopf flach" onClick={() => { ansichten.get(aktivR!)?.send('coop-leeren'); setMarken((m) => ({ ...m, [aktivR!]: [] })); bildWeg(aktivR!) }}>{t('ui.rueck.leeren')}</button>
                     <button class="knopf flach" onClick={() => { setRueckOffen(false); setWerkzeug(null) }}>{t('ui.rueck.zuklappen')}</button>
                   </header>
                   <div class="rumpf">
@@ -863,9 +1129,16 @@ function App() {
                             onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void sende() }} />
                           <div class="bezug">{bezugKurz(m)}</div>
                         </div>
-                        <button class="knopf flach" title={t('ui.rueck.markeWeg')} onClick={() => entferneMarke(m.nr)}>×</button>
+                        <button class="knopf flach icon" title={t('ui.rueck.markeWeg')} aria-label={t('ui.rueck.markeWeg')} onClick={() => entferneMarke(m.nr)}><I n="close" /></button>
                       </div>
                     ))}
+                    {seitenBilder[aktivR!] && (
+                      <div class="marke-zeile">
+                        <span class="nr"><I n="frame" /></span>
+                        <div><img class="seitenbild" src={seitenBilder[aktivR!]} alt="" /><div class="bezug">{t('ui.rueck.seitenbild')}</div></div>
+                        <button class="knopf flach icon" title={t('ui.rueck.seitenbildWeg')} aria-label={t('ui.rueck.seitenbildWeg')} onClick={() => bildWeg(aktivR!)}><I n="close" /></button>
+                      </div>
+                    )}
                     <textarea class="feld" rows={2} placeholder={t('ui.rueck.notiz')} value={aktuelleNotiz}
                       onInput={(e) => { setNotizen((x) => ({ ...x, [aktivR!]: (e.target as HTMLTextAreaElement).value })); setVorschau(null) }}
                       onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void sende() }} />
@@ -881,7 +1154,7 @@ function App() {
                     {zielSitzung && ziel !== 'neu' && zielSitzung.zustand === 'arbeitet' && <span class="leise">{t('ui.rueck.wartet')}</span>}
                     <span class="frei" />
                     <button class={`knopf${vorschau !== null ? ' an' : ''}`} onClick={() => void zeigeVorschau()}>{t('ui.rueck.vorschau')}</button>
-                    <button class="knopf haupt" title={kuerzel('⌘↵')} onClick={() => void sende()}>{t('ui.rueck.senden')}</button>
+                    <button class="knopf haupt" title={kuerzel('⌘↵')} onClick={() => void sende()}><I n="send" />{t('ui.rueck.senden')}</button>
                   </footer>
                 </div>
               )}
@@ -893,6 +1166,7 @@ function App() {
       <div class="fuss">
         {raum ? (
           <>
+            <button class="knopf" title={t('ui.pj.knopfTitel')} onClick={() => setDialog({ art: 'projekt' })}><I n="edit" />{t('ui.pj.knopf')}</button>
             <span class="pfad mono" title={raum.projekt.pfad}>{raum.projekt.pfad}</span>
             <span class="frei" />
             {raum.dienste.map((d) => (
@@ -900,7 +1174,7 @@ function App() {
                 <span class={`led ${d.laeuft ? 'an' : 'aus'}`} />{d.name}
               </button>
             ))}
-            <button class="knopf" onClick={() => setDialog({ art: 'dienst' })}>{t('ui.dienstHinterlegen')}</button>
+            <button class="knopf" onClick={() => setDialog({ art: 'dienst' })}><I n="plus" />{t('ui.dienstHinterlegen')}</button>
             {aktiveSitzung?.schlange ? <button class="knopf" title={t('ui.fuss.schlangeTitel')} onClick={() => void ruf('jetztZustellen', aktiveSitzung.id)}>{t('ui.fuss.schlange', { n: aktiveSitzung.schlange })}</button> : null}
             <span class="leise">{t('ui.fuss.beimOeffnen')}</span>
             <select class="feld" value={raum.projekt.autostart} onChange={(e) => { const v = (e.target as HTMLSelectElement).value as Projekt['autostart']; void ruf('projektAendern', raum.projekt.id, { autostart: v }); setRaum({ ...raum, projekt: { ...raum.projekt, autostart: v } }) }}>
@@ -915,7 +1189,7 @@ function App() {
 
       {eingangOffen && (
         <div class="eingang">
-          <header><h2>{t('ui.eingang')}</h2><button class="knopf flach" onClick={() => setEingangOffen(false)}>{t('ui.schliessen')}</button></header>
+          <header><h2>{t('ui.eingang')}</h2><button class="knopf flach" onClick={() => setEingangOffen(false)}><I n="close" />{t('ui.schliessen')}</button></header>
           <div class="rumpf">
             {!eingang.length && <div class="posten"><span class="leise">{t('ui.eingang.leer')}</span></div>}
             {eingang.map((p) => (
@@ -957,6 +1231,7 @@ function App() {
                       if (p.art === 'schlange' && p.sitzung) void ruf('jetztZustellen', p.sitzung)
                       setEingangOffen(false)
                     }}>{p.art === 'schlange' ? t('ui.eingang.jetzt') : p.art === 'dienst' ? t('ui.eingang.pruefen') : t('ui.eingang.hin')}</button>
+                    {p.art === 'anfrage' && <button class="knopf flach" title={t('ui.eingang.zurueckziehenTitel')} onClick={() => void versuche(() => ruf('anfrageZurueckziehen', p.projektId, p.kennung)).then(ladeEingang)}>{t('ui.eingang.zurueckziehen')}</button>}
                     {p.art === 'lieferung' && <button class="knopf flach" onClick={() => void ruf('anfrageGesehen', p.projektId, p.kennung).then(ladeEingang)}>{t('ui.eingang.gesehen')}</button>}
                     {p.art === 'hinweis' && <button class="knopf flach" onClick={() => { setHinweise((hs) => hs.filter((x) => x.id !== p.kennung)); void ruf('hinweisGesehen', p.projektId, p.kennung) }}>{t('ui.eingang.gesehen')}</button>}
                   </div>

@@ -23,6 +23,14 @@
     return true
   }
   window.coopSpringe = springe
+  // Thema nach NeonCipher (V6): night oder day, wie das System des Rechners es meldet. Das Deck setzt
+  // dieses für seine Ansichten passend zu seiner Einstellung, also folgen die Seiten dem Deck.
+  const thema = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null
+  // Dunkel heißt night oder dusk, je nachdem, was das Deck eingestellt hat.
+  const themaSetzen = () => { document.documentElement.dataset.theme = thema && thema.matches ? 'day' : TEXTE.dunkel === 'dusk' ? 'dusk' : 'night' }
+  themaSetzen()
+  if (thema && thema.addEventListener) thema.addEventListener('change', themaSetzen)
+
   // Freie Artefakte laufen abgeschottet (/u/…): Sie können sich zeigen lassen, aber die Schnittstelle des Decks nicht benutzen.
   if (location.pathname.startsWith('/u/')) return
 
@@ -86,6 +94,26 @@
     return n
   }
 
+  /**
+   * Markdown darf HTML enthalten, und die Datei kommt aus dem Projekt oder einem Designsystem. Die Seite hat Zugang
+   * zum Deck, also bleibt nur Unverfängliches: keine Skripte, Rahmen, Formulare oder Stile,
+   * keine Ereignis-Attribute, keine fremden Bezüge (`data-coop-*`), keine `javascript:`-Adressen.
+   */
+  function saeubern(html) {
+    const v = document.createElement('template')
+    v.innerHTML = html
+    for (const n of v.content.querySelectorAll('script, iframe, frame, object, embed, form, input, button, textarea, select, link, meta, style, base, svg, math')) n.remove()
+    for (const n of v.content.querySelectorAll('*')) {
+      for (const a of [...n.attributes]) {
+        const name = a.name.toLowerCase()
+        const wert = a.value.replace(/[\s\u0000-\u001f]/g, '').toLowerCase()
+        if (name.startsWith('on') || name.startsWith('data-coop') || name === 'style' || name === 'srcdoc' || name === 'formaction') n.removeAttribute(a.name)
+        else if ((name === 'href' || name === 'src' || name === 'xlink:href') && /^(javascript|data|vbscript):/.test(wert)) n.removeAttribute(a.name)
+      }
+    }
+    return v.innerHTML
+  }
+
   function ereignis(m) {
     if (m.art === 'dateien') hoerer.forEach((fn) => fn(m.was))
     if (m.art === 'springe' && (!m.artefakt || m.artefakt === aid)) springe(m.ref)
@@ -110,5 +138,5 @@
     else void horchen()
   } catch (e) { /* ohne Live-Verbindung bleibt die Seite benutzbar */ }
 
-  window.coop = { pid, aid, laden, speichern, aendern, aktion, springe, fehlerZeigen, el, t, gebiet, beiAenderung: (fn) => hoerer.push(fn) }
+  window.coop = { pid, aid, laden, speichern, aendern, aktion, springe, fehlerZeigen, el, t, gebiet, saeubern, beiAenderung: (fn) => hoerer.push(fn) }
 })()

@@ -22,13 +22,50 @@ Typisierte Artefakte trennen Daten und Darstellung. Die Session ändert die Date
 | **Fragebogen** | Mehrere Fragen der Session auf einmal, jede mit Vorschlag. Die Antworten gehen gesammelt zurück. |
 | **Variantenwahl** | Zwei bis drei Entwürfe nebeneinander: wählen und begründen. |
 | **Review** | Befunde mit Schwere, Fundstelle und Zustand. Aus jedem Befund startet eine Session. |
-| **Übergabe** | Stand, Offenes und nächster Schritt am Ende einer Session. Die nächste Session liest es im Briefing. |
+| **Übergabe** | Stand, Offenes und nächster Schritt am Ende einer Session. Die nächste Session liest die neueste offene im Briefing; was sich erledigt hat, klickst du mit **Erledigt** weg. |
 | **Web-Vorschau** | Eine laufende Seite, etwa ein Dev-Server, als Reiter zum Markieren und Zeigen. |
 | **Freies Artefakt** | Eigenes HTML im Artefaktordner, wenn kein Typ passt. |
+| **Designsystem** | Ordnet dem Projekt ein Designsystem zu und zeigt Farben, Schrift, Maße und Bausteine. |
 
 ## Die Roadmap
 
 Den Zustand eines Punktes änderst du in der Ansicht, die Session mit `coop roadmap status`. „Erledigt“ setzt nur du: Meldet die Session einen Punkt als erledigt, ist das ein Vorschlag, den du bestätigst. Änderst du etwas in der Ansicht, erfährt es die Session, die an der Roadmap arbeitet.
+
+## Designsysteme
+
+Ein Designsystem ist ein eigener Ordner außerhalb der Projekte: `tokens.json`, `tokens.css`, ein `README.md` als Markenbuch und Bausteine unter `components/<Name>/` mit je `README.md` und `preview.html`, dazu Schriften und Icons. Mehrere Projekte können dasselbe System nutzen.
+
+- Unter **Einstellungen** nennst du bei **Sammelordner der Designsysteme (eines je Zeile)** die Ordner, in denen die Systeme liegen. Jeder Unterordner mit `tokens.json` ist ein System.
+- Zuordnen: über **Neues Artefakt** den Typ **Designsystem** wählen und das System aussuchen. Die Session kann es mit `coop artefakt neu designsystem "<Name>" --system <kennung>`; `coop design liste` nennt die Systeme.
+- Im Reiter siehst du die Farben je Thema, die Schriftstile mit Probe, die Maße und jeden Baustein mit seiner Vorschau und Anleitung.
+- **Vom Projekt lösen** im Reiter (oder `coop artefakt loesen <id>`) nimmt die Zuordnung aus dem Projekt. Der Ordner des Systems bleibt unberührt.
+- Jede Session im Projekt erfährt im Briefing, wo das System liegt und wo Tokens und Bausteine stehen. Das Projekt nennt dafür nur die Kennung des Systems; den Ort kennt allein das Deck.
+- Die Vorschauen der Bausteine laufen abgeschottet wie fremder Inhalt.
+
+Das Deck selbst folgt dem Designsystem NeonCipher: Oberfläche, Ansichten der Typen und die Seite fürs Handy nehmen Farben und Schriften aus seinen Tokens. **Nacht**, **Dämmerung** und **Tag** in den Einstellungen sind die Themes night, dusk und day des Systems; die Dämmerung ist eine gedämpfte zweite Nacht in Grau-Blau-Grün. Der Schalter in der Kopfzeile zeigt das aktuelle Thema und geht reihum durch alle drei.
+
+## Eigene Dienste anbinden (Konnektor)
+
+Ein Artefakt vom Typ **Web-Vorschau** zeigt eine Seite, die ein eigener Dienst ausliefert, zum Beispiel ein CAD-Cockpit auf `http://127.0.0.1:8740`. Normalerweise kann die Seite nur markiert werden. Meldet das Artefakt sich an, spricht sie mit dem Deck:
+
+- **Verknüpfen** in der Leiste über einem Artefakt merkt sich dessen Stand für die Session, die gerade vorne ist. Kommt diese Session später wieder nach vorn, holt das Deck das Artefakt nach vorn und stellt den Stand wieder her. Hat die Seite einen Bezug gemeldet, springt es zu diesem Bezug; sonst lädt es die gemerkte Adresse. Ein zweiter Klick auf **Verknüpft** löst die Verknüpfung wieder. Das geht bei jedem Artefakt, auch ohne Anmeldung, dann aber nur über die Adresse.
+- Eine Session steuert die Seite mit `coop zeigen <artefakt> --ref "<bezug>"`.
+- Bietet die Seite selbst „Rückmeldung“ oder „Ansicht senden“ an, füllt sie damit nur die Rückmeldung des Decks vor: Text, Bezüge als Marken und auf Wunsch ein Bild. Das Bild der Seite siehst du dort und kannst es weglassen. Abgeschickt wird sie erst, wenn du auf **Senden** klickst. Sie geht an die Session, die vorne ist, oder an die, die du auswählst.
+
+**Anmelden:** Trage in `.coop/artefakte/<id>/artefakt.json` Folgendes ein: `"konnektor": { "version": 1, "refs": "<präfix>:" }`. Antworten bekommt nur eine Seite, die von derselben Herkunft (Schema, Rechner, Port) kommt wie die `url` des Artefakts. Das prüft das Deck bei jedem Aufruf.
+
+**In der Seite** gibt es `window.coopDeck`. Außerhalb des Decks fehlt es, also immer danach fragen:
+
+| Aufruf | Wirkung |
+|---|---|
+| `await coopDeck.bereit()` | `{ version, projekt, artefakt, sitzung: {id, titel, verknuepft} \| null, thema: night\|dusk\|day, sichtbar }`, oder `null`, wenn die Seite nicht angemeldet ist |
+| `coopDeck.on(name, fn)` | Ereignisse: `springe` `{ref}`, `sitzung` `{id, titel, verknuepft}` (bei jedem Wechsel der vorderen Session), `thema` `{thema}`, `sichtbar` `{sichtbar}`. Ein Sprung, der vor dem `on('springe')` kommt, wird nachgereicht |
+| `coopDeck.bezug(ref, label)` | „Das zeige ich gerade.“ Aufrufen, wenn sich der Stand ändert. Der Bezug ist ein undurchsichtiger Text bis 4000 Zeichen |
+| `coopDeck.verknuepfen()` | wie der Knopf **Verknüpfen** |
+| `coopDeck.rueckmeldung({ text, refs: [{ref, label}], bild })` | füllt die Rückmeldung vor; `bild` als `data:image/png;base64,…`. Nur wenn der Reiter vorne ist |
+| `coopDeck.hinweis(text)` | ein Band über der Ansicht, höchstens drei auf einmal |
+
+Alle Aufrufe geben ein Promise zurück und werfen keine Fehler; ist die Seite nicht angemeldet, liefern sie `false`. Rechnen bleibt im Dienst: Das Deck liefert nur Fokus, Bezüge, Rückmeldungen und das Thema.
 
 ## Fremder Inhalt
 

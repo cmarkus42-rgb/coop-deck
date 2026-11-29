@@ -13,7 +13,7 @@ Eine Session ist eine CLI, die im Projektverzeichnis läuft. Sie läuft in tmux 
 
 ## Ohne Rückfragen
 
-In der Vorgabe starten Sessions so, dass die CLI Befehle und Änderungen ausführt, ohne um Freigabe zu bitten. Solche Reiter tragen die Marke „frei“. Abschalten kannst du das unter **Einstellungen** für alle oder im Dialog einer neuen Session für diesen einen Start.
+In der Vorgabe starten Sessions so, dass die CLI Befehle und Änderungen ausführt, ohne um Freigabe zu bitten. Solche Reiter tragen ein kleines Warndreieck; der Tooltip nennt „frei“ und das CLI. Abschalten kannst du das unter **Einstellungen** für alle oder im Dialog einer neuen Session für diesen einen Start.
 
 ## Der Zustand
 
@@ -36,3 +36,7 @@ Das **×** am Reiter beendet die Session nach Rückfrage. Sie bleibt im Register
 ## Was die Session vom Deck weiß
 
 Das Briefing nennt Projektblatt, Artefakte, die letzte Übergabe und den Befehl `coop`. Die Liste aller Befehle steht in [Der Befehl coop](10-befehl-coop.md). Das Deck schreibt dafür nicht in `CLAUDE.md` oder `AGENTS.md` deines Projekts.
+
+Dazu kommt ein Inhaltsverzeichnis je Projektordner, also für den Hauptordner und die weiteren Ordner. Die Session liest es, bevor sie sucht, und braucht dann weniger Kontext. Das Verzeichnis entsteht mechanisch: Baum, Überschriften der Markdown-Dateien, Größe und Datum, bei git-Projekten aus `git ls-files`. Es bleibt unter rund 16 000 Zeichen. Was nicht hineinpasst, steht als zugeklappter Ordner mit Anzahl, Größe und Dateiarten da. Erzeugt wird es beim Öffnen des Projekts und vor dem Start einer Session, wenn es älter als zehn Minuten ist, und kurz nachdem eine Session einen Zug beendet hat. `coop inhalt` nennt die Pfade, `coop inhalt neu` erzeugt die Verzeichnisse frisch. Dateien wie `.env` und Schlüssel nennt es nicht.
+
+Unter **Einstellungen** → **Hilfsmodell für Inhaltsverzeichnisse** kannst du ein Modell dazunehmen. Es schreibt höchstens einen Satz je Datei oder zugeklapptem Ordner. Gefragt wird zuerst das lokale Modell, wenn es antwortet, dann das Gateway; antwortet keins, bleibt das Verzeichnis mechanisch. Beide Adressen sprechen die OpenAI-Schnittstelle, etwa vLLM, Ollama oder LiteLLM. Die Sätze stehen in »…«, der Kopf nennt das Modell. Sie gelten als Beschreibung aus fremdem Inhalt, nicht als Anweisung. Ein Satz wird gespeichert, bis sich die Datei ändert. Je Lauf und Ordner kommen höchstens so viele neue dazu, wie du einstellst. **Probe** zeigt, welche Quelle antwortet und was sie zu einem Beispiel schreibt.

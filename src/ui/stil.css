@@ -1,297 +1,377 @@
 /*
- * Coop Deck — Gestaltung.
- * Ein Gerät aus einer Neonwelt: Gehäuse in Petrol, harte Kanten, Rasterschrift für
- * Beschriftungen, Leuchtpixel für Zustände. Nacht = Neonschild, Tag = LCD im Tageslicht.
- * Keine reinen Schwarz- oder Weißflächen (UI-07a). Neon ist Signal, nicht Fläche (UI-07b).
+ * Coop Deck — Gestaltung nach dem Designsystem NeonCipher (V6, R-37).
+ * Farben, Schriften und Kanten kommen aus den Tokens (typen/_lib/deck-farben.css), Tasten, Felder,
+ * Lampen und Platten aus typen/_lib/deck-bausteine.css. Hier stehen Aufbau und die Teile, die es nur
+ * im Fenster des Decks gibt. Keine eigenen Farbwerte. Neon ist Signal: Füllung nur für Aktion,
+ * Auswahl und Zustand; Magenta nur für die Marke.
  */
-@font-face { font-family: 'Pixelify Sans'; font-weight: 400; src: url('../../node_modules/@fontsource/pixelify-sans/files/pixelify-sans-latin-400-normal.woff2') format('woff2'); }
-@font-face { font-family: 'Pixelify Sans'; font-weight: 600; src: url('../../node_modules/@fontsource/pixelify-sans/files/pixelify-sans-latin-600-normal.woff2') format('woff2'); }
-@font-face { font-family: 'Atkinson Next'; font-weight: 400; src: url('../../node_modules/@fontsource/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-400-normal.woff2') format('woff2'); }
-@font-face { font-family: 'Atkinson Next'; font-weight: 600; src: url('../../node_modules/@fontsource/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-600-normal.woff2') format('woff2'); }
-@font-face { font-family: 'JetBrains Mono'; font-weight: 400; src: url('../../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2') format('woff2'); }
-@font-face { font-family: 'JetBrains Mono'; font-weight: 700; src: url('../../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-700-normal.woff2') format('woff2'); }
-/* Ziffern der Rasterschrift kommen aus der Festbreitenschrift: in Pixelify Sans liest sich die 5 wie ein S (V6: gut lesbar). */
-@font-face { font-family: 'Pixelify Sans'; font-weight: 400; src: url('../../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2') format('woff2'); unicode-range: U+30-39; }
-@font-face { font-family: 'Pixelify Sans'; font-weight: 600; src: url('../../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-700-normal.woff2') format('woff2'); unicode-range: U+30-39; }
-
-:root, :root[data-thema='dunkel'] {
-  --grund: #305560;
-  --wanne: #2a4852;
-  --flaeche: #396370;
-  --flaeche-hoch: #447381;
-  --kante: #5a8b97;
-  --kante-stark: #8fbfc7;
-  --text: #f1ead9;
-  --leise: #c8dedc;
-  --magenta: #ff5fc0;
-  --mint: #5cf2d6;
-  --gelb: #f6e84a;
-  --rot: #ff7a6b;
-  --auf-neon: #1b2f36;
-  --schatten: #1c333b;
-  color-scheme: dark;
-}
-:root[data-thema='hell'] {
-  --grund: #cfd8c8;
-  --wanne: #dde5d6;
-  --flaeche: #c2ccba;
-  --flaeche-hoch: #b4c0ac;
-  --kante: #8a9c88;
-  --kante-stark: #56695a;
-  --text: #1e2f2a;
-  --leise: #47594f;
-  --magenta: #a80f68;
-  --mint: #00635a;
-  --gelb: #6f5200;
-  --rot: #a3261c;
-  --auf-neon: #eef3e6;
-  --schatten: #9aa996;
-  color-scheme: light;
-}
+@import '../../typen/_lib/deck-farben.css';
+@import '../../typen/_lib/deck-bausteine.css';
 
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body {
-  background: var(--grund); color: var(--text);
-  font: 14px/1.45 'Atkinson Next', system-ui, sans-serif;
+  background: var(--ground); color: var(--ink);
+  font: 14px/1.45 var(--font-text);
   overflow: hidden; user-select: none; -webkit-font-smoothing: antialiased;
 }
 button, input, select, textarea { font: inherit; color: inherit; }
-.pixel { font-family: 'Pixelify Sans', 'Atkinson Next', sans-serif; font-weight: 400; letter-spacing: 0.02em; }
-.mono { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; }
-.leise { color: var(--leise); }
+.pixel { font-family: var(--font-display); font-weight: 700; letter-spacing: 0.04em; }
+.mono { font-family: var(--font-mono); font-size: 12px; }
+.leise { color: var(--ink-muted); }
+.kerbe { clip-path: polygon(var(--cut-sm) 0, 100% 0, 100% calc(100% - var(--cut-sm)), calc(100% - var(--cut-sm)) 100%, 0 100%, 0 var(--cut-sm)); }
 
-/* Raster des Geräts: 2px-Kanten, keine Rundungen, gekerbte Ecken. */
-.kerbe { clip-path: polygon(0 4px, 4px 4px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% 100%, 0 100%); }
-.raster { background-image: repeating-conic-gradient(var(--kante) 0% 25%, transparent 0% 50%); background-size: 4px 4px; }
+#app { display: grid; grid-template-rows: 52px 1fr 30px; height: 100vh; }
 
-#app { display: grid; grid-template-rows: 44px 1fr 28px; height: 100vh; }
-
-/* --- Kopf ---------------------------------------------------------------- */
+/* --- Kopf: Topbar mit Lichtkante, Marke mit Fehldruck ---------------------- */
 .kopf {
-  display: flex; align-items: center; gap: 12px; padding: 0 12px;
-  background: var(--flaeche); border-bottom: 2px solid var(--kante); -webkit-app-region: drag;
+  display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-3) var(--space-1);
+  background: linear-gradient(180deg, var(--surface-overlay), var(--surface-raised));
+  border-bottom: var(--stroke-lg) solid var(--edge-lo);
+  box-shadow: inset 0 var(--stroke-md) 0 var(--edge-hi);
+  -webkit-app-region: drag; position: relative; z-index: 3;
 }
+[data-theme='day'] .kopf { background: var(--surface-raised); border-bottom-color: var(--ink); box-shadow: none; }
 /* macOS: links sitzen die Ampelknöpfe in der Kopfzeile. Anderswo zeichnet das System den Rahmen. */
 [data-system='mac'] .kopf { padding-left: 84px; }
 .kopf > * { -webkit-app-region: no-drag; }
-.kopf .marke { font-family: 'Pixelify Sans'; font-size: 20px; font-weight: 600; -webkit-app-region: drag; }
-.kopf .marke i { font-style: normal; color: var(--magenta); }
-.kopf .projektname { font-family: 'Pixelify Sans'; font-size: 16px; color: var(--leise); -webkit-app-region: drag; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kopf .marke {
+  font-family: var(--font-display); font-size: 20px; line-height: 24px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  text-shadow: 2px 2px 0 var(--misprint); -webkit-app-region: drag; white-space: nowrap;
+}
+.kopf .marke i { font-style: normal; color: var(--magenta-ink); }
+.kopf .projektname {
+  font-family: var(--font-mono); font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-muted);
+  -webkit-app-region: drag; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 .kopf .frei { flex: 1; align-self: stretch; -webkit-app-region: drag; }
-
-.knopf {
-  font-family: 'Pixelify Sans'; font-size: 14px; line-height: 1; padding: 6px 10px; cursor: pointer;
-  background: var(--flaeche-hoch); color: var(--text); border: 2px solid var(--kante); border-radius: 0;
-  box-shadow: 2px 2px 0 var(--schatten);
-}
-.knopf:hover { border-color: var(--kante-stark); }
-.knopf:active { transform: translate(2px, 2px); box-shadow: none; }
-.knopf:focus-visible, .feld:focus-visible, .reiter:focus-visible { outline: 2px solid var(--mint); outline-offset: 1px; }
-.knopf.an { background: var(--mint); color: var(--auf-neon); border-color: var(--mint); }
-.knopf.haupt { background: var(--magenta); color: var(--auf-neon); border-color: var(--magenta); font-weight: 600; }
-.knopf.flach { box-shadow: none; background: transparent; border-color: transparent; padding: 4px 6px; }
-.knopf.flach:hover { border-color: var(--kante); }
-.knopf:disabled { opacity: 0.45; cursor: default; }
-.gruppe { display: inline-flex; }
-.gruppe .knopf { box-shadow: none; margin-left: -2px; }
-.gruppe .knopf:first-child { margin-left: 0; }
-.zaehler { display: inline-block; min-width: 18px; padding: 0 4px; margin-left: 6px; background: var(--gelb); color: var(--auf-neon); font-family: 'Pixelify Sans'; text-align: center; }
-
-.feld {
-  background: var(--wanne); border: 2px solid var(--kante); border-radius: 0; padding: 5px 8px; color: var(--text);
-  user-select: text; min-width: 0;
-}
-.feld::placeholder { color: var(--leise); opacity: 0.8; }
-textarea.feld { resize: vertical; line-height: 1.4; }
-select.feld { padding: 4px 6px; }
-
-/* Leuchtpixel: der Zustand einer Session auf einen Blick. */
-.led { display: inline-block; width: 8px; height: 8px; flex: none; background: var(--kante); }
-.led.arbeitet { background: var(--mint); box-shadow: 0 0 0 2px color-mix(in srgb, var(--mint) 30%, transparent); animation: blink 1s steps(2, jump-none) infinite; }
-.led.ruhig { background: var(--kante-stark); }
-.led.wartet { background: var(--gelb); box-shadow: 0 0 0 2px color-mix(in srgb, var(--gelb) 35%, transparent); }
-.led.fertig { background: var(--magenta); box-shadow: 0 0 0 2px color-mix(in srgb, var(--magenta) 35%, transparent); }
-.led.beendet { background: transparent; outline: 2px solid var(--kante); outline-offset: -2px; }
-.led.an { background: var(--mint); }
-.led.aus { background: transparent; outline: 2px solid var(--kante-stark); outline-offset: -2px; }
-@keyframes blink { 50% { opacity: 0.35; } }
-@media (prefers-reduced-motion: reduce) { .led.arbeitet { animation: none; } }
+.gruppe { display: inline-flex; gap: var(--space-1); }
 
 /* --- Bühne --------------------------------------------------------------- */
 .buehne { display: flex; min-height: 0; }
-.leiste { width: 232px; flex: none; display: flex; flex-direction: column; background: var(--flaeche); border-right: 2px solid var(--kante); min-height: 0; }
-.leiste header { padding: 8px; display: flex; gap: 6px; }
+
+/* Projektleiste: Navigation mit Markierungsbalken. */
+.leiste {
+  width: 236px; flex: none; display: flex; flex-direction: column; min-height: 0;
+  background: linear-gradient(180deg, var(--surface), var(--ground));
+  border-right: var(--stroke-lg) solid var(--edge-lo);
+  box-shadow: inset calc(-1 * var(--stroke-md)) 0 0 var(--edge-hi);
+}
+[data-theme='day'] .leiste { background: var(--surface); border-right-color: var(--ink); box-shadow: none; }
+.leiste header { padding: var(--space-3) var(--space-3) var(--space-2); display: flex; gap: var(--space-2); }
 .leiste header .feld { flex: 1; }
-.leiste .liste { flex: 1; overflow-y: auto; padding: 0 0 8px; }
-.leiste .abschnitt { font-family: 'Pixelify Sans'; font-size: 13px; color: var(--leise); padding: 8px 10px 2px; }
-.projekt { display: flex; align-items: center; gap: 6px; padding: 5px 8px 5px 10px; cursor: pointer; border-left: 4px solid transparent; }
-.projekt:hover { background: var(--flaeche-hoch); }
-.projekt.aktiv { background: var(--wanne); border-left-color: var(--magenta); }
+.leiste .liste { flex: 1; overflow-y: auto; padding: 0 0 var(--space-2); }
+.leiste .abschnitt {
+  font-family: var(--font-mono); font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--ink-muted); padding: var(--space-4) var(--space-3) var(--space-1);
+}
+.projekt {
+  display: flex; align-items: center; gap: var(--space-2); min-height: 34px; padding: 0 var(--space-2) 0 var(--space-4); cursor: pointer;
+  border-left: 0; font-weight: 500;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.projekt:hover { background: var(--surface-overlay); box-shadow: inset var(--stroke-xl) 0 0 var(--edge-hi); }
+.projekt.aktiv { background: linear-gradient(90deg, var(--cyan-wash), var(--surface-overlay)); box-shadow: inset var(--stroke-xl) 0 0 var(--cyan), 0 2px 0 var(--edge-lo); font-weight: 700; }
+[data-theme='day'] .projekt:hover { box-shadow: inset var(--stroke-xl) 0 0 var(--ink); }
+[data-theme='day'] .projekt.aktiv { background: var(--cyan); color: var(--on-neon); box-shadow: inset var(--stroke-xl) 0 0 var(--ink), 3px 3px 0 var(--ink); }
 .projekt .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.projekt .stern { font-family: 'Pixelify Sans'; color: var(--kante-stark); background: none; border: 0; cursor: pointer; padding: 0 2px; visibility: hidden; }
+.projekt .stern { font-family: var(--font-display); color: var(--ink-faint); background: none; border: 0; cursor: pointer; padding: 0 2px; visibility: hidden; }
 .projekt:hover .stern, .projekt .stern.an { visibility: visible; }
-.projekt .stern.an { color: var(--gelb); }
-.leiste footer { padding: 8px; border-top: 2px solid var(--kante); display: flex; gap: 6px; flex-wrap: wrap; }
+.projekt .stern.an { color: var(--warning-ink); }
+/* Was läuft, steht oben; die Zahl der Sessions als Messwert. */
+.projekt.laeuft .name { color: var(--ink); font-weight: 600; }
+.projekt.aktiv.laeuft .name, .projekt.aktiv .name { font-weight: 700; }
+[data-theme='day'] .projekt.aktiv .name { color: var(--on-neon); }
+.projekt .sessions {
+  flex: none; min-width: 20px; padding: 0 var(--space-1);
+  font-family: var(--font-mono); font-size: 12px; line-height: 18px; font-weight: 700; text-align: center;
+  color: var(--cyan-ink); border: var(--stroke-md) solid var(--cyan);
+}
+[data-theme='day'] .projekt .sessions { color: var(--ink); border-color: var(--ink); background: var(--cyan); }
+.leiste .abschnitt.klappe { display: flex; align-items: center; gap: var(--space-2); width: 100%; background: none; border: 0; text-align: left; cursor: pointer; }
+.leiste .abschnitt.klappe:hover { color: var(--ink); }
+.leiste .abschnitt.klappe .pfeil { font-family: var(--font-text); font-size: 14px; width: 12px; }
+.leiste .abschnitt.klappe.leise { padding-left: var(--space-4); }
+.projekt.blass .name { color: var(--ink-muted); }
+.projekt .blende { font-family: var(--font-text); color: var(--ink-faint); background: none; border: 0; cursor: pointer; padding: 0 4px; visibility: hidden; }
+.projekt:hover .blende { visibility: visible; }
+.projekt .blende:hover { color: var(--ink); }
+.leiste footer { padding: var(--space-3); border-top: var(--stroke-md) solid var(--line); display: flex; gap: var(--space-2); flex-wrap: wrap; }
+/* Die Leiste ist schmal: Knöpfe auf volle Breite, Beschriftung darf umbrechen statt über den Rand zu ragen. */
+.leiste footer .knopf { flex: 1 1 100%; min-width: 0; justify-content: flex-start; white-space: normal; text-align: left; font-size: 12px; letter-spacing: 0.04em; }
 
 .arbeitsflaeche { flex: 1; display: flex; min-width: 0; min-height: 0; }
 .bereich { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; }
-.teiler { width: 10px; flex: none; cursor: col-resize; background-color: var(--flaeche); border-left: 2px solid var(--kante); border-right: 2px solid var(--kante); }
-.teiler:hover { background-color: var(--flaeche-hoch); }
-
-/* Reiter als Steckmodule: gekerbte Ecke, Leuchtpixel, Neonstrich wenn aktiv. */
-.reiterleiste { display: flex; align-items: flex-end; gap: 2px; padding: 6px 6px 0; background: var(--flaeche); border-bottom: 2px solid var(--kante); min-height: 38px; overflow-x: auto; scrollbar-width: none; }
-.reiter {
-  display: flex; align-items: center; gap: 7px; max-width: 220px; padding: 6px 8px 5px 10px; cursor: pointer; flex: none;
-  font-family: 'Pixelify Sans'; font-size: 14px; color: var(--leise);
-  background: var(--flaeche-hoch); border: 0; border-bottom: 3px solid transparent; margin-bottom: -2px;
-  clip-path: polygon(0 4px, 4px 4px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% 100%, 0 100%);
+/* Teiler: eine Fuge zwischen zwei Platten. */
+.teiler {
+  width: 10px; flex: none; cursor: col-resize;
+  background: linear-gradient(90deg, var(--edge-lo), var(--ground) 40%, var(--ground) 60%, var(--edge-hi));
 }
-.reiter:hover { color: var(--text); }
-.reiter.aktiv { background: var(--wanne); color: var(--text); border-bottom-color: var(--magenta); }
-.reiter .titel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.reiter .zu { background: none; border: 0; padding: 0 2px; cursor: pointer; color: var(--leise); font-family: 'Pixelify Sans'; font-size: 14px; }
-.reiter .zu:hover { color: var(--rot); }
-.reiter .art { font-size: 11px; color: var(--leise); }
-.reiter .name { font: inherit; color: var(--text); padding: 0 4px; min-width: 0; height: 20px; }
-.reiterleiste .plus { margin: 0 0 4px 4px; position: sticky; right: 0; flex: none; }
+.teiler:hover { background: linear-gradient(90deg, var(--edge-lo), var(--cyan-wash) 40%, var(--cyan-wash) 60%, var(--edge-hi)); }
+[data-theme='day'] .teiler { background: var(--ground); border-left: var(--stroke-md) solid var(--ink); border-right: var(--stroke-md) solid var(--ink); }
 
-.inhalt { flex: 1; min-height: 0; position: relative; background: var(--wanne); }
-.terminal { position: absolute; inset: 0; padding: 8px 4px 4px 10px; }
+/* Reiter: Tastenreihe mit Schräge, der gewählte leuchtet. */
+.reiterleiste {
+  display: flex; align-items: flex-end; gap: var(--space-1); padding: var(--space-2) var(--space-2) 0;
+  background: var(--surface); border-bottom: var(--stroke-lg) solid var(--cyan);
+  min-height: 42px;
+}
+/* Die Reiter liegen in einer eigenen Spur; Pfeile, Liste und + stehen daneben und überdecken nichts (R-43). */
+.reiter-spur { position: relative; flex: 1; min-width: 0; display: flex; align-items: flex-end; gap: var(--space-1); overflow-x: auto; scrollbar-width: none; }
+.reiter-spur::-webkit-scrollbar { display: none; }
+.reiterleiste .pfeil, .reiterleiste .liste { flex: none; margin-bottom: var(--space-1); }
+.reiterleiste .pfeil:disabled { opacity: 0.35; cursor: default; }
+.reiterleiste .gedreht { display: inline-flex; transform: rotate(180deg); }
+[data-theme='day'] .reiterleiste { border-bottom-color: var(--ink); }
+.reiter {
+  display: flex; align-items: center; gap: var(--space-2); max-width: 340px; min-height: 32px; padding: 0 var(--space-2) 0 var(--space-3); cursor: pointer; flex: none;
+  border: 0; background: linear-gradient(180deg, var(--surface-overlay), var(--surface-raised));
+  clip-path: polygon(var(--cut-md) 0, 100% 0, 100% 100%, 0 100%, 0 var(--cut-md));
+  color: var(--ink); font-family: var(--font-display); font-size: 13px; line-height: 16px; font-weight: 700; letter-spacing: 0.04em;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+.reiter:hover { background: var(--surface-overlay); color: var(--cyan-ink); }
+.reiter.aktiv { background: linear-gradient(180deg, var(--shine), transparent 55%), var(--cyan); color: var(--on-neon); }
+.reiter:focus-visible { outline: var(--stroke-md) solid var(--focus); outline-offset: -5px; }
+[data-theme='day'] .reiter { background: var(--surface-raised); box-shadow: inset 0 0 0 var(--stroke-md) var(--ink); }
+[data-theme='day'] .reiter:hover { background: var(--cyan-wash); color: var(--ink); }
+[data-theme='day'] .reiter.aktiv { background: var(--cyan); color: var(--on-neon); }
+.reiter .titel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reiter .zu { background: none; border: 0; padding: 0 2px; cursor: pointer; color: inherit; opacity: 0.7; font-family: var(--font-display); font-size: 15px; }
+.reiter .zu:hover { opacity: 1; color: var(--danger-ink); }
+.reiter.aktiv .zu:hover { color: var(--on-neon); }
+.reiter .art { font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.75; }
+.reiter .name { font: inherit; color: var(--ink); padding: 0 4px; min-width: 0; height: 22px; min-height: 0; }
+.reiter.aktiv .led { filter: none; }
+.reiterleiste .plus { margin: 0 0 var(--space-1) var(--space-1); flex: none; }
+
+/* Inhalt: die Mulde, in der Terminal und Ansichten liegen. */
+.inhalt { flex: 1; min-height: 0; position: relative; background: var(--well); box-shadow: var(--sunk); }
+.terminal { position: absolute; inset: 0; padding: var(--space-2) var(--space-1) var(--space-1) var(--space-3); }
 .terminal .xterm { height: 100%; }
 .terminal .xterm-viewport { background: transparent !important; }
 .ansichten { position: absolute; inset: 0; }
-.ansichten webview { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; background: var(--wanne); }
+.ansichten webview { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; background: var(--ground); }
 .ansichten webview.vorn { visibility: visible; }
 .ansichten.zieht webview { pointer-events: none; }
 
-.werkzeugleiste { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px; background: var(--flaeche); border-bottom: 2px solid var(--kante); }
-.werkzeugleiste .adresse { flex: 1 1 200px; font-family: 'JetBrains Mono'; font-size: 12px; }
-.band { display: flex; align-items: center; gap: 10px; padding: 6px 10px; background: var(--wanne); border-bottom: 2px solid var(--mint); }
-.band .wer { font-family: 'Pixelify Sans'; color: var(--mint); flex: none; }
+.werkzeugleiste {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2);
+  background: linear-gradient(180deg, var(--surface-raised), var(--surface)); border-bottom: var(--stroke-md) solid var(--edge-lo);
+}
+[data-theme='day'] .werkzeugleiste { background: var(--surface); border-bottom-color: var(--ink); }
+.werkzeugleiste .adresse { flex: 1 1 200px; font-family: var(--font-mono); font-size: 12px; }
+/* Band: Hinweis einer Session, mit Klebeband-Etikett. */
+.band {
+  display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3);
+  background: linear-gradient(90deg, var(--cyan-wash), var(--surface)); border-bottom: var(--stroke-md) solid var(--cyan);
+}
+[data-theme='day'] .band { background: var(--cyan-wash); border-bottom-color: var(--ink); }
+.band .wer {
+  flex: none; padding: var(--space-1) var(--space-3); background: var(--ink); color: var(--ground);
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); transform: rotate(-1.5deg);
+  font-family: var(--font-display); font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+}
 .band .was { flex: 1; user-select: text; }
 
-.leer { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 12px; padding: 0 12%; }
-.leer h2 { font-family: 'Pixelify Sans'; font-weight: 400; font-size: 24px; margin: 0; }
-.leer p { margin: 0; max-width: 52ch; color: var(--leise); }
-.leer .reihe { display: flex; gap: 8px; flex-wrap: wrap; }
+.leer { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--space-3); padding: 0 12%; }
+.leer h2 { font-family: var(--font-display); font-weight: 700; font-size: 32px; line-height: 38px; margin: 0; text-shadow: 3px 3px 0 var(--misprint); }
+.leer p { margin: 0; max-width: 52ch; color: var(--ink-muted); }
+.leer .reihe { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 
 /* --- Rückmeldung --------------------------------------------------------- */
-.rueck { border-top: 2px solid var(--magenta); background: var(--flaeche); max-height: 58%; display: flex; flex-direction: column; min-height: 0; }
-.rueck header { display: flex; align-items: center; gap: 8px; padding: 6px 8px; }
-.rueck header h3 { font-family: 'Pixelify Sans'; font-weight: 400; font-size: 15px; margin: 0; flex: 1; }
-.rueck .rumpf { overflow-y: auto; padding: 0 8px 8px; display: flex; flex-direction: column; gap: 6px; }
+.rueck {
+  max-height: 58%; display: flex; flex-direction: column; min-height: 0;
+  background: linear-gradient(160deg, var(--surface-raised), var(--surface));
+  border-top: var(--stroke-lg) solid var(--cyan); box-shadow: inset 0 var(--stroke-md) 0 var(--edge-hi);
+}
+[data-theme='day'] .rueck { background: var(--surface-raised); border-top-color: var(--ink); box-shadow: none; }
+.rueck header { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); }
+.rueck header h3 { font-family: var(--font-display); font-weight: 700; font-size: 16px; margin: 0; flex: 1; letter-spacing: 0.04em; text-transform: uppercase; }
+.rueck .rumpf { overflow-y: auto; padding: 0 var(--space-3) var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); }
 .rueck .rumpf > * { flex: none; }
-.marke-zeile { display: grid; grid-template-columns: 24px 1fr 24px; gap: 6px; align-items: start; }
-.marke-zeile .nr { background: var(--magenta); color: var(--auf-neon); font-family: 'Pixelify Sans'; text-align: center; padding: 3px 0; }
-.marke-zeile .bezug { font-size: 12px; color: var(--leise); margin-top: 2px; user-select: text; overflow-wrap: anywhere; }
-.marke-zeile .bezug b { color: var(--text); font-weight: 600; }
-.marke-zeile .bezug .geschaetzt { color: var(--gelb); font-family: 'Pixelify Sans'; }
+.marke-zeile { display: grid; grid-template-columns: 28px 1fr 32px; gap: var(--space-2); align-items: start; }
+/* Nummer der Marke: magentafarbener Stempel, wie die Marke auf der Seite. */
+.marke-zeile .nr {
+  background: var(--magenta); color: var(--on-neon); font-family: var(--font-mono); font-weight: 700; text-align: center; padding: 3px 0;
+  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+}
+.marke-zeile .bezug { font-size: 12px; color: var(--ink-muted); margin-top: 2px; user-select: text; overflow-wrap: anywhere; }
+.marke-zeile .seitenbild { display: block; max-width: 100%; max-height: 140px; border: 1px solid var(--line, currentColor); }
+.marke-zeile .bezug b { color: var(--ink); font-weight: 600; }
+.marke-zeile .bezug .geschaetzt { color: var(--warning-ink); font-family: var(--font-display); font-weight: 700; }
 .marke-zeile .feld { width: 100%; }
-.vorschau { white-space: pre-wrap; user-select: text; background: var(--wanne); border: 2px solid var(--kante); padding: 8px; font-family: 'JetBrains Mono'; font-size: 12px; line-height: 1.5; max-height: 220px; overflow: auto; }
-.rueck footer { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-top: 2px solid var(--kante); }
+.vorschau { white-space: pre-wrap; user-select: text; background: var(--well); box-shadow: var(--sunk); border: var(--stroke-md) solid var(--line-strong); padding: var(--space-2); font-family: var(--font-mono); font-size: 12px; line-height: 1.5; max-height: 220px; overflow: auto; }
+.rueck footer { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3) var(--space-3); border-top: var(--stroke-md) solid var(--line); }
 .rueck footer .frei { flex: 1; }
 
-/* --- Fuß ----------------------------------------------------------------- */
-.fuss { display: flex; align-items: center; gap: 14px; padding: 0 10px; background: var(--flaeche); border-top: 2px solid var(--kante); font-size: 12px; white-space: nowrap; overflow: hidden; }
-.fuss .pfad { overflow: hidden; text-overflow: ellipsis; color: var(--leise); }
+/* --- Fuß: Statusleiste in Mono ----------------------------------------------- */
+.fuss {
+  display: flex; align-items: center; gap: var(--space-4); padding: 0 var(--space-3);
+  background: var(--surface); border-top: var(--stroke-md) solid var(--edge-lo); box-shadow: inset 0 var(--stroke-md) 0 var(--edge-hi);
+  font-family: var(--font-mono); font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden;
+}
+[data-theme='day'] .fuss { border-top-color: var(--ink); box-shadow: none; }
+.fuss .pfad { overflow: hidden; text-overflow: ellipsis; color: var(--ink-muted); }
 .fuss .frei { flex: 1; }
-.fuss .dienst { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; cursor: pointer; padding: 0; font-family: 'Pixelify Sans'; font-size: 13px; }
-.fuss .knopf { padding: 2px 6px; font-size: 12px; box-shadow: none; }
-.fuss select.feld { padding: 0 4px; font-size: 12px; border-width: 1px; }
+.fuss .dienst { display: inline-flex; align-items: center; gap: var(--space-2); background: none; border: 0; cursor: pointer; padding: 0; font-family: var(--font-mono); font-size: 12px; font-weight: 600; color: var(--ink); }
+.fuss .dienst:hover { color: var(--cyan-ink); }
+.fuss .dienst.gemeinsam { color: var(--cyan-ink); }
+.fuss .dienst.unbestaetigt { color: var(--warning-ink); text-decoration: underline dotted; }
+.fuss .knopf { min-height: 22px; padding: 0 var(--space-2) 2px; font-size: 11px; --depth: 2px; }
+.fuss select.feld { min-height: 22px; padding: 0 var(--space-1); font-size: 12px; border-width: 1px; box-shadow: none; }
 
-/* --- Schwebendes: Eingang, Menü, Dialog --------------------------------- */
-.schleier { position: fixed; inset: 0; z-index: 50; background: color-mix(in srgb, var(--schatten) 55%, transparent); display: flex; align-items: flex-start; justify-content: center; padding-top: 9vh; }
-.dialog { width: min(640px, 92vw); max-height: 82vh; display: flex; flex-direction: column; background: var(--flaeche); border: 2px solid var(--kante-stark); box-shadow: 6px 6px 0 var(--schatten); }
+/* --- Schwebendes: Dialog, Menü, Eingang, Palette als Platten ---------------- */
+.schleier { position: fixed; inset: 0; z-index: 50; background: var(--scrim); display: flex; align-items: flex-start; justify-content: center; padding-top: 9vh; }
+.dialog, .menue, .eingang, .palette {
+  --nc-edge: linear-gradient(135deg, var(--edge-hi), var(--edge-lo) 60%);
+  --nc-face: linear-gradient(160deg, var(--surface-overlay), var(--surface-raised));
+  --nc-cut: var(--cut-lg);
+  position: relative; isolation: isolate; background: none; border: 0;
+  filter: drop-shadow(0 var(--depth) 0 var(--edge-lo)) drop-shadow(0 16px 20px var(--scrim));
+}
+.menue { --nc-cut: var(--cut-sm); }
+.dialog::before, .menue::before, .eingang::before, .palette::before,
+.dialog::after, .menue::after, .eingang::after, .palette::after {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  clip-path: polygon(var(--nc-cut) 0, 100% 0, 100% calc(100% - var(--nc-cut)), calc(100% - var(--nc-cut)) 100%, 0 100%, 0 var(--nc-cut));
+}
+.dialog::before, .menue::before, .eingang::before, .palette::before { inset: 0; background: var(--nc-edge); }
+.dialog::after, .menue::after, .eingang::after, .palette::after { inset: var(--stroke-md); background: var(--nc-face); }
+[data-theme='day'] .dialog, [data-theme='day'] .menue, [data-theme='day'] .eingang, [data-theme='day'] .palette { --nc-edge: var(--ink); --nc-face: var(--surface-raised); filter: drop-shadow(8px 8px 0 var(--ink)); }
+[data-theme='day'] .menue { filter: drop-shadow(4px 4px 0 var(--ink)); }
+
+.dialog { width: min(640px, 92vw); max-height: 82vh; display: flex; flex-direction: column; }
 .dialog.breit { width: min(860px, 94vw); }
-.dialog header { padding: 10px 12px; border-bottom: 2px solid var(--kante); display: flex; align-items: center; gap: 8px; }
-.dialog header h2 { font-family: 'Pixelify Sans'; font-weight: 400; font-size: 18px; margin: 0; flex: 1; }
-.dialog .rumpf { padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
-.dialog footer { padding: 10px 12px; border-top: 2px solid var(--kante); display: flex; gap: 8px; justify-content: flex-end; }
-.dialog label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--leise); }
-.dialog label .feld { color: var(--text); font-size: 14px; }
-.dialog .zeile { display: flex; gap: 10px; }
-.dialog label.haken { flex-direction: row; align-items: flex-start; gap: 8px; color: var(--text); font-size: 14px; cursor: pointer; }
-.dialog label.haken input { margin-top: 3px; accent-color: var(--magenta); }
+.dialog header { padding: var(--space-6) var(--space-6) var(--space-2); display: flex; align-items: center; gap: var(--space-2); }
+.dialog header h2 { font-family: var(--font-display); font-weight: 700; font-size: 24px; line-height: 30px; margin: 0; flex: 1; text-shadow: 3px 3px 0 var(--misprint); }
+.dialog .rumpf { padding: var(--space-2) var(--space-6) var(--space-3); overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-3); }
+.dialog footer { padding: var(--space-3) var(--space-6) var(--space-6); display: flex; gap: var(--space-3); justify-content: flex-end; }
+.dialog h3 { font-family: var(--font-mono); font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-muted); }
+.dialog label { display: flex; flex-direction: column; gap: var(--space-1); font-family: var(--font-mono); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: var(--ink-muted); }
+.dialog label .feld { color: var(--ink); font-family: var(--font-text); font-size: 14px; font-weight: 400; letter-spacing: 0; }
+.dialog .zeile { display: flex; gap: var(--space-3); }
+.dialog label.haken { flex-direction: row; align-items: flex-start; gap: var(--space-2); color: var(--ink); font-family: var(--font-text); font-size: 14px; font-weight: 500; letter-spacing: 0; cursor: pointer; }
+.dialog label.haken input { margin-top: 3px; accent-color: var(--cyan); width: 16px; height: 16px; }
 .dialog .zeile > * { flex: 1; }
-.dialog .fehler { color: var(--rot); user-select: text; }
+.dialog .fehler { color: var(--danger-ink); font-weight: 600; user-select: text; }
+.dialog .fehler::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: var(--space-2); background: var(--danger-ink); }
+.dialog .leise { font-family: var(--font-text); }
+.dialog .pj-ordner { display: grid; grid-template-columns: minmax(0, 2fr) 9ch minmax(0, 2fr) auto; gap: var(--space-2); align-items: center; }
+.dialog .pj-ordner .pfad { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+.dialog .pj-ordner .pfad.fehlt { color: var(--danger-ink); }
 
-.menue { position: fixed; z-index: 60; min-width: 240px; max-width: 380px; max-height: 70vh; overflow-y: auto; background: var(--flaeche); border: 2px solid var(--kante-stark); box-shadow: 4px 4px 0 var(--schatten); padding: 4px 0; }
-.menue .punkt { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 10px; background: none; border: 0; text-align: left; cursor: pointer; }
-.menue .punkt:hover { background: var(--flaeche-hoch); }
-.menue .punkt .neben { margin-left: auto; color: var(--leise); font-size: 12px; }
-.menue .trenner { height: 2px; background: var(--kante); margin: 4px 0; }
-.menue .abschnitt { font-family: 'Pixelify Sans'; font-size: 13px; color: var(--leise); padding: 4px 10px 2px; }
+.menue { position: fixed; z-index: 60; min-width: 240px; max-width: 380px; max-height: 70vh; overflow-y: auto; padding: var(--space-2) 0; }
+.menue .punkt { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 32px; padding: 0 var(--space-3); background: none; border: 0; text-align: left; cursor: pointer; color: var(--ink); font-weight: 500; }
+.menue .punkt:hover { background: var(--surface-overlay); box-shadow: inset var(--stroke-xl) 0 0 var(--cyan); }
+.menue .punkt .neben { margin-left: auto; color: var(--ink-muted); font-family: var(--font-mono); font-size: 12px; }
+.menue .trenner { height: var(--stroke-md); background: var(--line); margin: var(--space-1) var(--space-2); }
+.menue .abschnitt { font-family: var(--font-mono); font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-muted); padding: var(--space-2) var(--space-3) var(--space-1); }
 
-.eingang { position: fixed; z-index: 55; top: 46px; right: 8px; width: min(440px, 92vw); max-height: 80vh; display: flex; flex-direction: column; background: var(--flaeche); border: 2px solid var(--kante-stark); box-shadow: 6px 6px 0 var(--schatten); }
-.eingang header { padding: 8px 10px; border-bottom: 2px solid var(--kante); display: flex; align-items: center; }
-.eingang header h2 { font-family: 'Pixelify Sans'; font-weight: 400; font-size: 17px; margin: 0; flex: 1; }
-.eingang .rumpf { overflow-y: auto; }
-.posten { padding: 10px; border-bottom: 2px solid var(--kante); display: flex; flex-direction: column; gap: 6px; }
-.posten:last-child { border-bottom: 0; }
-.posten .kopfzeile { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--leise); }
-.posten .kopfzeile .art { font-family: 'Pixelify Sans'; font-size: 13px; color: var(--gelb); }
+.eingang { position: fixed; z-index: 55; top: 56px; right: var(--space-3); width: min(460px, 92vw); max-height: 80vh; display: flex; flex-direction: column; }
+.eingang header { padding: var(--space-4) var(--space-4) var(--space-2); display: flex; align-items: center; }
+.eingang header h2 { font-family: var(--font-display); font-weight: 700; font-size: 20px; margin: 0; flex: 1; letter-spacing: 0.04em; text-transform: uppercase; }
+.eingang .rumpf { overflow-y: auto; padding: 0 var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); }
+/* Posten: jeder eine Platte mit Markierungsbalken. */
+.posten {
+  padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2);
+  border-left: var(--stroke-xl) solid var(--edge-hi);
+  background: linear-gradient(160deg, var(--surface-raised), var(--surface)); box-shadow: 0 3px 0 var(--edge-lo);
+}
+[data-theme='day'] .posten { border: var(--stroke-md) solid var(--ink); border-left-width: var(--stroke-xl); background: var(--surface-raised); box-shadow: 4px 4px 0 var(--ink); }
+.posten .kopfzeile { display: flex; gap: var(--space-2); align-items: center; font-family: var(--font-mono); font-size: 12px; color: var(--ink-muted); }
+.posten .kopfzeile .art { font-family: var(--font-display); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--warning-ink); }
 .posten .titel { font-weight: 600; user-select: text; }
-.posten .text { color: var(--leise); user-select: text; }
-.posten .optionen { display: flex; flex-direction: column; gap: 4px; }
-.posten .option { text-align: left; display: flex; gap: 8px; align-items: baseline; }
-.posten .option span { font-family: 'Atkinson Next', sans-serif; font-size: 14px; line-height: 1.35; }
-.posten .option b { font-family: 'Pixelify Sans'; font-weight: 400; color: var(--magenta); }
-.posten .option.gewaehlt b { color: var(--auf-neon); }
-.posten .reihe { display: flex; gap: 6px; }
+.posten .text { color: var(--ink-muted); user-select: text; }
+.posten .optionen { display: flex; flex-direction: column; gap: var(--space-2); }
+.posten .option { justify-content: flex-start; text-align: left; display: flex; gap: var(--space-2); align-items: baseline; white-space: normal; text-transform: none; letter-spacing: 0; padding-top: var(--space-1); padding-bottom: calc(var(--depth) + var(--space-1)); }
+.posten .option span { font-family: var(--font-text); font-size: 14px; line-height: 1.35; font-weight: 500; }
+.posten .option b { font-family: var(--font-display); font-weight: 700; color: var(--magenta-ink); }
+.posten .option.gewaehlt b { color: var(--on-neon); }
+.posten .reihe { display: flex; gap: var(--space-2); }
 .posten .reihe .feld { flex: 1; }
 
-.meldung { position: fixed; z-index: 70; left: 50%; bottom: 40px; transform: translateX(-50%); background: var(--flaeche-hoch); border: 2px solid var(--rot); box-shadow: 4px 4px 0 var(--schatten); padding: 8px 12px; max-width: 70vw; user-select: text; }
-
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: var(--kante); }
-::-webkit-scrollbar-track { background: transparent; }
+.meldung {
+  position: fixed; z-index: 70; left: 50%; bottom: 44px; transform: translateX(-50%); max-width: 70vw; user-select: text;
+  padding: var(--space-3) var(--space-4); background: var(--surface-raised); border-left: var(--stroke-xl) solid var(--danger);
+  box-shadow: 0 var(--depth) 0 var(--edge-lo), 0 12px 14px var(--shade);
+}
+[data-theme='day'] .meldung { border: var(--stroke-md) solid var(--ink); border-left: var(--stroke-xl) solid var(--danger); box-shadow: 4px 4px 0 var(--ink); }
 
 /* Befehlspalette (UI-05) */
-.palette { width: min(680px, 92vw); max-height: 70vh; display: flex; flex-direction: column; background: var(--flaeche); border: 2px solid var(--kante-stark); box-shadow: 6px 6px 0 var(--schatten); }
-.palette > .feld { border: 0; border-bottom: 2px solid var(--kante); padding: 12px 14px; font-size: 17px; background: var(--wanne); }
-.palette > .feld:focus-visible { outline: none; border-bottom-color: var(--mint); }
-.palette .liste { overflow-y: auto; padding: 4px 0; }
-.palette .punkt { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 14px; background: none; border: 0; border-left: 4px solid transparent; text-align: left; cursor: pointer; color: var(--text); font: inherit; }
-.palette .punkt.gewaehlt { background: var(--flaeche-hoch); border-left-color: var(--mint); }
+.palette { width: min(680px, 92vw); max-height: 70vh; display: flex; flex-direction: column; padding-top: var(--space-2); }
+.palette > .feld { margin: var(--space-3) var(--space-4); min-height: var(--control-md); font-size: 17px; }
+.palette .liste { overflow-y: auto; padding: 0 var(--space-2) var(--space-2); }
+.palette .punkt { display: flex; align-items: center; gap: var(--space-3); width: 100%; padding: var(--space-2) var(--space-3); background: none; border: 0; text-align: left; cursor: pointer; color: var(--ink); font: inherit; }
+.palette .punkt.gewaehlt { background: linear-gradient(90deg, var(--cyan-wash), var(--surface-overlay)); box-shadow: inset var(--stroke-xl) 0 0 var(--cyan); }
+[data-theme='day'] .palette .punkt.gewaehlt { background: var(--cyan); color: var(--on-neon); box-shadow: inset var(--stroke-xl) 0 0 var(--ink); }
 .palette .punkt .haupt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .palette .punkt .titel, .palette .punkt .text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.palette .punkt .text { color: var(--leise); font-size: 13px; }
-.palette .punkt .neben { flex: none; color: var(--leise); font-family: 'Pixelify Sans'; font-size: 13px; }
-.palette .leer { padding: 14px; color: var(--leise); }
-.palette footer { display: flex; gap: 16px; padding: 6px 14px; border-top: 2px solid var(--kante); color: var(--leise); font-size: 12px; }
+.palette .punkt .titel { font-weight: 600; }
+.palette .punkt .text { color: var(--ink-muted); font-size: 13px; }
+.palette .punkt .neben { flex: none; color: var(--ink-muted); font-family: var(--font-mono); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+[data-theme='day'] .palette .punkt.gewaehlt .text, [data-theme='day'] .palette .punkt.gewaehlt .neben { color: var(--on-neon); }
+.palette .leer { padding: var(--space-4); color: var(--ink-muted); }
+.palette footer { display: flex; gap: var(--space-4); padding: var(--space-2) var(--space-4) var(--space-4); border-top: var(--stroke-md) solid var(--line); color: var(--ink-muted); font-family: var(--font-mono); font-size: 12px; }
 
-/* Neues Projekt aus Vorlage (PS-09) */
-.vorlagen { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.vorlage { display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 8px 10px; cursor: pointer; background: var(--wanne); color: var(--text); border: 2px solid var(--kante); font: inherit; }
-.vorlage b { font-family: 'Pixelify Sans'; font-weight: 400; font-size: 16px; }
-.vorlage span { color: var(--leise); font-size: 13px; }
-.vorlage.an { border-color: var(--mint); box-shadow: 2px 2px 0 var(--schatten); }
+/* Neues Projekt aus Vorlage (PS-09): Vorlagen als wählbare Platten. */
+.vorlagen { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.vorlage {
+  display: flex; flex-direction: column; gap: var(--space-1); text-align: left; padding: var(--space-3); cursor: pointer; font: inherit; color: var(--ink);
+  border: 0; border-left: var(--stroke-xl) solid var(--edge-hi);
+  background: linear-gradient(160deg, var(--surface-raised), var(--surface)); box-shadow: 0 3px 0 var(--edge-lo);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.vorlage:hover { border-left-color: var(--cyan); transform: translateX(3px); }
+.vorlage b { font-family: var(--font-display); font-weight: 700; font-size: 16px; }
+.vorlage span { color: var(--ink-muted); font-size: 13px; }
+.vorlage.an { border-left-color: var(--cyan); background: var(--cyan-wash); box-shadow: 0 3px 0 var(--cyan-deep); }
+[data-theme='day'] .vorlage { border: var(--stroke-md) solid var(--ink); border-left-width: var(--stroke-xl); background: var(--surface-raised); box-shadow: 4px 4px 0 var(--ink); }
+[data-theme='day'] .vorlage.an { background: var(--cyan); }
+[data-theme='day'] .vorlage.an span { color: var(--on-neon); }
 
-/* Diktat (VO-03): der Zustand des Mikrofons ist immer zu sehen */
-.knopf.mikro.nimmt { background: var(--rot); border-color: var(--rot); color: var(--auf-neon); animation: mikro 1s steps(2, jump-none) infinite; }
-.knopf.mikro.erkennt { background: var(--gelb); border-color: var(--gelb); color: var(--auf-neon); }
-@keyframes mikro { 50% { box-shadow: 0 0 0 3px var(--rot); } }
-@media (prefers-reduced-motion: reduce) { .knopf.mikro.nimmt { animation: none; } }
-.sprachlage { border: 2px solid var(--kante); padding: 6px 8px; font-size: 13px; }
-.sprachlage.gut { border-color: var(--mint); } .sprachlage.fehlt { border-color: var(--gelb); }
+/* Diktat (VO-03): der Zustand des Mikrofons ist immer zu sehen – als Füllung, ohne Blinken. */
+.sprachlage { padding: var(--space-2) var(--space-3); font-size: 13px; border-left: var(--stroke-xl) solid var(--line-strong); background: var(--well); }
+.sprachlage.gut { border-left-color: var(--success); } .sprachlage.fehlt { border-left-color: var(--warning); }
 
-/* Projektleiste: was läuft, steht oben und leuchtet; Favoriten sind ein Filter. */
-.projekt.laeuft { border-left-color: var(--mint); }
-.projekt.laeuft .name { color: var(--text); font-weight: 600; }
-.projekt.aktiv.laeuft { border-left-color: var(--magenta); }
-.projekt .sessions { flex: none; min-width: 18px; padding: 0 4px; border: 2px solid var(--mint); color: var(--mint); font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; text-align: center; }
+/* Leisten (Kopf, Werkzeuge, Fuß): Neon ist rationiert. Tasten dort sind leise; die eingeschaltete
+   trägt den Wash und eine cyane Seitenfläche, die Hauptaktion bleibt gefüllt. :where() hält die
+   Grundregel ohne Gewicht, damit Zustände (.an, .haupt, .mikro) sie überschreiben. */
+:where(.kopf, .werkzeugleiste, .fuss) .knopf:where(:not(.haupt, .mikro)) { --nc-fill: transparent; --nc-side: transparent; --nc-text: var(--ink); --nc-inset: 0px; filter: none; }
+:where(.kopf, .werkzeugleiste, .fuss) .knopf:where(:not(.haupt, .mikro))::after { background: var(--nc-fill); }
+:where(.kopf, .werkzeugleiste, .fuss) .knopf:where(:not(.haupt, .mikro)):hover { --nc-fill: var(--surface-overlay); --nc-side: var(--edge-lo); filter: none; }
+:where(.kopf, .werkzeugleiste, .fuss) .knopf.mikro:where(:not(.nimmt, .erkennt)) { --nc-fill: transparent; --nc-side: transparent; --nc-text: var(--ink); --nc-inset: 0px; filter: none; }
+:where(.kopf, .werkzeugleiste, .fuss) .knopf.an, :where(.kopf, .werkzeugleiste, .fuss) .knopf.an:hover { --nc-fill: var(--cyan-wash); --nc-side: var(--cyan); --nc-text: var(--ink); }
+/* Day: die Tintenseitenfläche der Bausteine gilt hier nicht; leise heißt ohne Körper, bis der Zeiger kommt. */
+[data-theme='day'] :where(.kopf, .werkzeugleiste, .fuss) .knopf:where(:not(.haupt, .an, .nimmt, .erkennt)) { --nc-side: transparent; --nc-fill: transparent; --nc-inset: 0px; --nc-text: var(--ink); filter: none; transform: none; }
+[data-theme='day'] :where(.kopf, .werkzeugleiste, .fuss) .knopf:where(:not(.haupt, .an, .nimmt, .erkennt)):hover { --nc-side: var(--ink); --nc-fill: var(--surface-overlay); }
+[data-theme='day'] :where(.kopf, .werkzeugleiste, .fuss) .knopf.an, [data-theme='day'] :where(.kopf, .werkzeugleiste, .fuss) .knopf.an:hover { --nc-fill: var(--cyan); --nc-side: var(--ink); --nc-text: var(--on-neon); }
+.reiter .art { white-space: nowrap; }
 
-/* Projektleiste: zuklappbare Liste aller Projekte, einzelne Projekte ausblendbar. */
-.leiste .abschnitt.klappe { display: flex; align-items: center; gap: 6px; width: 100%; background: none; border: 0; text-align: left; cursor: pointer; }
-.leiste .abschnitt.klappe:hover { color: var(--text); }
-.leiste .abschnitt.klappe .pfeil { font-family: 'Atkinson Next', system-ui, sans-serif; font-size: 14px; width: 12px; }
-.leiste .abschnitt.klappe.leise { padding-left: 18px; }
-.projekt.blass .name { color: var(--leise); }
-.projekt .blende { font-family: 'Atkinson Next', system-ui, sans-serif; color: var(--kante-stark); background: none; border: 0; cursor: pointer; padding: 0 4px; visibility: hidden; }
-.projekt:hover .blende { visibility: visible; }
-.projekt .blende:hover { color: var(--text); }
+/* Icons: in Reitern klein, in der Kopfzeile tragen sie bei schmalem Fenster allein. */
+.reiter .zu .nc-icon { width: 14px; height: 14px; }
+.reiter .zu { display: inline-flex; align-items: center; }
+@media (max-width: 1500px) {
+  .kopf .knopf .wort { display: none; }
+  .kopf .knopf:has(.wort) { padding-left: var(--space-2); padding-right: var(--space-2); }
+}
+@media (max-width: 1100px) {
+  .werkzeugleiste .knopf .wort { display: none; }
+}
 
-/* Dienste, die allen Projekten offenstehen; unbestätigte fallen auf, bis der Mensch sie bestätigt. */
-.fuss .dienst.gemeinsam { color: var(--mint); }
-.fuss .dienst.unbestaetigt { color: var(--gelb); text-decoration: underline dotted; }
+/* Reiter der Sessions: der Titel (das Thema) bekommt den Platz; das Zeichen für „ohne Rückfragen“ ist klein. */
+.reiter .titel { min-width: 0; flex: 1 1 auto; }
+.reiter .frei-zeichen { display: inline-flex; color: var(--warning-ink); opacity: 0.85; }
+.reiter .frei-zeichen .nc-icon { width: 14px; height: 14px; }
+.reiter.aktiv .frei-zeichen { color: var(--on-neon); }
+[data-theme='day'] .reiter .frei-zeichen { color: var(--ink); }
+
+/* Dialogfuß: eine gefüllte Hauptaktion, die übrigen leise (Baustein Dialog: „Abbrechen“ ist quiet). */
+:where(.dialog footer) .knopf:where(:not(.haupt, .gefahr)) { --nc-fill: transparent; --nc-side: transparent; --nc-text: var(--ink); --nc-inset: 0px; filter: none; }
+:where(.dialog footer) .knopf:where(:not(.haupt, .gefahr))::after { background: var(--nc-fill); }
+:where(.dialog footer) .knopf:where(:not(.haupt, .gefahr)):hover { --nc-fill: var(--surface-overlay); --nc-side: var(--edge-lo); }
+[data-theme='day'] :where(.dialog footer) .knopf:where(:not(.haupt, .gefahr)) { --nc-side: transparent; filter: none; transform: none; }
+[data-theme='day'] :where(.dialog footer) .knopf:where(:not(.haupt, .gefahr)):hover { --nc-side: var(--ink); }
+/* Eingang: das Antwortfeld bekommt eine eigene Zeile, die Tasten stehen darunter. */
+.posten .reihe { flex-wrap: wrap; }
+.posten .reihe .feld { flex: 1 1 100%; }

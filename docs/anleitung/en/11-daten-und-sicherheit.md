@@ -7,7 +7,8 @@
 | Place | Content |
 |---|---|
 | `<project>/.coop/` | Artifacts, feedback, notes, questions and deliveries of the project. Readable files, versionable with git. |
-| `~/Library/Application Support/coop-deck/` (Linux: `~/.local/share/coop-deck/`) | Runtime state: registers of projects and sessions, briefings, settings, the `coop` command. |
+| Collection folders of design systems | The systems themselves, one folder each. Projects name only their id. |
+| `~/Library/Application Support/coop-deck/` (Linux: `~/.local/share/coop-deck/`) | Runtime state: registers of projects and sessions, briefings, settings, the `coop` command, the tables of contents of the project folders (`inhalt/`) and the paths of further folders. |
 
 The deck copies no projects and does not write to `CLAUDE.md` or `AGENTS.md`. It does not keep the output of sessions.
 
@@ -17,6 +18,7 @@ Nothing by itself. Artifacts load nothing from the network. You set up the excep
 
 - **Telegram**: what a session reports goes to Telegram.
 - **Phone and tablet**: the access listens on this machine only; only your forwarder takes it outside.
+- **Helper model for tables of contents**: the model receives excerpts of files, up to 3000 characters per file, and for folders the names of their entries. A local model keeps them in your own network. A gateway may pass them on to a provider. The helper never reads files such as `.env` or keys.
 - The CLIs talk to their providers as they always do.
 
 ## Content from a project counts as foreign

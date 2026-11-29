@@ -1,0 +1,26 @@
+/* Designsystem — Betrachter in den Farben des Decks; die Proben zeigen die Werte des Systems. */
+.ds .kopf-ds { display: flex; align-items: flex-start; gap: 16px; }
+.ds .kopf-ds > div { flex: 1; }
+.ds .kopf-ds p { margin: 0 0 4px; }
+.ds .sprung { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 14px 0 4px; padding: 8px 0; border-top: 2px solid var(--kante); border-bottom: 2px solid var(--kante); font-family: var(--font-display); }
+.ds .sprung a { text-decoration: none; }
+.ds section { scroll-margin-top: 12px; }
+.ds table { width: 100%; }
+.ds td.wert { white-space: nowrap; }
+.ds .probe { display: inline-block; width: 34px; height: 22px; vertical-align: middle; margin-right: 8px; border: 2px solid var(--kante-stark); background:
+  repeating-conic-gradient(var(--flaeche) 0 25%, var(--grund) 0 50%) 0 0 / 8px 8px; }
+.ds .gruppe { margin-bottom: 18px; }
+.ds .stil { border: var(--stroke-md) solid var(--kachel-kante); border-left: var(--stroke-xl) solid var(--kachel-balken); background: var(--kachel-flaeche); box-shadow: var(--kachel-schatten); padding: 10px 12px; margin: 8px 0; }
+.ds .stil .kopf { display: flex; gap: 12px; align-items: baseline; margin-bottom: 6px; }
+.ds .stil p { margin: 6px 0 0; }
+.ds .probetext { overflow-wrap: anywhere; }
+.ds .wert-text { white-space: pre-wrap; }
+.ds .balken { display: inline-block; height: 12px; background: var(--neon); vertical-align: middle; margin-right: 8px; }
+.ds .baustein { border: var(--stroke-md) solid var(--kachel-kante); border-left: var(--stroke-xl) solid var(--kachel-balken); background: var(--kachel-flaeche); box-shadow: var(--kachel-schatten); margin: 10px 0; }
+.ds .baustein header { display: flex; gap: 12px; align-items: baseline; padding: 6px 10px; background: var(--flaeche); }
+.ds .vorschau { display: block; width: 100%; border: 0; border-top: 2px solid var(--kante); border-bottom: 2px solid var(--kante); background: var(--wanne); }
+.ds details { padding: 6px 10px; }
+.ds summary { cursor: pointer; font-family: var(--font-display); }
+.ds .md { margin-top: 8px; }
+.ds .md h1 { font-size: 22px; }
+.ds td > code { white-space: nowrap; }

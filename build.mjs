@@ -14,7 +14,7 @@ await build({ ...node, entryPoints: ['src/cli/coop.ts'], outfile: 'dist/cli/coop
 await build({
   alias, bundle: true, platform: 'browser', format: 'iife', target: 'chrome130', sourcemap: true, logLevel: 'warning',
   entryPoints: ['src/ui/app.tsx'], outfile: 'dist/ui/app.js', jsx: 'automatic', jsxImportSource: 'preact',
-  loader: { '.css': 'css', '.woff2': 'file' }, assetNames: 'fonts/[name]',
+  loader: { '.css': 'css', '.woff2': 'file', '.ttf': 'file', '.svg': 'file' }, assetNames: 'dateien/[name]',
 })
 fs.copyFileSync('src/ui/index.html', 'dist/ui/index.html')
 console.log('gebaut:', fs.readdirSync('dist').join(', '))

@@ -12,7 +12,7 @@ The **Inbox** holds everything that is waiting for you, across all projects. The
 | **Session** | A session is done or waits for an approval. | **Go there** |
 | **Note** | The session points something out, often with a place in the artifact. | Look, then **Seen** |
 | **Queue** | Tasks wait until the session accepts input. | Wait or **Send now** |
-| **Request to phone** | The session has requested photos or audio from the phone. | Deliver on the phone, see [Phone and tablet](06-handy-und-tablet.md) |
+| **Request to phone** | The session has requested photos or audio from the phone. | Deliver on the phone, see [Phone and tablet](06-handy-und-tablet.md), or **Withdraw** if nothing will come; the session is told |
 | **From phone** | Something has arrived from the phone that no session has picked up yet. | Look at it |
 | **Service** | A service is to be offered to all projects and needs your confirmation. | **Review and confirm** |
 

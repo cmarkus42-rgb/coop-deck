@@ -20,6 +20,31 @@ export interface Projekt {
   /** Beim Öffnen: neue Session, letzte fortsetzen oder nichts tun (PS-04). */
   autostart: 'neu' | 'fortsetzen' | 'nein'
   hatCoop: boolean
+  meta: ProjektMeta
+  /** Weitere Ordner neben dem Hauptordner (PS-19), mit dem Hinweis, ob es sie gibt. */
+  ordner: (WeitererOrdner & { da: boolean })[]
+  /** Nach einem Umzug: die weiteren Ordner gehen erst wieder an Sessions, wenn der Mensch sie bestätigt hat. */
+  ordnerOffen: boolean
+}
+
+export type Veroeffentlichung = 'privat' | 'vorbereitet' | 'veroeffentlicht'
+
+/** Angaben zum Projekt (PS-17). Sie stehen in `.coop/project.json` und reisen mit dem Projekt. */
+export interface ProjektMeta {
+  veroeffentlichung: Veroeffentlichung
+  /** SPDX-Kennung oder ein kurzer Name. */
+  lizenz?: string
+  /** Wo es veröffentlicht wird oder ist: eine Adresse. */
+  ort?: string
+  /** Die Grundregel bei Veröffentlichung (PS-18) ist abwählbar. */
+  grundregel: boolean
+}
+
+/** Pfade sind Angaben dieses Rechners: sie stehen im Register, nicht im Projekt (V9). */
+export interface WeitererOrdner {
+  pfad: string
+  rolle: 'lesen' | 'schreiben'
+  beschreibung?: string
 }
 
 export interface Dienst {
@@ -36,11 +61,15 @@ export interface Dienst {
 
 export interface ProjektDatei {
   format: 1
+  /** Feste Kennung des Projekts (PS-16). Sie wandert mit dem Ordner: verschoben oder umbenannt bleibt es dasselbe Projekt. */
+  id?: string
   name?: string
   dienste: Dienst[]
+  /** Felder, die dieses Deck nicht kennt, bleiben beim Schreiben stehen. */
+  [feld: string]: unknown
 }
 
-export type ArtefaktTyp = 'roadmap' | 'projektblatt' | 'fragebogen' | 'variantenwahl' | 'dokument' | 'web' | 'frei' | 'review' | 'uebergabe'
+export type ArtefaktTyp = 'roadmap' | 'projektblatt' | 'fragebogen' | 'variantenwahl' | 'dokument' | 'web' | 'frei' | 'review' | 'uebergabe' | 'designsystem'
 
 export interface Artefakt {
   format: 1
@@ -54,6 +83,8 @@ export interface Artefakt {
   quelle?: string
   /** Adresse (Web-Vorschau, Dienst). */
   url?: string
+  /** Angemeldet für den Konnektor (nur `web`): die Seite bekommt Ereignisse und darf Bezüge melden. */
+  konnektor?: { version: number; refs?: string }
   /** Einstiegsdatei im Artefaktordner (freies HTML). */
   einstieg?: string
   erstellt: string
@@ -71,7 +102,7 @@ export interface Vorlage {
 
 interface Register {
   wurzeln: string[]
-  projekte: Record<string, { pfad: string; name?: string; favorit?: boolean; ausgeblendet?: boolean; zuletzt?: number; cli?: CliId; autostart?: Projekt['autostart'] }>
+  projekte: Record<string, { pfad: string; name?: string; favorit?: boolean; ausgeblendet?: boolean; zuletzt?: number; cli?: CliId; autostart?: Projekt['autostart']; ordner?: WeitererOrdner[]; festgeschrieben?: boolean; ordnerOffen?: boolean }>
   dienstFreigaben: Record<string, true>
 }
 
@@ -108,6 +139,12 @@ export class Projekte {
     }))
   }
 
+  /** Eintrag im Register; nur eigene Schlüssel, damit eine Kennung wie `constructor` nichts trifft. */
+  private eintrag(pid: string): Register['projekte'][string] | undefined {
+    const r = this.reg.get().projekte
+    return Object.hasOwn(r, pid) ? r[pid] : undefined
+  }
+
   get fehler(): string | null {
     return this.reg.fehler
   }
@@ -132,24 +169,61 @@ export class Projekte {
         const pfad = path.join(wurzel, e.name)
         if (r.wurzeln.includes(pfad)) continue
         if (!MARKER.some((m) => fs.existsSync(path.join(pfad, m)))) continue
-        const pid = projektId(pfad)
-        if (!r.projekte[pid]) r.projekte[pid] = { pfad }
+        this.eintragen(pfad)
       }
     }
     this.reg.save()
   }
 
+  /**
+   * Nimmt einen Ordner ins Register und gibt die Kennung zurück (PS-16). Trägt der Ordner eine Kennung in
+   * `.coop/project.json`, gilt sie: steht sie im Register mit einem Pfad, den es nicht mehr gibt, ist das
+   * Projekt verschoben oder umbenannt worden und bekommt den neuen Pfad. Gibt es den alten Pfad noch, ist der
+   * Ordner eine Kopie und wird ein eigenes Projekt mit der Kennung aus seinem Pfad.
+   */
+  private eintragen(pfad: string): string {
+    const r = this.reg.get()
+    const vomPfad = Object.keys(r.projekte).find((k) => r.projekte[k].pfad === pfad)
+    if (vomPfad) return vomPfad
+    const kennung = dateiKennung(pfad)
+    if (kennung) {
+      const e = Object.hasOwn(r.projekte, kennung) ? r.projekte[kennung] : undefined
+      if (!e) { r.projekte[kennung] = { pfad, festgeschrieben: true }; return kennung }
+      // Umziehen nur, was das Deck selbst festgeschrieben hat und dessen alter Ordner fehlt: ein fremder Ordner,
+      // der eine Kennung vorgibt, übernimmt kein bestehendes Projekt mit seinen Einstellungen und Ordnern.
+      if (e.festgeschrieben && !fs.existsSync(e.pfad)) {
+        e.pfad = pfad
+        // Die Kennung steht im Projekt und kann bekannt sein: Zugriff auf weitere Ordner reist nicht ungefragt mit.
+        if (e.ordner?.length) e.ordnerOffen = true
+        return kennung
+      }
+    }
+    const pid = projektId(pfad)
+    if (!Object.hasOwn(r.projekte, pid)) r.projekte[pid] = { pfad }
+    return pid
+  }
+
+  private zuletztGesucht = 0
+
+  /** Ein Projekt, dessen Ordner fehlt, wird in den Wurzeln wieder gesucht, höchstens alle paar Sekunden. */
+  private wiederfinden(): void {
+    const r = this.reg.get()
+    if (Date.now() - this.zuletztGesucht < 5000) return
+    if (!Object.values(r.projekte).some((e) => !fs.existsSync(e.pfad))) return
+    this.zuletztGesucht = Date.now()
+    this.suchen()
+  }
+
   hinzufuegen(pfad: string): Projekt | null {
     const abs = path.resolve(pfad.replace(/^~/, os.homedir()))
     if (!fs.existsSync(abs) || !fs.statSync(abs).isDirectory()) return null
-    const pid = projektId(abs)
-    const r = this.reg.get()
-    if (!r.projekte[pid]) r.projekte[pid] = { pfad: abs }
+    const pid = this.eintragen(abs)
     this.reg.save()
     return this.get(pid)
   }
 
   liste(): Projekt[] {
+    this.wiederfinden()
     const r = this.reg.get()
     return Object.keys(r.projekte)
       .map((pid) => this.get(pid))
@@ -159,7 +233,8 @@ export class Projekte {
   }
 
   get(pid: string): Projekt | null {
-    const e = this.reg.get().projekte[pid]
+    const r = this.reg.get()
+    const e = Object.hasOwn(r.projekte, pid) ? r.projekte[pid] : undefined
     if (!e || !fs.existsSync(e.pfad)) return null
     const datei = readJson<Partial<ProjektDatei>>(path.join(e.pfad, '.coop', 'project.json'), {})
     return {
@@ -172,11 +247,73 @@ export class Projekte {
       cli: e.cli ?? 'claude',
       autostart: e.autostart ?? 'nein',
       hatCoop: fs.existsSync(path.join(e.pfad, '.coop')),
+      meta: metaAus(datei),
+      ordner: (e.ordner ?? []).map((o) => ({ ...o, da: fs.existsSync(o.pfad) })),
+      ordnerOffen: !!e.ordnerOffen,
     }
   }
 
+  /** Angaben zum Projekt setzen (PS-17). */
+  metaSetzen(pid: string, m: Partial<ProjektMeta>): Projekt | null {
+    const p = this.get(pid)
+    if (!p) return null
+    const d = this.datei(p)
+    const zeile = (x: unknown, n: number) => (typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, n) : '') || undefined
+    const v: Veroeffentlichung = m.veroeffentlichung && STAENDE.includes(m.veroeffentlichung) ? m.veroeffentlichung : 'privat'
+    const ort = zeile(m.ort, 300)
+    d.meta = { veroeffentlichung: v, lizenz: zeile(m.lizenz, 60), ort: ort && /^https?:\/\/\S+$/.test(ort) ? ort : undefined, ...(m.grundregel === false ? { grundregel: false } : {}) }
+    this.dateiSchreiben(p, d)
+    return this.get(pid)
+  }
+
+  /** Weitere Ordner setzen (PS-19). Nur Verzeichnisse, keine doppelten, nicht der Hauptordner. */
+  ordnerSetzen(pid: string, liste: WeitererOrdner[]): Projekt | null {
+    const e = this.eintrag(pid)
+    if (!e) return null
+    const gesehen = new Set<string>([path.resolve(e.pfad)])
+    e.ordner = []
+    for (const o of liste) {
+      const abs = path.resolve(String(o.pfad ?? '').replace(/^~/, os.homedir()))
+      if (!o.pfad || gesehen.has(abs)) continue
+      gesehen.add(abs)
+      const beschreibung = typeof o.beschreibung === 'string' ? o.beschreibung.replace(/\s+/g, ' ').trim().slice(0, 200) : ''
+      e.ordner.push({ pfad: abs, rolle: o.rolle === 'schreiben' ? 'schreiben' : 'lesen', ...(beschreibung ? { beschreibung } : {}) })
+    }
+    if (!e.ordner.length) delete e.ordner
+    delete e.ordnerOffen
+    this.reg.save()
+    return this.get(pid)
+  }
+
+  /**
+   * Schreibt die Kennung in `.coop/project.json`, wenn das Projekt einen `.coop`-Ordner hat und dort noch keine
+   * steht. Ohne `.coop` entsteht nichts (PS-08); die Kennung kommt dann mit der ersten Datei des Decks.
+   */
+  kennungFestschreiben(p: Projekt): void {
+    if (!p.hatCoop) return
+    const d = this.datei(p)
+    if (!d.id) return this.dateiSchreiben(p, d)
+    // Steht die eigene Kennung schon in der Datei (etwa von einem anderen Werkzeug geschrieben), gilt sie als festgeschrieben.
+    const e = this.eintrag(p.id)
+    if (d.id === p.id && e && !e.festgeschrieben) { e.festgeschrieben = true; this.reg.save() }
+  }
+
+  /** Name des Projekts, unabhängig vom Ordner (PS-16). Leer nimmt wieder den Ordnernamen. */
+  umbenennen(pid: string, name: string): Projekt | null {
+    const p = this.get(pid)
+    if (!p) return null
+    const d = this.datei(p)
+    const n = name.replace(/\s+/g, ' ').trim().slice(0, 120)
+    if (n && n !== path.basename(p.pfad)) d.name = n
+    else delete d.name
+    this.dateiSchreiben(p, d)
+    const e = this.eintrag(pid)
+    if (e?.name) { delete e.name; this.reg.save() }
+    return this.get(pid)
+  }
+
   aendern(pid: string, patch: Partial<Pick<Projekt, 'favorit' | 'ausgeblendet' | 'zuletzt' | 'cli' | 'autostart'>>): void {
-    const e = this.reg.get().projekte[pid]
+    const e = this.eintrag(pid)
     if (!e) return
     Object.assign(e, patch)
     this.reg.save()
@@ -186,11 +323,15 @@ export class Projekte {
 
   datei(p: Projekt): ProjektDatei {
     const d = readJson<Partial<ProjektDatei>>(path.join(coopDir(p), 'project.json'), {})
-    return { format: 1, name: d.name, dienste: Array.isArray(d.dienste) ? d.dienste : [] }
+    return { ...d, format: 1, dienste: Array.isArray(d.dienste) ? d.dienste : [] }
   }
 
+  /** Schreibt `.coop/project.json`, immer mit der Kennung des Projekts vorn. */
   dateiSchreiben(p: Projekt, d: ProjektDatei): void {
-    writeJson(path.join(coopDir(p), 'project.json'), d)
+    const { format, id: _alt, ...rest } = d
+    writeJson(path.join(coopDir(p), 'project.json'), { format, id: p.id, ...rest })
+    const e = this.eintrag(p.id)
+    if (e && !e.festgeschrieben) { e.festgeschrieben = true; this.reg.save() }
   }
 
   /** Kennung dessen, was bestätigt wird: wer bestätigt, nennt sie, damit Gezeigtes und Bestätigtes dasselbe sind. */
@@ -239,7 +380,7 @@ export class Projekte {
     return null
   }
 
-  neuesArtefakt(p: Projekt, o: { typ: ArtefaktTyp; titel: string; quelle?: string; url?: string; id?: string }): Artefakt {
+  neuesArtefakt(p: Projekt, o: { typ: ArtefaktTyp; titel: string; quelle?: string; url?: string; id?: string; system?: string }): Artefakt {
     const basis = (o.id || o.titel).toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || o.typ
     let aid = basis
     for (let i = 2; fs.existsSync(this.artefaktDir(p, aid)); i++) aid = `${basis}-${i}`
@@ -262,10 +403,19 @@ export class Projekte {
     } else {
       a.daten = 'daten.json'
       const vorlage = readJson<Record<string, unknown>>(sprachDatei(path.join(TYPEN, o.typ, 'vorlage.json')), {})
-      writeJson(path.join(dir, 'daten.json'), { ...vorlage, titel: o.titel })
+      // Ein Designsystem nennt nur die Kennung des Systems; aufgelöst wird sie gegen die Sammelordner.
+      writeJson(path.join(dir, 'daten.json'), { ...vorlage, titel: o.titel, ...(o.typ === 'designsystem' ? { system: o.system ?? '' } : {}) })
     }
     writeJson(path.join(dir, 'artefakt.json'), a)
     return a
+  }
+
+  /** Entfernt ein Artefakt mit seinem Ordner. Quelldateien im Projekt bleiben stehen. */
+  artefaktEntfernen(p: Projekt, aid: string): boolean {
+    const a = this.artefakt(p, aid)
+    if (!a) return false
+    fs.rmSync(this.artefaktDir(p, a.id), { recursive: true, force: true })
+    return true
   }
 
   /** Typen, die die Bibliothek anbietet (AF-03): jeder Ordner unter `typen/` mit `typ.json`. */
@@ -293,6 +443,35 @@ export class Projekte {
   anleitung(typ: string): string {
     try { return fs.readFileSync(sprachDatei(path.join(TYPEN, typ, 'AGENT.md')), 'utf-8').trim().replace(/\{\{name\}\}/g, nutzer()) } catch { return '' }
   }
+}
+
+const STAENDE: Veroeffentlichung[] = ['privat', 'vorbereitet', 'veroeffentlicht']
+
+function metaAus(d: Partial<ProjektDatei>): ProjektMeta {
+  const m = (d.meta && typeof d.meta === 'object' ? d.meta : {}) as Partial<ProjektMeta>
+  return {
+    veroeffentlichung: m.veroeffentlichung && STAENDE.includes(m.veroeffentlichung) ? m.veroeffentlichung : 'privat',
+    ...(typeof m.lizenz === 'string' && m.lizenz ? { lizenz: m.lizenz } : {}),
+    ...(typeof m.ort === 'string' && m.ort ? { ort: m.ort } : {}),
+    grundregel: m.grundregel !== false,
+  }
+}
+
+/**
+ * Regeln, die aus den Angaben folgen (PS-18). Ihr Ort ist das Projektblatt: es zeigt sie neben den Vorgaben,
+ * und das Briefing nennt sie. Eigene Regeln bleiben Vorgaben im Projektblatt.
+ */
+export function metaRegeln(m: ProjektMeta): string[] {
+  const r: string[] = []
+  if (m.veroeffentlichung !== 'privat' && m.grundregel) r.push(t('meta.regel.oeffentlich'))
+  if (m.veroeffentlichung !== 'privat' && m.lizenz) r.push(t('meta.regel.lizenz', { lizenz: m.lizenz }))
+  return r
+}
+
+/** Kennung aus `.coop/project.json` eines Ordners, wenn sie die Form einer Kennung hat. */
+function dateiKennung(pfad: string): string | undefined {
+  const id = readJson<{ id?: unknown }>(path.join(pfad, '.coop', 'project.json'), {}).id
+  return typeof id === 'string' && /^[a-z0-9][a-z0-9-]{3,63}$/i.test(id) ? id : undefined
 }
 
 function dienstSchluessel(p: Projekt, d: Dienst): string {

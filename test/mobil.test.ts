@@ -56,7 +56,7 @@ async function aufbau(name: string) {
 test('Zutritt: ohne Schlüssel nichts, mit Schlüssel die Seite und ein Cookie; Schreiben nur mit eigenem Kopf und eigener Herkunft', async () => {
   const { deck, mobil, basis, kopf, p, zu } = await aufbau('p-zutritt')
   try {
-    for (const pfad of ['/', '/app.js', '/api/lage', '/fonts/pixelify-sans-latin-400-normal.woff2']) {
+    for (const pfad of ['/', '/app.js', '/api/lage', '/neoncipher/fonts/ChakraPetch-Bold.ttf']) {
       assert.equal((await fetch(basis + pfad)).status, 403, pfad)
     }
     assert.equal((await fetch(`${basis}/?k=${'0'.repeat(48)}`)).status, 403)
@@ -67,7 +67,7 @@ test('Zutritt: ohne Schlüssel nichts, mit Schlüssel die Seite und ein Cookie; 
     assert.match(seite.headers.get('set-cookie') ?? '', /coop_handy=.*HttpOnly.*SameSite=Strict/)
     assert.match(seite.headers.get('content-security-policy') ?? '', /script-src 'self'/)
     assert.match(await seite.text(), /app\.js/)
-    for (const pfad of ['/app.js', '/stil.css', '/texte.js', '/fonts/pixelify-sans-latin-400-normal.woff2']) {
+    for (const pfad of ['/app.js', '/stil.css', '/texte.js', '/deck-farben.css', '/neoncipher/tokens.css', '/neoncipher/fonts/ChakraPetch-Bold.ttf']) {
       assert.equal((await fetch(basis + pfad, { headers: { cookie: kopf.cookie } })).status, 200, pfad)
     }
     assert.match(await (await fetch(basis + '/texte.js', { headers: { cookie: kopf.cookie } })).text(), /handy\.senden/)
@@ -451,3 +451,23 @@ test('Fragen räumen sich ab: im Gespräch geklärt, zurückgezogen oder von Han
   }
 })
 
+
+test('Anfrage zurückziehen: verlässt den Eingang, der wartende Befehl bekommt eine Antwort, eine späte Lieferung ändert nichts mehr', async () => {
+  const { deck, k, p, zu } = await aufbau('p-zurueck')
+  try {
+    const r = await deck.befehl(['anfordern', 'Drei Fotos vom Gerät', '--warten'], k)
+    const a0 = pk.anfragen(p.pfad)[0]
+    assert.equal(deck.eingang().find((x) => x.kennung === a0.id)?.art, 'anfrage')
+    deck.anfrageZurueckziehen(p.id, a0.id)
+    assert.ok(!deck.eingang().some((x) => x.kennung === a0.id))
+    // Darauf wartet die Schleife in src/cli/coop.ts: eine Antwort mit Ausgabe.
+    const datei = JSON.parse(fs.readFileSync(r.warteAuf!, 'utf-8')) as { antwort?: unknown; ausgabe?: string; status: string }
+    assert.ok(datei.antwort)
+    assert.equal(datei.status, 'erledigt')
+    assert.match(datei.ausgabe ?? '', /zurückgezogen/)
+    deck.anfrageZurueckziehen(p.id, a0.id)
+    assert.equal(pk.anfrage(p.pfad, a0.id)!.status, 'erledigt')
+  } finally {
+    await zu()
+  }
+})

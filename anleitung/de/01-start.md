@@ -12,6 +12,21 @@ Ein Projekt ist ein Verzeichnis auf deinem Rechner. Das Deck öffnet es an Ort u
 
 Im Projekt entsteht ein Ordner `.coop/`. Dort liegt alles, was das Deck zum Projekt festhält, als lesbare Dateien.
 
+## Name, Angaben und weitere Ordner
+
+Ein Projekt ist eine eigene Einheit, nicht bloß sein Ordner. **{{ui.pj.knopf}}** in der Fußzeile öffnet seine Angaben:
+
+- **{{ui.pj.name}}** ist der Name in der Leiste und im Briefing. Er hängt nicht am Ordner; leer gilt der Ordnername.
+- **{{ui.pj.kennung}}** steht in `.coop/project.json` und wandert mit dem Ordner. Benennst du den Hauptordner um oder verschiebst ihn innerhalb der Projektordner aus den Einstellungen, findet das Deck ihn unter derselben Kennung wieder, mit Artefakten, Sessions und Einstellungen. Liegt er danach anderswo, nimm ihn mit **{{ui.verzeichnisHinzufuegen}}** auf; auch dann zählt die Kennung.
+- Die Kennung kommt in die Datei, sobald du das Projekt öffnest und es einen Ordner `.coop/` hat. Ein Projekt, das das Deck nie geöffnet hat, ist nach dem Verschieben ein neues.
+- Eine Kopie des Ordners trägt zunächst dieselbe Kennung. Solange das Original noch da ist, wird sie ein eigenes Projekt und bekommt ihre eigene Kennung, sobald das Deck in ihr schreibt.
+- Bestätigte Dienste gelten für einen Pfad: nach dem Verschieben fragt das Deck einmal neu.
+- Umgezogen wird nur ein Projekt, dessen Kennung das Deck selbst geschrieben hat und dessen alter Ordner fehlt. Ein fremder Ordner mit derselben Kennung übernimmt kein bestehendes Projekt. Nach einem Umzug bekommen Sessions die weiteren Ordner erst wieder, wenn du **{{ui.pj.knopf}}** einmal gespeichert hast.
+
+Unter **{{ui.pj.angaben}}** stehen **{{ui.pj.stand}}** ({{ui.pj.stand.privat}}, {{ui.pj.stand.vorbereitet}}, {{ui.pj.stand.veroeffentlicht}}), **{{ui.pj.lizenz}}** und **{{ui.pj.ort}}**. Sie liegen in `.coop/project.json` und reisen mit dem Projekt. Jede Session liest sie im Briefing. Das Projektblatt zeigt sie über den Vorgaben, zusammen mit den Regeln, die daraus folgen. Ist das Projekt nicht privat, kommt eine Grundregel dazu: nichts Persönliches und nichts Maschineneigenes im Projekt. Du kannst sie abwählen. Eigene Meta-Anforderungen schreibst du als Vorgaben ins Projektblatt.
+
+**{{ui.pj.weitere}}** sind Ordner neben dem Hauptordner, etwa Unterlagen oder ein Nachbarprojekt, je mit Rolle ({{ui.pj.rolle.lesen}} oder {{ui.pj.rolle.schreiben}}) und einem Satz, wozu er da ist. Das Briefing nennt sie. Claude Code bekommt sie beim Start freigegeben, Codex die mit {{ui.pj.rolle.schreiben}}. Die Pfade gelten für diesen Rechner: Sie stehen unter den Daten des Decks, nicht im Projekt. Ein Ordner, den es gerade nicht gibt, ist als fehlend markiert.
+
 ## Die erste Session
 
 1. Wähle das Projekt in der Leiste links.
@@ -28,11 +43,17 @@ Mehr dazu in [Sessions](02-sessions.md).
 | Leiste links | Projekte: oben die mit laufenden Sessions, dann **{{ui.leiste.favoriten}}**, darunter alle, zuklappbar |
 | Linker Bereich | Sessions des Projekts, je Session ein Reiter |
 | Rechter Bereich | Artefakte und Seiten, je eines pro Reiter |
-| Fußzeile | Pfad des Projekts, Dienste, was beim Öffnen startet, die CLI für neue Sessions |
+| Fußzeile | **{{ui.pj.knopf}}** mit Name und Kennung, Pfad des Projekts, Dienste, was beim Öffnen startet, die CLI für neue Sessions |
+
+Passen die Reiter eines Bereichs nicht in die Breite, erscheinen neben ihnen Pfeile, die die Reihe verschieben, und eine Auswahlliste mit allen Reitern; bei Sessions steht dort auch ihr Zustand. Das Mausrad über den Reitern schiebt ebenfalls. Der aktive Reiter bleibt immer ganz sichtbar.
 
 ## Schnell irgendwohin
 
 **{{ui.suchen}}** (⌘K) öffnet die Befehlspalette. Sie findet Projekte, Sessions, Artefakte, Roadmap-Punkte und Rückmeldungen über alle Projekte hinweg und führt Befehle aus. Die Sicht wechselst du mit ⌘⌥1, ⌘⌥2 und ⌘⌥3. Außerhalb von macOS steht Strg+Umschalt für ⌘ und Strg+Alt für ⌘⌥.
+
+## Schriftgröße im Terminal
+
+Die Schrift der Terminals stellst du unter **{{ui.einstellungen}}** mit dem Regler ein (8 bis 28 px, Vorgabe 13). Steht der Cursor im Terminal, macht ⌘+ sie größer und ⌘− kleiner; ⌘0 stellt die Vorgabe wieder her. Die Größe gilt für alle Sessions und bleibt über den Neustart erhalten. Außerhalb des Terminals vergrößern dieselben Kürzel wie gewohnt das ganze Fenster.
 
 ## Die Projektleiste ordnen
 

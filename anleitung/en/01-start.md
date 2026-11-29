@@ -12,6 +12,21 @@ A project is a directory on your machine. The deck opens it in place and copies 
 
 The project gets a folder `.coop/`. Everything the deck keeps about the project lives there as readable files.
 
+## Name, details and further folders
+
+A project is an entity of its own, not just its folder. **{{ui.pj.knopf}}** in the footer opens its details:
+
+- **{{ui.pj.name}}** is the name in the bar and in the briefing. It does not depend on the folder; left empty, the folder name applies.
+- **{{ui.pj.kennung}}** is stored in `.coop/project.json` and travels with the folder. If you rename the main folder or move it within the project folders from the settings, the deck finds it again under the same identifier, with artifacts, sessions and settings. If it ends up elsewhere, add it with **{{ui.verzeichnisHinzufuegen}}**; the identifier still counts.
+- The identifier is written to the file once you open the project and it has a `.coop/` folder. A project the deck has never opened counts as a new one after a move.
+- A copy of the folder starts out with the same identifier. As long as the original is still there, it becomes a project of its own and gets its own identifier as soon as the deck writes into it.
+- Confirmed services belong to a path: after a move the deck asks once again.
+- Only a project whose identifier the deck wrote itself, and whose old folder is gone, is moved. A foreign folder carrying the same identifier does not take over an existing project. After a move, sessions only get the further folders again once you have saved **{{ui.pj.knopf}}**.
+
+Under **{{ui.pj.angaben}}** you set **{{ui.pj.stand}}** ({{ui.pj.stand.privat}}, {{ui.pj.stand.vorbereitet}}, {{ui.pj.stand.veroeffentlicht}}), **{{ui.pj.lizenz}}** and **{{ui.pj.ort}}**. They live in `.coop/project.json` and travel with the project. Every session reads them in the briefing. The project sheet shows them above the requirements, together with the rules that follow from them. If the project is not private, a basic rule is added: nothing personal and nothing machine-specific in the project. You can switch it off. Write your own meta requirements as requirements in the project sheet.
+
+**{{ui.pj.weitere}}** are folders next to the main folder, such as documents or a neighbouring project, each with a role ({{ui.pj.rolle.lesen}} or {{ui.pj.rolle.schreiben}}) and one sentence on what it is for. The briefing lists them. Claude Code gets access to them at start, Codex to those marked {{ui.pj.rolle.schreiben}}. The paths belong to this machine: they are stored with the deck's data, not in the project. A folder that is currently missing is marked as such.
+
 ## The first session
 
 1. Choose the project in the bar on the left.
@@ -28,11 +43,17 @@ More in [Sessions](02-sessions.md).
 | Bar on the left | Projects: those with running sessions on top, then **{{ui.leiste.favoriten}}**, below them all projects, collapsible |
 | Left pane | Sessions of the project, one tab each |
 | Right pane | Artifacts and pages, one per tab |
-| Footer | Path of the project, services, what starts on opening, the CLI for new sessions |
+| Footer | **{{ui.pj.knopf}}** with name and identifier, path of the project, services, what starts on opening, the CLI for new sessions |
+
+If the tabs of a pane do not fit, arrows appear next to them to scroll the row, together with a list of all tabs; for sessions it also shows their state. The mouse wheel over the tabs scrolls as well. The active tab always stays fully visible.
 
 ## Getting anywhere quickly
 
 **{{ui.suchen}}** (⌘K) opens the command palette. It finds projects, sessions, artifacts, roadmap items and feedback across all projects and runs commands. Switch the view with ⌘⌥1, ⌘⌥2 and ⌘⌥3. Outside macOS, Ctrl+Shift stands for ⌘ and Ctrl+Alt for ⌘⌥.
+
+## Terminal font size
+
+Set the font size of the terminals with the slider under **{{ui.einstellungen}}** (8 to 28 px, default 13). With the cursor in a terminal, ⌘+ makes it larger and ⌘− smaller; ⌘0 restores the default. The size applies to all sessions and survives a restart. Outside the terminal the same shortcuts zoom the whole window as usual.
 
 ## Organising the project bar
 

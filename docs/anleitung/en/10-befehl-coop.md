@@ -8,7 +8,9 @@ A session operates the deck with `coop`. The command is on the path in every ses
 coop — connects a session to the Coop Deck
 
   coop artefakt liste
-  coop artefakt neu <type> "<title>" [--quelle <file>] [--url <url>]
+  coop artefakt neu <type> "<title>" [--quelle <file>] [--url <url>] [--system <id>]
+  coop artefakt loesen <id>                    detach a design system from the project
+  coop design liste                            design systems in the collection folders
   coop artefakt import <file.html> "<title>" [--herkunft <url>]
   coop zeigen <artifact|file|url> [--ref <reference>]
   coop hinweis "<text>" [--artefakt <id>] [--ref <reference>]
@@ -17,9 +19,11 @@ coop — connects a session to the Coop Deck
   coop frage zurueck <question-id>             withdraw a question that has settled itself
   coop melden "<text>"                         report a result: Telegram, otherwise a notification
   coop dienst liste | starte <name>            services of the project and shared services of this computer
+  coop inhalt [neu]                            Tables of contents of the project folders: paths, or regenerate
   coop anfordern "<title>" [--text "…"] [--art foto|ton|beides] [--warten]     photos or audio from the phone
   coop anfrage liste | zeige <id> | erledigt <id>
   coop bild <artifact|file|url> [--breite 1280] [--hoehe 900]
+  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|day]   the deck itself
   coop roadmap liste | zeige <R-n> | status <R-n> <offen|in-arbeit|pruefen|erledigt|verworfen> [--notiz "…"]
   coop roadmap neu "<title>" [--meilenstein <id>] [--beschreibung "…"] [--abnahme "…"]…
   coop roadmap notiz <R-n> "<text>"            (all roadmap commands: [--artefakt <id>])

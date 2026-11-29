@@ -65,7 +65,14 @@ export interface StartAngaben {
   mcp: { befehl: string; env: Record<string, string>; claudeDatei: string }
   /** Zustandsmeldungen (SE-02): was die CLI beim Start mitbekommt, um sich beim Deck zu melden. */
   melder: { codex: string[]; pi: string }
+  /** Weitere Ordner des Projekts (PS-19), die es gerade gibt. */
+  ordner: { pfad: string; rolle: 'lesen' | 'schreiben' }[]
 }
+
+/** Claude Code erreicht die weiteren Ordner über `--add-dir`; es unterscheidet nicht nach Lesen und Schreiben. Die Liste nimmt alles bis zur nächsten Option: `-n` steht danach. */
+const claudeOrdner = (a: StartAngaben) => a.ordner.length ? ['--add-dir', ...a.ordner.map((o) => o.pfad)] : []
+/** Codex liest ohnehin überall; die Sandbox braucht nur die Ordner, in die es schreiben darf. */
+const codexOrdner = (a: StartAngaben) => a.ordner.filter((o) => o.rolle === 'schreiben').flatMap((o) => ['--add-dir', o.pfad])
 
 export interface Adapter {
   id: CliId
@@ -88,8 +95,8 @@ export const ADAPTER: Record<CliId, Adapter> = {
     argv: (a) => {
       const frei = a.frei ? ['--dangerously-skip-permissions'] : []
       return a.fortsetzen
-        ? ['claude', ...frei, '--resume', a.cliSessionId, '--append-system-prompt-file', a.briefing, '--settings', a.settings, '--mcp-config', a.mcp.claudeDatei]
-        : ['claude', ...frei, '--session-id', a.cliSessionId, '--append-system-prompt-file', a.briefing, '--settings', a.settings, '--mcp-config', a.mcp.claudeDatei, '-n', a.titel, ...(a.auftrag ? [a.auftrag] : [])]
+        ? ['claude', ...frei, '--resume', a.cliSessionId, '--append-system-prompt-file', a.briefing, '--settings', a.settings, '--mcp-config', a.mcp.claudeDatei, ...claudeOrdner(a)]
+        : ['claude', ...frei, '--session-id', a.cliSessionId, '--append-system-prompt-file', a.briefing, '--settings', a.settings, '--mcp-config', a.mcp.claudeDatei, ...claudeOrdner(a), '-n', a.titel, ...(a.auftrag ? [a.auftrag] : [])]
     },
   },
   codex: {
@@ -100,7 +107,7 @@ export const ADAPTER: Record<CliId, Adapter> = {
       const toml = (v: string) => JSON.stringify(v)
       frei.push('-c', `mcp_servers.coop.command=${toml(a.mcp.befehl)}`, '-c', 'mcp_servers.coop.args=["mcp"]',
         '-c', `mcp_servers.coop.env={${Object.entries(a.mcp.env).map(([k, v]) => `${k}=${toml(v)}`).join(',')}}`,
-        ...a.melder.codex)
+        ...a.melder.codex, ...codexOrdner(a))
       return a.fortsetzen ? ['codex', ...frei, 'resume', '--last'] : ['codex', ...frei, [lies(a), a.auftrag].filter(Boolean).join('\n\n')]
     },
   },
@@ -303,7 +310,7 @@ export class Sitzungen extends EventEmitter {
     if (s.cli === 'opencode') plugins.push(opencodePlugin(path.join(ordner, 'opencode-melder'), coop, mcpEnv))
     if (s.cli === 'pi') piErweiterung(melder.pi, coop, mcpEnv)
     writeJson(opencodeDatei, { $schema: 'https://opencode.ai/config.json', mcp: { coop: { type: 'local', command: [coop, 'mcp'], environment: mcpEnv, enabled: true } }, plugins })
-    const angaben = { briefing: briefingDatei, auftrag, cliSessionId: s.cliSessionId!, settings, titel: s.titel, fortsetzen, frei: !!s.frei, mcp: { befehl: coop, env: mcpEnv, claudeDatei }, melder }
+    const angaben = { briefing: briefingDatei, auftrag, cliSessionId: s.cliSessionId!, settings, titel: s.titel, fortsetzen, frei: !!s.frei, mcp: { befehl: coop, env: mcpEnv, claudeDatei }, melder, ordner: (projekt.ordnerOffen ? [] : projekt.ordner ?? []).filter((o) => o.da).map(({ pfad, rolle }) => ({ pfad, rolle })) }
     if (s.art === 'cli') Object.assign(env, ADAPTER[s.cli!].env?.({ ...angaben, opencodeDatei }) ?? {})
     const argv = s.art === 'terminal' ? [anmeldeShell(process.platform, process.env), '-l'] : ADAPTER[s.cli!].argv(angaben)
     await createSession({ name: s.tmux, cwd: projekt.pfad, argv, env })

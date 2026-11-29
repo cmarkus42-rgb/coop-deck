@@ -14,24 +14,29 @@
     return (d.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 70)
   }
 
+  const saeubern = window.coop.saeubern
+
   /**
-   * Markdown darf HTML enthalten, und die Datei kommt aus dem Projekt. Diese Seite hat Zugang
-   * zum Deck, also bleibt nur Unverfängliches: keine Skripte, Rahmen, Formulare oder Stile,
-   * keine Ereignis-Attribute, keine fremden Bezüge (`data-coop-*`), keine `javascript:`-Adressen.
+   * Projektblatt: Angaben zum Projekt und die Regeln, die aus ihnen folgen. Sie kommen aus `.coop/project.json`
+   * und werden im Deck unter „Projekt“ geändert, nicht in dieser Datei.
    */
-  function saeubern(html) {
-    const v = document.createElement('template')
-    v.innerHTML = html
-    for (const n of v.content.querySelectorAll('script, iframe, frame, object, embed, form, input, button, textarea, select, link, meta, style, base, svg, math')) n.remove()
-    for (const n of v.content.querySelectorAll('*')) {
-      for (const a of [...n.attributes]) {
-        const name = a.name.toLowerCase()
-        const wert = a.value.replace(/[\s\u0000-\u001f]/g, '').toLowerCase()
-        if (name.startsWith('on') || name.startsWith('data-coop') || name === 'style' || name === 'srcdoc' || name === 'formaction') n.removeAttribute(a.name)
-        else if ((name === 'href' || name === 'src' || name === 'xlink:href') && /^(javascript|data|vbscript):/.test(wert)) n.removeAttribute(a.name)
-      }
+  function metaKasten(stand) {
+    const pj = stand.projekt
+    if (!stand.artefakt || stand.artefakt.typ !== 'projektblatt' || !pj || !pj.meta) return null
+    const m = pj.meta
+    const zeile = (k, v) => el('div', { class: 'meta-zeile' }, el('span', { class: 'meta-k', text: k }), el('span', { class: 'meta-v', text: v }))
+    const kasten = el('section', { class: 'platte meta', 'data-coop-ref': 'projekt:angaben', 'data-coop-label': t('typ.projektblatt.angaben') },
+      el('span', { class: 'etikett', text: t('typ.projektblatt.angaben') }),
+      zeile(t('typ.projektblatt.stand'), t(`typ.projektblatt.stand.${m.veroeffentlichung}`)),
+      zeile(t('typ.projektblatt.lizenz'), m.lizenz || '—'),
+      m.ort ? zeile(t('typ.projektblatt.ort'), m.ort) : null,
+      pj.ordner ? zeile(t('typ.projektblatt.ordner'), String(pj.ordner)) : null,
+    )
+    if (pj.regeln && pj.regeln.length) {
+      kasten.append(el('div', { class: 'meta-k', text: t('typ.projektblatt.regeln') }), el('ul', {}, ...pj.regeln.map((r) => el('li', { text: r }))))
     }
-    return v.innerHTML
+    kasten.append(el('p', { class: 'leise', text: t('typ.projektblatt.angabenWo') }))
+    return kasten
   }
 
   async function zeichne() {
@@ -41,6 +46,7 @@
     const text = stand.daten || ''
     const tokens = window.marked.lexer(text)
     const wurzel = el('main', { class: 'blatt dok' })
+    const kopf = metaKasten(stand)
     let pos = 0
     for (const tok of tokens) {
       const start = pos
@@ -72,6 +78,8 @@
       }
       wurzel.append(block)
     }
+    // Die Angaben zum Projekt stehen nach dem Titel, vor den Vorgaben (PS-18).
+    if (kopf) { const h1 = wurzel.querySelector('.b-heading'); if (h1) h1.after(kopf); else wurzel.prepend(kopf) }
     if (!tokens.length) wurzel.append(el('p', { class: 'leise', text: t('typ.dokument.leer') }))
     wurzel.append(el('footer', { class: 'leise mono', text: datei }))
     const h1 = wurzel.querySelector('h1')

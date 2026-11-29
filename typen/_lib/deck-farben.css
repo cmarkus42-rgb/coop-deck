@@ -1,0 +1,39 @@
+/*
+ * Coop Deck nach NeonCipher (V6, R-37). Die Oberfläche, die Typseiten und die Seite fürs Handy
+ * benutzen eigene, kurze Namen; hier zeigen sie auf die Tokens von NeonCipher und auf nichts sonst.
+ * Das Thema setzt `data-theme` (night | day) am Wurzelelement.
+ *
+ * NeonCipher trennt Füllung und Schrift: `--akzent`, `--signal`, `--gelb`, `--rot` sind Schrift- und
+ * Linienfarben (…-ink), `--neon…` die Füllungen, auf denen immer `--auf-neon` steht.
+ */
+@import 'neoncipher/tokens.css';
+
+:root {
+  --grund: var(--ground);
+  --wanne: var(--well);
+  --flaeche: var(--surface);
+  --flaeche-hoch: var(--surface-raised);
+  --flaeche-ueber: var(--surface-overlay);
+  --kante: var(--line);
+  --kante-stark: var(--line-strong);
+  --text: var(--ink);
+  --leise: var(--ink-muted);
+  --blass: var(--ink-faint);
+  --akzent: var(--magenta-ink);
+  --mint: var(--cyan-ink);
+  --gelb: var(--warning-ink);
+  --rot: var(--danger-ink);
+  --gruen: var(--success-ink);
+  --auf-neon: var(--on-neon);
+  --schatten: var(--edge-lo);
+  --neon: var(--cyan);
+  --neon-akzent: var(--magenta);
+  --neon-warn: var(--warning);
+  --neon-gefahr: var(--danger);
+  --neon-gut: var(--success);
+  --wahl: var(--cyan-wash);
+}
+:root, [data-theme='night'] { color-scheme: dark; --neon-kante: var(--cyan); }
+/* Day: Neon hält auf Papier keinen Kontrast; jede Füllung steht in einer Tintenkante (NeonCipher, Farbe). */
+[data-theme='day'] { color-scheme: light; --neon-kante: var(--line-strong); }
+[data-theme='dusk'] { color-scheme: dark; --neon-kante: var(--cyan); }

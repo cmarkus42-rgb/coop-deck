@@ -5,7 +5,8 @@
 | Ort | Inhalt |
 |---|---|
 | `<projekt>/.coop/` | Artefakte, Rückmeldungen, Hinweise, Fragen und Lieferungen des Projekts. Lesbare Dateien, mit git versionierbar. |
-| `~/Library/Application Support/coop-deck/` (Linux: `~/.local/share/coop-deck/`) | Laufzeitzustand: Register der Projekte und Sessions, Briefings, Einstellungen, der Befehl `coop`. |
+| Sammelordner der Designsysteme | Die Systeme selbst, je ein Ordner. Projekte nennen nur ihre Kennung. |
+| `~/Library/Application Support/coop-deck/` (Linux: `~/.local/share/coop-deck/`) | Laufzeitzustand: Register der Projekte und Sessions, Briefings, Einstellungen, der Befehl `coop`, die Inhaltsverzeichnisse der Projektordner (`inhalt/`) und die Pfade der weiteren Ordner. |
 
 Das Deck kopiert keine Projekte und schreibt nicht in `CLAUDE.md` oder `AGENTS.md`. Es hält die Ausgabe der Sessions nicht fest.
 
@@ -15,6 +16,7 @@ Von sich aus nichts. Artefakte laden nichts aus dem Netz. Ausnahmen richtest du 
 
 - **{{ui.einst.telegram}}**: Was eine Session meldet, geht an Telegram.
 - **{{ui.einst.mobil}}**: Der Zugang lauscht nur auf diesem Rechner; nach außen bringt ihn erst dein Weiterleiter.
+- **{{ui.einst.helfer}}**: Das Modell bekommt Auszüge der Dateien, bis 3000 Zeichen je Datei, bei Ordnern die Namen der Einträge. Ein lokales Modell behält sie im eigenen Netz. Ein Gateway kann sie an einen Anbieter weitergeben. Dateien wie `.env` und Schlüssel liest der Helfer nie.
 - Die CLIs sprechen mit ihren Anbietern wie sonst auch.
 
 ## Inhalt aus einem Projekt gilt als fremd

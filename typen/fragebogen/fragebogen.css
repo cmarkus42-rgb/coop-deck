@@ -1,7 +1,7 @@
-.frage { border: 2px solid var(--kante); border-left: 6px solid var(--gelb); background: var(--grund); padding: 10px 12px; margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.frage { border: var(--stroke-md) solid var(--kachel-kante); border-left: var(--stroke-xl) solid var(--gelb); background: var(--kachel-flaeche); box-shadow: var(--kachel-schatten); padding: 10px 12px; margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
 .frage.beantwortet { border-left-color: var(--mint); }
-.frage h2 { margin: 0; font: 600 16px/1.4 'Atkinson Next', sans-serif; letter-spacing: 0; }
-.frage h2 .id { font-family: 'Pixelify Sans'; font-weight: 400; }
+.frage h2 { margin: 0; font: 600 16px/1.4 var(--font-text); letter-spacing: 0; }
+.frage h2 .id { font-family: var(--font-display); font-weight: 600; }
 .frage h2 .id { color: var(--leise); }
 .frage p { margin: 0; }
 .optionen { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -9,3 +9,6 @@
 .vorschlag span { flex: 1; }
 .vorschlag b { font-weight: 400; color: var(--mint); }
 footer.senden { display: flex; align-items: center; gap: 12px; margin-top: 20px; justify-content: flex-end; }
+
+.optionen .knopf { font-family: var(--font-text); font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; white-space: normal; text-align: left; }
+.vorschlag .knopf { flex: none; }

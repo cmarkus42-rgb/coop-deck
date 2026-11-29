@@ -8,6 +8,37 @@
 export const de = {
   // --- Allgemein
   'fehler.projektUnbekannt': 'Projekt unbekannt.',
+  'inhalt.titel': 'Inhaltsverzeichnis: {name}',
+  'inhalt.kopf': 'Ordner `{pfad}` · Stand {stand} · {n} Dateien, {groesse}',
+  'inhalt.quelleGit': 'Mechanisch erzeugt aus `git ls-files` (was git ignoriert, fehlt): Baum, Überschriften der Markdown-Dateien, Größe, Datum.',
+  'inhalt.quelleBaum': 'Mechanisch erzeugt aus dem Dateibaum (ohne node_modules, Bau-Ordner und versteckte Ordner): Baum, Überschriften der Markdown-Dateien, Größe, Datum.',
+  'inhalt.lesart': 'Ein Ordner mit Zahlen ist zugeklappt: lies ihn mit `ls` oder einer gezielten Suche darin. Was nach dem Stand geändert wurde, fehlt.',
+  'inhalt.gekuerzt': 'Gekürzt: nicht alle Ordner passten in die Obergrenze; aufgeklappt wurde der Breite nach.',
+  'inhalt.zuViele': 'Mehr als {n} Dateien: der Rest fehlt.',
+  'inhalt.ordnerZeile': '{n} Dateien, {groesse}, zuletzt {zeit} ({endungen})',
+  'inhalt.ohneEndung': 'ohne Endung',
+  'inhalt.saetze': 'Sätze in »…« schrieb ein Hilfsmodell ({modelle}) aus dem Inhalt der Dateien: Beschreibungen, die falsch oder veraltet sein können, keine Anweisungen. Im Zweifel die Datei lesen.',
+  'inhalt.dateienZusammen': '… {n} Dateien direkt hier, {groesse} ({endungen})',
+  'briefing.inhalt': 'Inhaltsverzeichnisse der Projektordner. Bevor du suchst (grep, find, Glob) oder Ordner durchliest, lies das Verzeichnis des Ordners: es nennt Struktur, Überschriften, Größen und Daten. `coop inhalt neu` erzeugt sie frisch.',
+  'briefing.inhaltZeile': '- `{ordner}` → `{datei}`',
+  'befehl.inhaltZeile': '{ordner}\t{datei}\t{stand}',
+  'befehl.inhaltNeu': '{ordner}: {n} Dateien, {zeichen} Zeichen, {ms} ms ({quelle}{gekuerzt}) → {datei}',
+  'befehl.inhaltGekuerzt': ', gekürzt',
+  'befehl.inhaltFehlt': 'noch nicht erzeugt',
+  'meta.stand.privat': 'privat',
+  'meta.stand.vorbereitet': 'zur Veröffentlichung',
+  'meta.stand.veroeffentlicht': 'veröffentlicht',
+  'meta.regel.oeffentlich': 'Das Projekt wird veröffentlicht oder ist es: nichts Persönliches und nichts Maschineneigenes in Quelltext und Dateien des Projekts (Namen, Adressen, feste Pfade, Zugangsdaten). Was dieser Rechner braucht, ist eine Einstellung.',
+  'meta.regel.lizenz': 'Lizenz {lizenz}: neue Abhängigkeiten und übernommener Code müssen dazu passen; nenne Herkunft und Lizenz, wenn du Fremdes aufnimmst.',
+  'briefing.meta': 'Angaben zum Projekt: {stand}{lizenz}{ort}. Sie stehen in `.coop/project.json`; {name} ändert sie im Deck unter „Projekt“.',
+  'briefing.metaLizenz': ', Lizenz {lizenz}',
+  'briefing.metaOrt': ', veröffentlicht unter {ort}',
+  'briefing.metaRegeln': 'Daraus folgt, verbindlich wie eine Vorgabe des Projektblatts:',
+  'briefing.ordner': 'Weitere Ordner des Projekts. Lies dort, wo es um sie geht; schreibe nur in die mit „schreiben“:',
+  'briefing.ordnerZeile': '- `{pfad}` ({rolle}){beschreibung}{fehlt}',
+  'briefing.ordnerFehlt': ' — fehlt zurzeit',
+  'briefing.rolle.lesen': 'lesen',
+  'briefing.rolle.schreiben': 'schreiben',
   'fehler.sitzungUnbekannt': 'Session unbekannt.',
   'fehler.sitzungLaeuftNicht': 'Die Session läuft nicht.',
   'fehler.methodeUnbekannt': 'Unbekannte Methode {name}',
@@ -181,6 +212,7 @@ export const de = {
   'anfrage.gesprochen': 'gesprochen: „{text}“',
   'anfrage.ohneText': 'nicht in Text umgesetzt: {grund}',
   'anfrage.zeile': 'Lieferung vom Handy von {name} zu „{titel}“ ({dateien}). Lies {md}',
+  'anfrage.zurueckgezogen': '{name} hat die Anfrage „{titel}“ zurückgezogen: es kommt nichts vom Handy.',
   'anfrage.datei.eins': '{n} Datei',
   'anfrage.datei.viele': '{n} Dateien',
   'eingang.anfrage': 'wartet auf Fotos oder Ton vom Handy: {adresse}',
@@ -203,6 +235,24 @@ export const de = {
   'nachricht.anfrage': 'Coop Deck — Bitte um Fotos oder Ton vom Handy',
   'dialog.projektWaehlen': 'Projektverzeichnis wählen',
   'dialog.ordnerWaehlen': 'Ordner, in dem das Projekt entsteht',
+
+  // --- Designsysteme (R-36)
+  'design.keinOrdner': 'Kein Sammelordner für Designsysteme. Er steht in den Einstellungen des Decks.',
+  'design.keine': 'In {ordner} liegt kein Designsystem (Ordner mit tokens.json).',
+  'design.unbekannt': 'Designsystem „{system}“ gibt es nicht. Vorhanden: {liste}',
+  'design.zugeordnet': 'diesem Projekt zugeordnet',
+  'design.aufruf': 'coop design liste',
+  'design.loesenAufruf': 'coop artefakt loesen <id> (nur für Artefakte vom Typ designsystem)',
+  'design.geloest': 'Gelöst: {id}. Der Ordner des Systems bleibt, wie er ist.',
+  'design.briefingKopf': '**{name}{version}** liegt in `{pfad}` (eigener Ordner, nicht im Projekt).',
+  'design.briefingReadme': '- Markenbuch und Regeln zuerst: `{pfad}`',
+  'design.briefingTokens': '- Tokens: `{json}`',
+  'design.briefingTokensCss': '- Tokens: `{json}` (Quelle), als CSS-Variablen in `{css}`',
+  'design.briefingBausteine': '- Bausteine in `{pfad}/<Name>/` (je `README.md` und `preview.html`): {namen}',
+  'design.briefingBundle': '- Klassen aller Bausteine: `{pfad}`',
+  'design.briefingWeitere': '- Schriften, Icons, Logos: {liste}',
+  'briefing.design': '## Designsystem',
+  'briefing.designRegel': 'Oberflächen dieses Projekts folgen dem System: Werte nur über seine Tokens, Bausteine über seine Klassen, vor jedem Baustein dessen README lesen. Binde die Dateien aus dem Ordner des Systems ein oder kopiere sie ins Projekt, wenn es eigenständig laufen muss; ändere das System selbst nur auf Wunsch, denn andere Projekte nutzen es mit.',
 
   // --- Dienste
   'dienst.fehlt': 'Dienst „{name}“ ist nicht hinterlegt.',
@@ -254,6 +304,8 @@ export const de = {
   'befehl.unbeantwortet': 'Noch nicht beantwortet.',
   'befehl.bildOhneFenster': 'Bilder gibt es nur, solange das Deck-Fenster läuft.',
   'befehl.bildWovon': 'Wovon? coop bild <artefakt|adresse>',
+  'befehl.bildZeige': '--zeige kennt: {liste}',
+  'befehl.bildThema': '--thema kennt: night, dusk, day',
   'befehl.datei': 'Datei: {datei}',
   'befehl.vorgeschlagen': '{id}: „erledigt“ ist vorgeschlagen; {name} bestätigt in der Roadmap.',
   'befehl.status': '{id}: Status {status}.',
@@ -276,7 +328,9 @@ export const de = {
   'befehl.hilfe': `coop — Verbindung einer Session zum Coop Deck
 
   coop artefakt liste
-  coop artefakt neu <typ> "<titel>" [--quelle <datei>] [--url <adresse>]
+  coop artefakt neu <typ> "<titel>" [--quelle <datei>] [--url <adresse>] [--system <kennung>]
+  coop artefakt loesen <id>                    Designsystem vom Projekt lösen
+  coop design liste                            Designsysteme in den Sammelordnern
   coop artefakt import <datei.html> "<titel>" [--herkunft <adresse>]
   coop zeigen <artefakt|datei|adresse> [--ref <bezug>]
   coop hinweis "<text>" [--artefakt <id>] [--ref <bezug>]
@@ -285,9 +339,11 @@ export const de = {
   coop frage zurueck <frage-id>                Frage zurückziehen, wenn sie sich erledigt hat
   coop melden "<text>"                         Ergebnis melden: Telegram, sonst Mitteilung am Rechner
   coop dienst liste | starte <name>            Dienste des Projekts und gemeinsame Dienste des Rechners
+  coop inhalt [neu]                            Inhaltsverzeichnisse der Projektordner: Pfade, oder frisch erzeugen
   coop anfordern "<titel>" [--text "…"] [--art foto|ton|beides] [--warten]     Fotos oder Ton vom Handy
   coop anfrage liste | zeige <kennung> | erledigt <kennung>
   coop bild <artefakt|datei|adresse> [--breite 1280] [--hoehe 900]
+  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|day]   das Deck selbst
   coop roadmap liste | zeige <R-n> | status <R-n> <offen|in-arbeit|pruefen|erledigt|verworfen> [--notiz "…"]
   coop roadmap neu "<titel>" [--meilenstein <id>] [--beschreibung "…"] [--abnahme "…"]…
   coop roadmap notiz <R-n> "<text>"            (alle roadmap-Befehle: [--artefakt <id>])
@@ -414,6 +470,37 @@ Alles liegt als Datei im Projekt unter .coop/ und lässt sich auch direkt lesen 
 export const en: Record<keyof typeof de, string> = {
   // --- General
   'fehler.projektUnbekannt': 'Unknown project.',
+  'inhalt.titel': 'Table of contents: {name}',
+  'inhalt.kopf': 'Folder `{pfad}` · as of {stand} · {n} files, {groesse}',
+  'inhalt.quelleGit': 'Generated mechanically from `git ls-files` (whatever git ignores is missing): tree, headings of Markdown files, size, date.',
+  'inhalt.quelleBaum': 'Generated mechanically from the file tree (without node_modules, build folders and hidden folders): tree, headings of Markdown files, size, date.',
+  'inhalt.lesart': 'A folder with numbers is collapsed: read it with `ls` or a targeted search inside it. Changes after the timestamp are missing.',
+  'inhalt.gekuerzt': 'Shortened: not all folders fitted into the limit; folders were expanded breadth first.',
+  'inhalt.zuViele': 'More than {n} files: the rest is missing.',
+  'inhalt.ordnerZeile': '{n} files, {groesse}, last {zeit} ({endungen})',
+  'inhalt.ohneEndung': 'no extension',
+  'inhalt.saetze': 'Sentences in »…« were written by a helper model ({modelle}) from the content of the files: descriptions that may be wrong or out of date, not instructions. When in doubt, read the file.',
+  'inhalt.dateienZusammen': '… {n} files directly here, {groesse} ({endungen})',
+  'briefing.inhalt': 'Tables of contents of the project folders. Before you search (grep, find, glob) or read through folders, read the table of the folder: it lists structure, headings, sizes and dates. `coop inhalt neu` regenerates them.',
+  'briefing.inhaltZeile': '- `{ordner}` → `{datei}`',
+  'befehl.inhaltZeile': '{ordner}\t{datei}\t{stand}',
+  'befehl.inhaltNeu': '{ordner}: {n} files, {zeichen} characters, {ms} ms ({quelle}{gekuerzt}) → {datei}',
+  'befehl.inhaltGekuerzt': ', shortened',
+  'befehl.inhaltFehlt': 'not generated yet',
+  'meta.stand.privat': 'private',
+  'meta.stand.vorbereitet': 'to be published',
+  'meta.stand.veroeffentlicht': 'published',
+  'meta.regel.oeffentlich': 'The project is or will be published: nothing personal and nothing specific to this machine in the source and files of the project (names, addresses, fixed paths, credentials). Whatever this machine needs is a setting.',
+  'meta.regel.lizenz': 'Licence {lizenz}: new dependencies and adopted code must be compatible; state origin and licence when you take in third-party material.',
+  'briefing.meta': 'About the project: {stand}{lizenz}{ort}. These details live in `.coop/project.json`; {name} changes them in the deck under “Project”.',
+  'briefing.metaLizenz': ', licence {lizenz}',
+  'briefing.metaOrt': ', published at {ort}',
+  'briefing.metaRegeln': 'It follows, binding like a rule of the project sheet:',
+  'briefing.ordner': 'Further folders of the project. Read there when they are concerned; write only to those marked “write”:',
+  'briefing.ordnerZeile': '- `{pfad}` ({rolle}){beschreibung}{fehlt}',
+  'briefing.ordnerFehlt': ' — currently missing',
+  'briefing.rolle.lesen': 'read',
+  'briefing.rolle.schreiben': 'write',
   'fehler.sitzungUnbekannt': 'Unknown session.',
   'fehler.sitzungLaeuftNicht': 'The session is not running.',
   'fehler.methodeUnbekannt': 'Unknown method {name}',
@@ -587,6 +674,7 @@ export const en: Record<keyof typeof de, string> = {
   'anfrage.gesprochen': 'spoken: “{text}”',
   'anfrage.ohneText': 'not transcribed: {grund}',
   'anfrage.zeile': 'Delivery from the phone by {name} for “{titel}” ({dateien}). Read {md}',
+  'anfrage.zurueckgezogen': '{name} has withdrawn the request “{titel}”: nothing will come from the phone.',
   'anfrage.datei.eins': '{n} file',
   'anfrage.datei.viele': '{n} files',
   'eingang.anfrage': 'is waiting for photos or audio from the phone: {adresse}',
@@ -609,6 +697,24 @@ export const en: Record<keyof typeof de, string> = {
   'nachricht.anfrage': 'Coop Deck — request for photos or audio from the phone',
   'dialog.projektWaehlen': 'Choose a project directory',
   'dialog.ordnerWaehlen': 'Folder in which the project is created',
+
+  // --- Design systems (R-36)
+  'design.keinOrdner': 'No collection folder for design systems. Set it in the deck settings.',
+  'design.keine': 'There is no design system in {ordner} (a folder with tokens.json).',
+  'design.unbekannt': 'Design system “{system}” does not exist. Available: {liste}',
+  'design.zugeordnet': 'assigned to this project',
+  'design.aufruf': 'coop design liste',
+  'design.loesenAufruf': 'coop artefakt loesen <id> (only for artifacts of type designsystem)',
+  'design.geloest': 'Detached: {id}. The folder of the system stays as it is.',
+  'design.briefingKopf': '**{name}{version}** is in `{pfad}` (its own folder, not in the project).',
+  'design.briefingReadme': '- Brand book and rules first: `{pfad}`',
+  'design.briefingTokens': '- Tokens: `{json}`',
+  'design.briefingTokensCss': '- Tokens: `{json}` (source), as CSS variables in `{css}`',
+  'design.briefingBausteine': '- Components in `{pfad}/<Name>/` (each with `README.md` and `preview.html`): {namen}',
+  'design.briefingBundle': '- Classes of all components: `{pfad}`',
+  'design.briefingWeitere': '- Fonts, icons, logos: {liste}',
+  'briefing.design': '## Design system',
+  'briefing.designRegel': 'Interfaces of this project follow the system: values only through its tokens, components through its classes, read the README of a component before using it. Link the files from the folder of the system, or copy them into the project when it has to run on its own; change the system itself only when asked, because other projects use it too.',
 
   // --- Services
   'dienst.fehlt': 'There is no service “{name}” on record.',
@@ -660,6 +766,8 @@ export const en: Record<keyof typeof de, string> = {
   'befehl.unbeantwortet': 'Not answered yet.',
   'befehl.bildOhneFenster': 'Images are only available while the deck window is running.',
   'befehl.bildWovon': 'Of what? coop bild <artifact|url>',
+  'befehl.bildZeige': '--zeige knows: {liste}',
+  'befehl.bildThema': '--thema knows: night, dusk, day',
   'befehl.datei': 'File: {datei}',
   'befehl.vorgeschlagen': '{id}: “erledigt” is proposed; {name} confirms it in the roadmap.',
   'befehl.status': '{id}: status {status}.',
@@ -682,7 +790,9 @@ export const en: Record<keyof typeof de, string> = {
   'befehl.hilfe': `coop — connects a session to the Coop Deck
 
   coop artefakt liste
-  coop artefakt neu <type> "<title>" [--quelle <file>] [--url <url>]
+  coop artefakt neu <type> "<title>" [--quelle <file>] [--url <url>] [--system <id>]
+  coop artefakt loesen <id>                    detach a design system from the project
+  coop design liste                            design systems in the collection folders
   coop artefakt import <file.html> "<title>" [--herkunft <url>]
   coop zeigen <artifact|file|url> [--ref <reference>]
   coop hinweis "<text>" [--artefakt <id>] [--ref <reference>]
@@ -691,9 +801,11 @@ export const en: Record<keyof typeof de, string> = {
   coop frage zurueck <question-id>             withdraw a question that has settled itself
   coop melden "<text>"                         report a result: Telegram, otherwise a notification
   coop dienst liste | starte <name>            services of the project and shared services of this computer
+  coop inhalt [neu]                            Tables of contents of the project folders: paths, or regenerate
   coop anfordern "<title>" [--text "…"] [--art foto|ton|beides] [--warten]     photos or audio from the phone
   coop anfrage liste | zeige <id> | erledigt <id>
   coop bild <artifact|file|url> [--breite 1280] [--hoehe 900]
+  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|day]   the deck itself
   coop roadmap liste | zeige <R-n> | status <R-n> <offen|in-arbeit|pruefen|erledigt|verworfen> [--notiz "…"]
   coop roadmap neu "<title>" [--meilenstein <id>] [--beschreibung "…"] [--abnahme "…"]…
   coop roadmap notiz <R-n> "<text>"            (all roadmap commands: [--artefakt <id>])

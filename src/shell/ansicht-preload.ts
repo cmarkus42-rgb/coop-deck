@@ -9,7 +9,7 @@
  * Gestaltet wird nur über das CSSOM und SVG-Attribute, damit die Ebene auch auf
  * Seiten mit strenger Content-Security-Policy erscheint.
  */
-import { ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer } from 'electron'
 
 type Werkzeug = 'zeigen' | 'rahmen' | 'pfeil' | 'freihand' | 'text'
 interface Rechteck { x: number; y: number; w: number; h: number }
@@ -24,9 +24,11 @@ interface Marke {
 }
 
 const SVG = 'http://www.w3.org/2000/svg'
-const NEON = '#ff3fc8'
-const DUNKEL = '#1d1830'
-const BLICK = '#35e8d8'
+// Die Markierungen liegen über fremden Seiten, deren Farben das Deck nicht kennt: feste Werte aus NeonCipher
+// (magenta, on-neon, cyan), die in beiden Themes dieselben sind.
+const NEON = '#ff2bd6'
+const DUNKEL = '#14121f'
+const BLICK = '#22e6ff'
 
 let wurzel: HTMLDivElement | null = null
 let svg: SVGSVGElement | null = null
@@ -173,7 +175,7 @@ function zeichnen(): void {
   svg.replaceChildren()
   if (schwebt && werkzeug === 'zeigen') {
     const b = schwebt.getBoundingClientRect()
-    svg.append(knoten('rect', { x: b.left, y: b.top, width: b.width, height: b.height, fill: 'rgba(53,232,216,0.14)', stroke: BLICK, 'stroke-width': 2, 'stroke-dasharray': '6 4' }))
+    svg.append(knoten('rect', { x: b.left, y: b.top, width: b.width, height: b.height, fill: 'rgba(34,230,255,0.14)', stroke: BLICK, 'stroke-width': 2, 'stroke-dasharray': '6 4' }))
   }
   for (const m of marken) {
     const r = sichtRechteck(m)
@@ -279,6 +281,62 @@ function setzeWerkzeug(w: Werkzeug | null): void {
   if (fang) fang.style.pointerEvents = w ? 'auto' : 'none'
   zeichnen()
 }
+
+// --- Konnektor (window.coopDeck) ------------------------------------------
+// Jede Ansicht bekommt die Schnittstelle; ob die Seite sie nutzen darf, entscheidet die Oberfläche bei
+// jedem Aufruf (angemeldetes web-Artefakt, Herkunft der aktuellen Adresse). Ohne Antwort gilt: nein.
+
+type Hoerer = (daten: unknown) => void
+const hoerer = new Map<string, Hoerer[]>()
+const offen = new Map<number, (wert: unknown) => void>()
+let rufNr = 0
+
+function rufe(aufruf: string, daten?: Record<string, unknown>): Promise<unknown> {
+  const nein = aufruf === 'bereit' ? null : false
+  return new Promise((fertig) => {
+    const id = ++rufNr
+    offen.set(id, fertig)
+    // Eine Rückmeldung bringt ihre Bezüge als Marken mit: die Nummern vergibt die Ebene, damit sie zu den gezeichneten passen.
+    const nrs = aufruf === 'rueckmeldung' && Array.isArray(daten?.refs) ? (daten!.refs as unknown[]).slice(0, 20).map(() => naechste++) : undefined
+    try { ipcRenderer.sendToHost('coop-konnektor', { id, aufruf, daten: daten ?? {}, nrs }) } catch { offen.delete(id); fertig(nein) }
+    setTimeout(() => { if (offen.delete(id)) fertig(nein) }, 4000)
+  })
+}
+
+ipcRenderer.on('coop-konnektor-antwort', (_e, a: { id: number; wert: unknown }) => {
+  const fertig = offen.get(a.id)
+  if (fertig) { offen.delete(a.id); fertig(a.wert) }
+})
+// Ein Sprung, der kommt, bevor die Seite horcht (frisch geöffneter Reiter), wird nachgereicht, sobald sie es tut.
+let wartenderSprung: unknown = null
+ipcRenderer.on('coop-konnektor-ereignis', (_e, m: { name: string; daten: unknown }) => {
+  const fns = hoerer.get(m.name) ?? []
+  if (m.name === 'springe' && !fns.length) wartenderSprung = m.daten
+  for (const fn of fns) { try { fn(m.daten) } catch { /* Fehler der Seite bleiben in der Seite */ } }
+})
+
+const EREIGNISSE = ['springe', 'sitzung', 'thema', 'sichtbar']
+try {
+  contextBridge.exposeInMainWorld('coopDeck', {
+    version: 1,
+    bereit: () => rufe('bereit'),
+    on: (name: string, fn: Hoerer) => {
+      if (!EREIGNISSE.includes(name) || typeof fn !== 'function') return false
+      hoerer.set(name, [...(hoerer.get(name) ?? []), fn])
+      if (name === 'springe' && wartenderSprung) {
+        const d = wartenderSprung
+        wartenderSprung = null
+        setTimeout(() => { try { fn(d) } catch { /* in der Seite */ } }, 0)
+      }
+      return true
+    },
+    off: (name: string, fn: Hoerer) => { hoerer.set(name, (hoerer.get(name) ?? []).filter((f) => f !== fn)) },
+    bezug: (ref: unknown, label?: unknown) => rufe('bezug', { ref, label }),
+    verknuepfen: () => rufe('verknuepfen'),
+    rueckmeldung: (d: { text?: unknown; refs?: unknown; bild?: unknown } = {}) => rufe('rueckmeldung', { text: d?.text, refs: d?.refs, bild: d?.bild }),
+    hinweis: (text: unknown) => rufe('hinweis', { text }),
+  })
+} catch { /* ohne isolierten Kontext keine Schnittstelle */ }
 
 ipcRenderer.on('coop-werkzeug', (_e, w: Werkzeug | null) => setzeWerkzeug(w))
 ipcRenderer.on('coop-entfernen', (_e, nr: number) => { marken = marken.filter((m) => m.nr !== nr); zeichnen() })

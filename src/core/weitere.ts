@@ -61,6 +61,8 @@ export interface Uebergabe {
   stand: string
   offen: string[]
   naechster?: string
+  /** Zeitpunkt, an dem der Mensch sie im Artefakt als erledigt weggeklickt hat. Erledigte stehen nicht mehr im Briefing. */
+  erledigt?: string
 }
 
 export interface Uebergaben {
@@ -74,7 +76,7 @@ export function uebergabenNormalisieren(raw: unknown): Uebergaben {
   return {
     format: 1,
     titel: typeof r.titel === 'string' ? r.titel : t('uebergabe.titel'),
-    eintraege: (Array.isArray(r.eintraege) ? r.eintraege : []).filter((e) => e && e.id && typeof e.stand === 'string').map((e) => ({ ...e, offen: Array.isArray(e.offen) ? e.offen.map(String) : [] })),
+    eintraege: (Array.isArray(r.eintraege) ? r.eintraege : []).filter((e) => e && e.id && typeof e.stand === 'string').map((e) => ({ ...e, offen: Array.isArray(e.offen) ? e.offen.map(String) : [], erledigt: typeof e.erledigt === 'string' && e.erledigt ? e.erledigt : undefined })),
   }
 }
 

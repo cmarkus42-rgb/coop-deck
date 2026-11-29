@@ -1,4 +1,5 @@
 /** Electron-Hülle: ein Fenster, die Brücke zur Oberfläche, Bildausgabe. Der Kern liegt in src/core. */
+import { bildAusDataUrl } from '../core/konnektor'
 import { lokaleMethoden } from '@lokal/shell'
 import { app, BrowserWindow, ipcMain, dialog, clipboard, webContents, shell, nativeTheme, session, Notification, systemPreferences } from 'electron'
 import { execFile } from 'child_process'
@@ -27,17 +28,25 @@ let fenster: BrowserWindow | null = null
 const EINSTELLUNGEN = path.join(HOME, 'oberflaeche.json')
 
 interface Oberflaeche {
-  thema: 'dunkel' | 'hell'
+  /** Nacht, Dämmerung (gedämpfte zweite Nacht) oder Tag: night, dusk, day von NeonCipher. */
+  thema: 'dunkel' | 'daemmer' | 'hell'
   letztesProjekt?: string
   /** In der Projektleiste ist die Liste aller Projekte aufgeklappt. */
   alleProjekteOffen?: boolean
+  /** Schriftgröße der Terminals in Pixeln. */
+  terminalSchrift?: number
   layout: Record<string, unknown>
   fenster?: { width: number; height: number; x?: number; y?: number }
 }
 
+/** Hält die Schriftgröße der Terminals im lesbaren Bereich; alles andere ist die Vorgabe. */
+function schriftGroesse(n: unknown): number {
+  return typeof n === 'number' && Number.isFinite(n) ? Math.min(28, Math.max(8, Math.round(n))) : 13
+}
+
 function einstellungen(): Oberflaeche {
   const e = readJson<Partial<Oberflaeche>>(EINSTELLUNGEN, {})
-  return { thema: e.thema === 'hell' ? 'hell' : 'dunkel', letztesProjekt: e.letztesProjekt, alleProjekteOffen: e.alleProjekteOffen !== false, layout: e.layout ?? {}, fenster: e.fenster }
+  return { thema: e.thema === 'hell' || e.thema === 'daemmer' ? e.thema : 'dunkel', letztesProjekt: e.letztesProjekt, alleProjekteOffen: e.alleProjekteOffen !== false, terminalSchrift: schriftGroesse(e.terminalSchrift), layout: e.layout ?? {}, fenster: e.fenster }
 }
 
 function melden(name: string, ...args: unknown[]): void {
@@ -141,8 +150,11 @@ const methoden: Methoden = {
   },
   einstellen: (patch: Partial<Oberflaeche>) => {
     const e = { ...einstellungen(), ...patch }
+    e.terminalSchrift = schriftGroesse(e.terminalSchrift)
     writeJson(EINSTELLUNGEN, e)
     if (patch.thema) nativeTheme.themeSource = patch.thema === 'hell' ? 'light' : 'dark'
+    // Die Seiten des Decks lesen das dunkle Thema aus /lib/texte.js; hell oder dunkel melden sie selbst.
+    deck.dunkelThema = e.thema === 'daemmer' ? 'dusk' : 'night'
     return e
   },
   layoutSpeichern: (pid: string, layout: unknown) => {
@@ -164,6 +176,7 @@ const methoden: Methoden = {
     }
   },
   projektAendern: (pid: string, patch: object) => deck.projekte.aendern(pid, patch),
+  projektSpeichern: (pid: string, o: Parameters<typeof deck.projektSpeichern>[1]) => deck.projektSpeichern(pid, o),
   projektHinzufuegen: async () => {
     const r = await dialog.showOpenDialog(fenster!, { properties: ['openDirectory', 'showHiddenFiles'], title: t('dialog.projektWaehlen') })
     if (r.canceled || !r.filePaths[0]) return null
@@ -182,7 +195,7 @@ const methoden: Methoden = {
   sitzungBeenden: (sid: string) => deck.sitzungen.beenden(sid),
   sitzungEntfernen: (sid: string) => deck.sitzungen.entfernen(sid),
   hilfeFenster: () => {
-    const w = new BrowserWindow({ width: 1100, height: 860, title: t('ui.hilfe'), backgroundColor: '#2a4852', autoHideMenuBar: true, webPreferences: { partition: 'persist:coop', contextIsolation: true, nodeIntegration: false } })
+    const w = new BrowserWindow({ width: 1100, height: 860, title: t('ui.hilfe'), backgroundColor: '#2b2a45', autoHideMenuBar: true, webPreferences: { partition: 'persist:coop', contextIsolation: true, nodeIntegration: false } })
     // Verweise nach außen gehören in den Browser des Systems, nicht in dieses Fenster.
     w.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/i.test(url)) void shell.openExternal(url); return { action: 'deny' } })
     w.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(deck.basis())) { e.preventDefault(); if (/^https?:/i.test(url)) void shell.openExternal(url) } })
@@ -202,6 +215,9 @@ const methoden: Methoden = {
     const a = deck.neuesArtefakt(pid, o)
     return { ...a, adresse: deck.artefaktUrl(p, a) }
   },
+  designsysteme: () => deck.designsysteme().map((s) => ({ id: s.id, name: s.name, version: s.version, pfad: s.pfad })),
+  designOrdner: () => deck.designOrdner(),
+  designOrdnerSetzen: (o: string[]) => { const ordner = deck.designOrdnerSetzen(Array.isArray(o) ? o.map(String) : []); return { ordner, systeme: deck.designsysteme().length } },
   dateiAdresse: (pid: string, rel: string) => deck.dateiUrl(deck.projekt(pid), rel),
   pfadZuAdresse: (pid: string, pfad: string) => {
     const p = deck.projekt(pid)
@@ -210,9 +226,10 @@ const methoden: Methoden = {
   },
 
   rueckmeldungVorschau: (_pid: string, n: NeueRueckmeldung) => deck.rueckmeldungVorschau(n),
-  rueckmeldungSenden: async (pid: string, n: NeueRueckmeldung, wcId: number | null, sofort: boolean) => {
-    let bildPng: Buffer | undefined
-    if (wcId != null) {
+  rueckmeldungSenden: async (pid: string, n: NeueRueckmeldung, wcId: number | null, sofort: boolean, seitenBild?: string) => {
+    // Ein Bild, das ein angemeldetes Artefakt mitgegeben hat (Konnektor), geht vor die Aufnahme der Ansicht.
+    let bildPng: Buffer | undefined = bildAusDataUrl(seitenBild)
+    if (!bildPng && wcId != null) {
       try { bildPng = (await webContents.fromId(wcId)!.capturePage()).toPNG() } catch { /* ohne Bild senden: der Text genügt */ }
     }
     return deck.rueckmeldungSenden(pid, { ...n, bildPng }, sofort)
@@ -223,9 +240,13 @@ const methoden: Methoden = {
   frageAbraeumen: (pid: string, fid: string) => deck.frageAbraeumen(pid, fid),
   hinweisGesehen: (pid: string, hid: string) => { pk.hinweisGesehen(deck.projekt(pid).pfad, hid); melden('eingang') },
   anfrageGesehen: (pid: string, aid: string) => deck.anfrageGesehen(pid, aid),
+  anfrageZurueckziehen: (pid: string, aid: string) => deck.anfrageZurueckziehen(pid, aid),
   zeigeDatei: (pid: string, rel: string) => { deck.emit('zeigen', { projektId: pid, datei: String(rel) }) },
   // --- Melden über Telegram (CP-13) ---
   telegramLage: () => deck.telegramLage(),
+  helferLage: () => deck.helferLage(),
+  helferEinstellen: (patch: Parameters<typeof deck.helferEinstellen>[0]) => { deck.helferEinstellen(patch); return deck.helferLage() },
+  helferProbe: () => deck.helferProbe(),
   telegramEinstellen: (patch: { an?: boolean; token?: string; chat?: string; tokenLoeschen?: boolean }) => { deck.telegramEinstellen(patch); return deck.telegramLage() },
   telegramProbe: () => deck.telegramProbe(),
   // --- Zugang für Handy und Tablet (CP-12) ---
@@ -268,10 +289,12 @@ const methoden: Methoden = {
 async function fensterOeffnen(): Promise<void> {
   const e = einstellungen()
   nativeTheme.themeSource = e.thema === 'hell' ? 'light' : 'dark'
+  deck.dunkelThema = e.thema === 'daemmer' ? 'dusk' : 'night'
   fenster = new BrowserWindow({
     width: e.fenster?.width ?? 1560, height: e.fenster?.height ?? 980, x: e.fenster?.x, y: e.fenster?.y,
     minWidth: 980, minHeight: 600, title: 'Coop Deck',
-    backgroundColor: e.thema === 'hell' ? '#ddd7ee' : '#305560',
+    // Grund (ground) von NeonCipher, damit beim Start nichts aufblitzt.
+    backgroundColor: e.thema === 'hell' ? '#e9e7df' : e.thema === 'daemmer' ? '#2a3639' : '#2b2a45',
     // macOS: eigene Kopfzeile mit den Ampelknöpfen darin. Sonst der Rahmen des Systems, die Menüleiste bleibt bis Alt verborgen.
     ...(MAC ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 14, y: 14 } } : { autoHideMenuBar: true, icon: path.join(__dirname, '..', '..', 'build', 'icon.png') }),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, webviewTag: true, spellcheck: false },
@@ -323,6 +346,13 @@ if (!app.requestSingleInstanceLock()) {
     await serverStarten(deck)
     await mobil.anwenden()
     deck.bildgeber = bild
+    deck.fensterbild = async (o) => {
+      if (!fenster || fenster.isDestroyed()) throw new Error(t('befehl.bildOhneFenster'))
+      // Für das Bild öffnet die Oberfläche kurz einen Dialog oder setzt ein Thema, danach stellt sie alles zurück.
+      const vorbereiten = !!(o.zeige || o.thema)
+      if (vorbereiten) { melden('fensterbild', o); await new Promise((r) => setTimeout(r, 700)) }
+      try { return (await fenster.webContents.capturePage()).toPNG() } finally { if (vorbereiten) melden('fensterbild', { fertig: true }) }
+    }
 
     // Das Mikrofon bekommt nur das Fenster des Decks selbst (VO-01), keine Artefaktansicht.
     session.defaultSession.setPermissionRequestHandler((wc, erlaubnis, cb) => cb(erlaubnis === 'media' && wc === fenster?.webContents))

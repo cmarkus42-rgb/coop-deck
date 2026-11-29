@@ -70,13 +70,11 @@ export function decodeOctalBytes(str: string): Buffer {
         i++;
       }
     } else {
-      // Non-backslash character.  ASCII (0–127) can be pushed as-is
-      // because charCodeAt == byte value.  For characters > 127 (raw
-      // UTF-8 passed through by tmux 3.3+), we must encode them as
-      // proper multi-byte UTF-8 — charCodeAt returns the Unicode code
-      // point, NOT a single byte value.
+      // Kein Escape. Der Client liest die Ausgabe von tmux als latin1, ein Zeichen je Byte: tmux
+      // schickt UTF-8 in %output roh und schneidet es an Lesegrenzen des pty, auch mitten im Zeichen.
+      // Zeichen bis 0xFF sind deshalb Bytes; darüber (Text aus anderer Quelle) wird UTF-8 kodiert.
       const cp = str.codePointAt(i)!;
-      if (cp <= 0x7f) {
+      if (cp <= 0xff) {
         bytes.push(cp);
         i++;
       } else {

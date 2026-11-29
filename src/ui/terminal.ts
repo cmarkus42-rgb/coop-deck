@@ -14,23 +14,48 @@ interface Eintrag {
   puffer: { seq: number; data: string }[]
   cols: number
   rows: number
+  offen: boolean
+  warte?: ReturnType<typeof setTimeout>
 }
 
-const THEMEN: Record<'dunkel' | 'hell', ITheme> = {
-  dunkel: {
-    background: '#2a4852', foreground: '#f1ead9', cursor: '#ff5fc0', cursorAccent: '#2a4852', selectionBackground: '#5a8b97',
-    black: '#1b2f36', red: '#ff7a6b', green: '#7fe89a', yellow: '#f6e84a', blue: '#7fb8ff', magenta: '#ff5fc0', cyan: '#5cf2d6', white: '#d9d3c2',
-    brightBlack: '#9bbcc2', brightRed: '#ffa093', brightGreen: '#a8f5bb', brightYellow: '#fff27a', brightBlue: '#a9d0ff', brightMagenta: '#ff8fd4', brightCyan: '#93f8e6', brightWhite: '#fbf6ea',
-  },
-  hell: {
-    background: '#dde5d6', foreground: '#1e2f2a', cursor: '#a80f68', cursorAccent: '#dde5d6', selectionBackground: '#b4c0ac',
-    black: '#1e2f2a', red: '#a3261c', green: '#1f6b32', yellow: '#6f5200', blue: '#1f4f9a', magenta: '#a80f68', cyan: '#00635a', white: '#5c6e63',
-    brightBlack: '#47594f', brightRed: '#c2362b', brightGreen: '#2a8242', brightYellow: '#8a6800', brightBlue: '#2c64bd', brightMagenta: '#c4267f', brightCyan: '#007a70', brightWhite: '#2b3d37',
-  },
+/**
+ * Die Schrift kommt als Webschrift mit dem Deck. xterm.js misst die Zellbreite beim Öffnen; ist sie
+ * dann noch nicht geladen, stimmen Raster und Glyphen nicht überein. Deshalb erst nach dem Laden öffnen.
+ */
+export const SCHRIFT_VORGABE = 13
+export const SCHRIFT_MIN = 8
+export const SCHRIFT_MAX = 28
+const SCHRIFT = `${SCHRIFT_VORGABE}px 'JetBrains Mono'`
+const schriftBereit: Promise<unknown> = document.fonts.load(SCHRIFT).then(() => document.fonts.ready, () => undefined)
+
+/**
+ * Jede Größenänderung schickt der CLI ein SIGWINCH. Zeichnet sie neu, während xterm schon die neue
+ * Größe hat und tmux noch die alte, bleiben Reste stehen (doppelte Trennstriche, alte Zeichen in der
+ * Eingabe); tmux selbst hat den Bildschirm richtig. Gemeldet wird erst, wenn die Größe so lange stillsteht.
+ */
+const GROESSE_RUHE_MS = 250
+
+/**
+ * Farben des Terminals aus den Tokens von NeonCipher (V6), gelesen aus dem CSS des Decks. Die
+ * ANSI-Farben sind die Schriftfarben des Systems (…-ink). Grün und Gelb fallen in day auf Tinte
+ * zurück (NeonCipher setzt Status dort als Tinte); im Terminal braucht ein Diff aber Farbe, daher
+ * dort eigene Töne, die auf `well` (Weiß) 4.5:1 halten.
+ */
+function themenAusTokens(t: 'dunkel' | 'daemmer' | 'hell'): ITheme {
+  const v = (n: string) => getComputedStyle(document.documentElement).getPropertyValue(n).trim()
+  const tag = t === 'hell'
+  const gruen = tag ? '#1c6b2e' : v('--gruen')
+  const gelb = tag ? '#7a5600' : v('--gelb')
+  return {
+    background: v('--wanne'), foreground: v('--text'), cursor: v('--neon'), cursorAccent: v('--wanne'), selectionBackground: v('--wahl'),
+    black: v('--flaeche-ueber'), red: v('--rot'), green: gruen, yellow: gelb, blue: v('--violet-ink'), magenta: v('--akzent'), cyan: v('--mint'), white: v('--leise'),
+    brightBlack: v('--blass'), brightRed: v('--rot'), brightGreen: gruen, brightYellow: gelb, brightBlue: v('--violet-ink'), brightMagenta: v('--akzent'), brightCyan: v('--mint'), brightWhite: v('--text'),
+  }
 }
 
 const terminals = new Map<string, Eintrag>()
-let thema: 'dunkel' | 'hell' = 'dunkel'
+let thema: 'dunkel' | 'daemmer' | 'hell' = 'dunkel'
+let schrift = SCHRIFT_VORGABE
 let linkOeffnen: (ziel: string) => void = () => undefined
 let projektPfad = ''
 export function setzeProjektPfad(p: string): void {
@@ -41,15 +66,37 @@ export function beiLink(fn: (ziel: string) => void): void {
   linkOeffnen = fn
 }
 
-export function setzeThema(t: 'dunkel' | 'hell'): void {
+export function setzeThema(t: 'dunkel' | 'daemmer' | 'hell'): void {
   thema = t
-  for (const e of terminals.values()) e.term.options.theme = THEMEN[t]
+  // Erst nach dem Setzen von data-theme lesen: die Tokens hängen daran.
+  const th = themenAusTokens(t)
+  for (const e of terminals.values()) e.term.options.theme = th
+}
+
+export function schriftGroesse(): number {
+  return schrift
+}
+
+/**
+ * Schriftgröße aller Terminals. Mit der Zelle ändert sich, wie viele Spalten und Zeilen in die Fläche
+ * passen: sichtbare Terminals gleichen das nach der üblichen Ruhezeit mit tmux ab, die anderen, sobald
+ * ihr Reiter wieder vorn ist.
+ */
+export function setzeSchrift(px: number): number {
+  const neu = Math.min(SCHRIFT_MAX, Math.max(SCHRIFT_MIN, Math.round(px) || SCHRIFT_VORGABE))
+  if (neu === schrift) return schrift
+  schrift = neu
+  for (const [sid, e] of terminals) {
+    e.term.options.fontSize = neu
+    void anpassen(sid)
+  }
+  return schrift
 }
 
 function anlegen(sid: string): Eintrag {
   const term = new Terminal({
-    fontFamily: "'JetBrains Mono', ui-monospace, Menlo, monospace", fontSize: 13, lineHeight: 1.2, cursorBlink: true,
-    scrollback: 8000, allowProposedApi: true, macOptionIsMeta: false, theme: THEMEN[thema],
+    fontFamily: "'JetBrains Mono', ui-monospace, Menlo, monospace", fontSize: schrift, lineHeight: 1.2, cursorBlink: true,
+    scrollback: 8000, allowProposedApi: true, macOptionIsMeta: false, theme: themenAusTokens(thema),
   })
   const fit = new FitAddon()
   term.loadAddon(fit)
@@ -66,9 +113,8 @@ function anlegen(sid: string): Eintrag {
   })
   const el = document.createElement('div')
   el.style.height = '100%'
-  term.open(el)
   term.onData((d) => deck.eingabe(sid, d))
-  const e: Eintrag = { term, fit, el, zustand: 'neu', seq: 0, puffer: [], cols: 0, rows: 0 }
+  const e: Eintrag = { term, fit, el, zustand: 'neu', seq: 0, puffer: [], cols: 0, rows: 0, offen: false }
   terminals.set(sid, e)
   return e
 }
@@ -80,6 +126,7 @@ export function terminal(sid: string): Eintrag {
 export function vergessen(sid: string): void {
   const e = terminals.get(sid)
   if (!e) return
+  clearTimeout(e.warte)
   e.term.dispose()
   e.el.remove()
   terminals.delete(sid)
@@ -97,18 +144,39 @@ export function ausgabe(sid: string, data: string, seq: number): void {
 export async function anpassen(sid: string, neu = false): Promise<void> {
   const e = terminals.get(sid)
   if (!e || !e.el.isConnected || e.el.clientWidth < 40) return
-  e.fit.fit()
-  const { cols, rows } = e.term
+  if (!e.offen) {
+    await schriftBereit
+    if (e.offen || !e.el.isConnected) return
+    e.term.open(e.el)
+    e.offen = true
+    e.term.focus()
+  }
   if (e.zustand === 'verbunden' && !neu) {
-    if (cols !== e.cols || rows !== e.rows) { e.cols = cols; e.rows = rows; deck.groesse(sid, cols, rows) }
+    // Während sich die Fläche ändert, bleibt das Terminal so groß, wie tmux es kennt. Erst wenn sie
+    // stillsteht, ändern beide gemeinsam die Größe, und der Bildschirm kommt fertig aus tmux: so sieht
+    // das Deck nie die Neuzeichnung der CLI für die alte Breite in der neuen.
+    clearTimeout(e.warte)
+    const d = e.fit.proposeDimensions()
+    if (!d || (d.cols === e.cols && d.rows === e.rows)) return
+    e.warte = setTimeout(() => void abgleichen(sid, e), GROESSE_RUHE_MS)
     return
   }
   if (e.zustand === 'verbindet') return
+  e.fit.fit()
+  await abgleichen(sid, e)
+}
+
+/** Größe an tmux, Bildschirm aus tmux. Was währenddessen ausgegeben wird, folgt nach Nummer. */
+async function abgleichen(sid: string, e: Eintrag): Promise<void> {
+  if (e.zustand === 'verbindet' || !e.el.isConnected) return
+  const d = e.fit.proposeDimensions()
+  if (!d) return
+  if (d.cols !== e.term.cols || d.rows !== e.term.rows) e.term.resize(d.cols, d.rows)
   e.zustand = 'verbindet'
   e.puffer = []
-  e.cols = cols
-  e.rows = rows
-  const snap = (await deck.ruf('verbinden', sid, cols, rows)) as { wiederherstellen: string; seq: number } | null
+  e.cols = d.cols
+  e.rows = d.rows
+  const snap = (await deck.ruf('verbinden', sid, d.cols, d.rows)) as { wiederherstellen: string; seq: number } | null
   if (!snap) { e.zustand = 'neu'; return }
   e.term.write(snap.wiederherstellen)
   e.seq = snap.seq

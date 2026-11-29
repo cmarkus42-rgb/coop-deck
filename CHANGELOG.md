@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Terminal font size: slider in the settings, ⌘+ / ⌘− / ⌘0 with the focus in a terminal.
+- Design systems as artifacts: a system lives in its own folder, is assigned to projects, and the briefing names its tokens and components. The deck itself follows the NeonCipher system, with night, dusk and day.
+- Projects as units of their own: fixed identifier in `.coop/project.json`, own name, found again after renaming or moving; publication, licence and location with the rules that follow from them; further folders with a role.
+- Table of contents per project folder (tree, headings, sizes, dates) for the briefing; an optional helper model adds one sentence per entry.
+- Connector for web artifacts of your own services (`window.coopDeck`): linking per session, feedback from the page prefilled.
+- Tab bar with arrows and a list when the tabs overflow.
+- Handovers can be clicked away as done; the briefing takes the newest open one.
+- Terminal: tmux output read as bytes (no more replacement characters), resizing settled together with tmux.
+- `coop bild --fenster` renders the deck itself, with dialogs and themes.
+
 ## 0.0.2
 
 - Built-in guide: button “Guide” opens eleven how-to chapters as a tab, in German or English. The same chapters are generated to `docs/anleitung/` for GitHub. Names of buttons come from the texts of the interface; a test fails when the guide falls behind.
