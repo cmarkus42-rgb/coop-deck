@@ -1,0 +1,22 @@
+<!-- @dsCard group="Feedback" height=240 -->
+<!doctype html>
+<html data-theme="night">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../bundle.css">
+<style>
+  body { margin: 0; padding: var(--space-6); background: var(--ground); }
+  .stack { display: grid; gap: var(--space-4); max-width: 640px; }
+  .stack > p { margin: 0; }
+  .row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+</style>
+</head>
+<body>
+  <div class="stack">
+    <p class="nc-banner" role="status">Neue Modelle sind eingelesen.</p>
+    <p class="nc-banner nc-banner--warning" role="status">NAS nicht erreichbar. Die Werte sind der letzte bekannte Stand.</p>
+    <p class="nc-banner nc-banner--danger" role="alert">Pool Lightspeed meldet DEGRADED. Mitglied prüfen.</p>
+  </div>
+</body>
+</html>

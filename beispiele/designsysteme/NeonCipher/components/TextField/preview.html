@@ -1,0 +1,35 @@
+<!-- @dsCard group="Inputs" height=220 -->
+<!doctype html>
+<html data-theme="night">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../bundle.css">
+<style>
+  body { margin: 0; padding: var(--space-6); background: var(--ground); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-6); align-items: start; max-width: 760px; }
+</style>
+</head>
+<body>
+  <div class="grid">
+    <label class="nc-field">
+      <span class="nc-field__label">Session-Name</span>
+      <input class="nc-input" type="text" placeholder="z. B. cipher-main">
+      <span class="nc-field__hint">Kleinbuchstaben, Ziffern, Bindestrich.</span>
+    </label>
+    <label class="nc-field">
+      <span class="nc-field__label">Host</span>
+      <input class="nc-input" type="text" value="truenas.local">
+    </label>
+    <label class="nc-field nc-field--error">
+      <span class="nc-field__label">Port</span>
+      <input class="nc-input" type="text" value="99999" aria-invalid="true" aria-describedby="port-err">
+      <span class="nc-field__hint" id="port-err">Fehler: Port muss zwischen 1 und 65535 liegen.</span>
+    </label>
+    <label class="nc-field">
+      <span class="nc-field__label">Token</span>
+      <input class="nc-input" type="text" value="gesperrt" disabled>
+    </label>
+  </div>
+</body>
+</html>

@@ -1,0 +1,21 @@
+<!-- @dsCard group="Data" height=200 -->
+<!doctype html>
+<html data-theme="night">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../bundle.css">
+<style>
+  body { margin: 0; padding: var(--space-6); background: var(--ground); }
+  .stack { display: grid; gap: var(--space-4); max-width: 640px; }
+  .row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+</style>
+</head>
+<body>
+  <div class="row">
+    <div class="nc-readout"><span class="nc-readout__label">Dienste</span><span class="nc-readout__value">0 Fehler</span><span class="nc-readout__sub">61 laufen · 18 geprüft</span></div>
+    <div class="nc-readout nc-readout--danger"><span class="nc-readout__label">Speicher</span><span class="nc-readout__value">2 kritisch</span><span class="nc-readout__sub">Lightspeed DEGRADED</span></div>
+    <div class="nc-readout nc-readout--active"><span class="nc-readout__label">KI jetzt</span><span class="nc-readout__value">ARBEITET</span><span class="nc-readout__sub">GPU-Knoten</span></div>
+  </div>
+</body>
+</html>

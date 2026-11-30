@@ -1,0 +1,27 @@
+<!-- @dsCard group="Navigation" height=110 -->
+<!doctype html>
+<html data-theme="night">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../bundle.css">
+<style>
+  body { margin: 0; padding: var(--space-6); background: var(--ground); color: var(--ink); }
+</style>
+</head>
+<body>
+  <div class="nc-tabs" role="tablist" aria-label="Session">
+    <button class="nc-tab" role="tab" aria-selected="true">Übersicht</button>
+    <button class="nc-tab" role="tab" aria-selected="false">Logs</button>
+    <button class="nc-tab" role="tab" aria-selected="false">Dateien</button>
+    <button class="nc-tab" role="tab" aria-selected="false">Einstellungen</button>
+  </div>
+  <script>
+    document.querySelectorAll('.nc-tab').forEach(function (t) {
+      t.addEventListener('click', function () {
+        document.querySelectorAll('.nc-tab').forEach(function (o) { o.setAttribute('aria-selected', String(o === t)); });
+      });
+    });
+  </script>
+</body>
+</html>

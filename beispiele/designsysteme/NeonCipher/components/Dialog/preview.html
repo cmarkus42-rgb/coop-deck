@@ -1,0 +1,26 @@
+<!-- @dsCard group="Containers" height=380 -->
+<!doctype html>
+<html data-theme="night">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../bundle.css">
+<style>
+  body { margin: 0; background: var(--ground); color: var(--ink); }
+  .nc-scrim { position: relative; min-height: 380px; box-sizing: border-box; }
+</style>
+</head>
+<body>
+  <div class="nc-scrim">
+    <div class="nc-dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-t" aria-describedby="dlg-b">
+      <div class="nc-stripes" aria-hidden="true"></div>
+      <h2 class="nc-dialog__title" id="dlg-t">Session löschen?</h2>
+      <p class="nc-dialog__body" id="dlg-b">„build-agent“ wird beendet und mit allen Logs entfernt. Das lässt sich nicht rückgängig machen.</p>
+      <div class="nc-dialog__actions">
+        <button class="nc-btn nc-btn--quiet">Abbrechen</button>
+        <button class="nc-btn nc-btn--danger">Session löschen</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

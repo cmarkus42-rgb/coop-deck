@@ -1,0 +1,29 @@
+<!-- @dsCard group="Actions" height=200 -->
+<!doctype html>
+<html data-theme="night">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../bundle.css">
+<style>
+  body { margin: 0; padding: var(--space-6); background: var(--ground); }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+  .row + .row { margin-top: var(--space-6); }
+</style>
+</head>
+<body>
+  <div class="row">
+    <button class="nc-btn">Deploy</button>
+    <button class="nc-btn nc-btn--outline">Vorschau</button>
+    <button class="nc-btn nc-btn--quiet">Abbrechen</button>
+    <button class="nc-btn nc-btn--accent">Upgrade</button>
+    <button class="nc-btn nc-btn--danger">Session löschen</button>
+    <button class="nc-btn" disabled>Deploy</button>
+  </div>
+  <div class="row">
+    <button class="nc-btn nc-btn--sm">Klein</button>
+    <button class="nc-btn">Standard</button>
+    <button class="nc-btn nc-btn--lg">Touch</button>
+  </div>
+</body>
+</html>

@@ -1,0 +1,46 @@
+<!-- @dsCard height=288 -->
+<!doctype html>
+<html data-theme="night">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../bundle.css">
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { position: relative; width: 960px; height: 288px; overflow: hidden; background: var(--ground); }
+  svg { position: absolute; inset: 0; display: block; }
+  .magenta { fill: var(--magenta); }
+  .cyan { fill: var(--cyan); }
+  .violet { fill: var(--violet); }
+  .deep { fill: var(--track); }
+  .ok { fill: var(--success); rx: var(--radius-xs); }
+  .bar { stroke: var(--warning); stroke-width: 12; }
+  .text { position: absolute; left: var(--space-12); bottom: var(--space-8); max-width: 440px; }
+  .name { margin: 0; color: var(--ink); font-family: var(--font-display); font-size: 72px; line-height: 0.95; font-weight: 700; letter-spacing: -0.01em; text-shadow: 4px 4px 0 var(--misprint); }
+  .tag { margin: var(--space-4) 0 0; color: var(--ink-muted); font-family: var(--font-text); font-size: 14px; line-height: 20px; }
+</style>
+</head>
+<body>
+<!--
+  Blocks: magenta 144x208 (bleeds off the top), cyan 192x96, violet 96x96, track 160x96 (bleeds off the right), success 48x48.
+  Arrangement: one tall slab with satellites on a space-4 gutter, all right of x = 528; identity hues large, the status hue small.
+  Pattern: hazard stripes at one spacing pitch (space-6) - the system is loud, punk and poster-like, and stripes are its warning mark; five warning bars cut across the dark track block.
+  Scales: sides are multiples of space-12 (48px); block corners cut by cut-lg (16px) top-left and bottom-right, the system's shape mark; the small square takes radius-xs; the name carries the misprint offset.
+-->
+<svg viewBox="0 0 960 288" width="960" height="288" aria-hidden="true">
+  <defs><clipPath id="t"><polygon points="816,160 960,160 960,256 800,256 800,176"/></clipPath></defs>
+  <polygon class="magenta" points="528,0 672,0 672,192 656,208 528,208"/>
+  <polygon class="cyan" points="704,48 880,48 880,128 864,144 688,144 688,64"/>
+  <polygon class="violet" points="704,160 784,160 784,240 768,256 688,256 688,176"/>
+  <polygon class="deep" points="816,160 960,160 960,256 800,256 800,176"/>
+  <rect class="ok" x="896" y="48" width="48" height="48"/>
+  <g clip-path="url(#t)">
+    <line class="bar" x1="800" y1="268" x2="920" y2="148"/><line class="bar" x1="836" y1="268" x2="956" y2="148"/><line class="bar" x1="872" y1="268" x2="992" y2="148"/><line class="bar" x1="908" y1="268" x2="1028" y2="148"/><line class="bar" x1="764" y1="268" x2="884" y2="148"/>
+  </g>
+</svg>
+<div class="text">
+  <h1 class="name">NeonCipher</h1>
+  <p class="tag">Neon ist Signal. Der Rest ist Material.</p>
+</div>
+</body>
+</html>

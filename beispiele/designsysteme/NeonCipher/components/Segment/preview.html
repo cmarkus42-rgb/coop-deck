@@ -1,0 +1,20 @@
+<!-- @dsCard group="Controls" height=140 -->
+<!doctype html>
+<html data-theme="night">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../bundle.css">
+<style>
+  body { margin: 0; padding: var(--space-6); background: var(--ground); }
+  .stack { display: grid; gap: var(--space-4); max-width: 640px; justify-items: start; }
+  .row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+</style>
+</head>
+<body>
+  <div class="stack">
+    <div class="nc-seg" role="group" aria-label="Farbschema"><button type="button" aria-pressed="false">Automatisch</button><button type="button" aria-pressed="true">Night</button><button type="button" aria-pressed="false">Dusk</button><button type="button" aria-pressed="false">Day</button></div>
+    <div><button class="nc-btn nc-btn--secondary" type="button">Neu einlesen</button> <button class="nc-btn nc-btn--secondary" type="button" aria-pressed="true">Gastmodus an</button> <button class="nc-btn" type="button">Übernehmen</button></div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,29 @@
+<!-- @dsCard group="Data" height=230 -->
+<!doctype html>
+<html data-theme="night">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../bundle.css">
+<style>
+  body { margin: 0; padding: var(--space-6); background: var(--ground); }
+  .stack { display: grid; gap: var(--space-6); max-width: 480px; }
+</style>
+</head>
+<body>
+  <div class="stack">
+    <div class="nc-meter" role="progressbar" aria-label="Build" aria-valuemin="0" aria-valuemax="100" aria-valuenow="62" style="--value: 62">
+      <div class="nc-meter__head"><span class="nc-meter__label">Build</span><span>62 %</span></div>
+      <div class="nc-meter__track"><span class="nc-meter__fill"></span></div>
+    </div>
+    <div class="nc-meter nc-meter--warning" role="meter" aria-label="Speicher" aria-valuemin="0" aria-valuemax="100" aria-valuenow="84" style="--value: 84">
+      <div class="nc-meter__head"><span class="nc-meter__label">Speicher</span><span>84 % · Warnung</span></div>
+      <div class="nc-meter__track"><span class="nc-meter__fill"></span></div>
+    </div>
+    <div class="nc-meter nc-meter--danger" role="meter" aria-label="Temperatur" aria-valuemin="0" aria-valuemax="100" aria-valuenow="97" style="--value: 97">
+      <div class="nc-meter__head"><span class="nc-meter__label">Temperatur</span><span>97 % · Kritisch</span></div>
+      <div class="nc-meter__track"><span class="nc-meter__fill"></span></div>
+    </div>
+  </div>
+</body>
+</html>

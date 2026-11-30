@@ -1,0 +1,67 @@
+<!-- @dsCard group="Media" height=560 -->
+<!doctype html>
+<html data-theme="night">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../bundle.css">
+<style>
+  body { margin: 0; padding: var(--space-6); background: var(--ground); color: var(--ink); }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); margin-bottom: var(--space-8); }
+  .note { display: inline-flex; align-items: center; gap: var(--space-2); font-family: var(--font-text); font-size: 15px; line-height: 22px; }
+  .set { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: var(--space-4) var(--space-2); }
+  .cell { display: grid; justify-items: center; gap: var(--space-2); color: var(--ink); }
+  .cell span:last-child { color: var(--ink-muted); font-family: var(--font-mono); font-size: 11px; line-height: 14px; }
+</style>
+</head>
+<body>
+  <div class="row">
+    <button class="nc-btn"><span class="nc-icon" style="-webkit-mask-image:url(../../assets/Icons/play.svg);mask-image:url(../../assets/Icons/play.svg)" aria-hidden="true"></span>Deploy</button>
+    <button class="nc-btn nc-btn--outline"><span class="nc-icon" style="-webkit-mask-image:url(../../assets/Icons/refresh.svg);mask-image:url(../../assets/Icons/refresh.svg)" aria-hidden="true"></span>Neu starten</button>
+    <button class="nc-btn nc-btn--quiet"><span class="nc-icon" style="-webkit-mask-image:url(../../assets/Icons/terminal.svg);mask-image:url(../../assets/Icons/terminal.svg)" aria-hidden="true"></span>Logs</button>
+    <span class="note" style="color: var(--cyan-ink)"><span class="nc-icon" style="-webkit-mask-image:url(../../assets/Icons/external.svg);mask-image:url(../../assets/Icons/external.svg)" aria-hidden="true"></span>Dokumentation</span>
+    <span class="note" style="color: var(--danger-ink)"><span class="nc-icon" style="-webkit-mask-image:url(../../assets/Icons/status-error.svg);mask-image:url(../../assets/Icons/status-error.svg)" aria-hidden="true"></span>Fehler: Verbindung getrennt</span>
+    <span class="note" style="color: var(--ink-muted)"><span class="nc-icon" style="-webkit-mask-image:url(../../assets/Icons/lock.svg);mask-image:url(../../assets/Icons/lock.svg)" aria-hidden="true"></span>Gesperrt</span>
+  </div>
+  <div class="set">
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/menu.svg);mask-image:url(../../assets/Icons/menu.svg)" aria-hidden="true"></span><span>menu</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/close.svg);mask-image:url(../../assets/Icons/close.svg)" aria-hidden="true"></span><span>close</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/chevron-right.svg);mask-image:url(../../assets/Icons/chevron-right.svg)" aria-hidden="true"></span><span>chevron-right</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/chevron-down.svg);mask-image:url(../../assets/Icons/chevron-down.svg)" aria-hidden="true"></span><span>chevron-down</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/arrow-right.svg);mask-image:url(../../assets/Icons/arrow-right.svg)" aria-hidden="true"></span><span>arrow-right</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/external.svg);mask-image:url(../../assets/Icons/external.svg)" aria-hidden="true"></span><span>external</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/search.svg);mask-image:url(../../assets/Icons/search.svg)" aria-hidden="true"></span><span>search</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/sliders.svg);mask-image:url(../../assets/Icons/sliders.svg)" aria-hidden="true"></span><span>sliders</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/more.svg);mask-image:url(../../assets/Icons/more.svg)" aria-hidden="true"></span><span>more</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/plus.svg);mask-image:url(../../assets/Icons/plus.svg)" aria-hidden="true"></span><span>plus</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/minus.svg);mask-image:url(../../assets/Icons/minus.svg)" aria-hidden="true"></span><span>minus</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/check.svg);mask-image:url(../../assets/Icons/check.svg)" aria-hidden="true"></span><span>check</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/copy.svg);mask-image:url(../../assets/Icons/copy.svg)" aria-hidden="true"></span><span>copy</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/trash.svg);mask-image:url(../../assets/Icons/trash.svg)" aria-hidden="true"></span><span>trash</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/edit.svg);mask-image:url(../../assets/Icons/edit.svg)" aria-hidden="true"></span><span>edit</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/download.svg);mask-image:url(../../assets/Icons/download.svg)" aria-hidden="true"></span><span>download</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/upload.svg);mask-image:url(../../assets/Icons/upload.svg)" aria-hidden="true"></span><span>upload</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/refresh.svg);mask-image:url(../../assets/Icons/refresh.svg)" aria-hidden="true"></span><span>refresh</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/play.svg);mask-image:url(../../assets/Icons/play.svg)" aria-hidden="true"></span><span>play</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/pause.svg);mask-image:url(../../assets/Icons/pause.svg)" aria-hidden="true"></span><span>pause</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/stop.svg);mask-image:url(../../assets/Icons/stop.svg)" aria-hidden="true"></span><span>stop</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/power.svg);mask-image:url(../../assets/Icons/power.svg)" aria-hidden="true"></span><span>power</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/terminal.svg);mask-image:url(../../assets/Icons/terminal.svg)" aria-hidden="true"></span><span>terminal</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/server.svg);mask-image:url(../../assets/Icons/server.svg)" aria-hidden="true"></span><span>server</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/folder.svg);mask-image:url(../../assets/Icons/folder.svg)" aria-hidden="true"></span><span>folder</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/file.svg);mask-image:url(../../assets/Icons/file.svg)" aria-hidden="true"></span><span>file</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/user.svg);mask-image:url(../../assets/Icons/user.svg)" aria-hidden="true"></span><span>user</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/bell.svg);mask-image:url(../../assets/Icons/bell.svg)" aria-hidden="true"></span><span>bell</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/lock.svg);mask-image:url(../../assets/Icons/lock.svg)" aria-hidden="true"></span><span>lock</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/eye.svg);mask-image:url(../../assets/Icons/eye.svg)" aria-hidden="true"></span><span>eye</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/link.svg);mask-image:url(../../assets/Icons/link.svg)" aria-hidden="true"></span><span>link</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/grid.svg);mask-image:url(../../assets/Icons/grid.svg)" aria-hidden="true"></span><span>grid</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/sun.svg);mask-image:url(../../assets/Icons/sun.svg)" aria-hidden="true"></span><span>sun</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/moon.svg);mask-image:url(../../assets/Icons/moon.svg)" aria-hidden="true"></span><span>moon</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/status-ok.svg);mask-image:url(../../assets/Icons/status-ok.svg)" aria-hidden="true"></span><span>status-ok</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/status-warning.svg);mask-image:url(../../assets/Icons/status-warning.svg)" aria-hidden="true"></span><span>status-warning</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/status-error.svg);mask-image:url(../../assets/Icons/status-error.svg)" aria-hidden="true"></span><span>status-error</span></div>
+    <div class="cell"><span class="nc-icon nc-icon--lg" style="-webkit-mask-image:url(../../assets/Icons/status-info.svg);mask-image:url(../../assets/Icons/status-info.svg)" aria-hidden="true"></span><span>status-info</span></div>
+  </div>
+</body>
+</html>

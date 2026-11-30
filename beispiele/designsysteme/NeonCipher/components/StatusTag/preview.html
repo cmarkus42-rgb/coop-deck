@@ -1,0 +1,28 @@
+<!-- @dsCard group="Data" height=150 -->
+<!doctype html>
+<html data-theme="night">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../bundle.css">
+<style>
+  body { margin: 0; padding: var(--space-6); background: var(--ground); }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6); }
+  .row + .row { margin-top: var(--space-6); }
+</style>
+</head>
+<body>
+  <div class="row">
+    <span class="nc-tag nc-tag--success">Online</span>
+    <span class="nc-tag nc-tag--warning">Verzögert</span>
+    <span class="nc-tag nc-tag--danger">Fehler</span>
+    <span class="nc-tag nc-tag--info">Sync läuft</span>
+    <span class="nc-tag nc-tag--neutral">Offline</span>
+  </div>
+  <div class="row">
+    <span class="nc-tag nc-tag--stamp nc-tag--success">Deployed</span>
+    <span class="nc-tag nc-tag--stamp nc-tag--warning">Wartung</span>
+    <span class="nc-tag nc-tag--stamp nc-tag--danger">Ausfall</span>
+  </div>
+</body>
+</html>

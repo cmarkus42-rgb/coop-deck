@@ -1,0 +1,32 @@
+<!-- @dsCard group="Inputs" height=110 -->
+<!doctype html>
+<html data-theme="night">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../bundle.css">
+<style>
+  body { margin: 0; padding: var(--space-6); background: var(--ground); }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
+</style>
+</head>
+<body>
+  <div class="row">
+    <label class="nc-switch">
+      <input type="checkbox" role="switch" checked>
+      <span class="nc-switch__track"></span>
+      <span class="nc-switch__label">Auto-Sync</span>
+    </label>
+    <label class="nc-switch">
+      <input type="checkbox" role="switch">
+      <span class="nc-switch__track"></span>
+      <span class="nc-switch__label">Benachrichtigungen</span>
+    </label>
+    <label class="nc-switch">
+      <input type="checkbox" role="switch" disabled>
+      <span class="nc-switch__track"></span>
+      <span class="nc-switch__label">Remote-Zugriff</span>
+    </label>
+  </div>
+</body>
+</html>
