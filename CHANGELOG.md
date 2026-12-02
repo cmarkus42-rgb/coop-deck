@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.0.3
 
+- Fixed: switching from day back to a dark theme left open artifact tabs in the dark theme that was active when they last loaded (for example ember under a night deck). They reload now.
+- Screenshots in the README from a demo project, in English and German; `npm run bildschirmfotos` makes them again from a second deck with its own state folder.
 - Terminal font size: slider in the settings, ⌘+ / ⌘− / ⌘0 with the focus in a terminal.
 - Design systems as artifacts: a system lives in its own folder, is assigned to projects, and the briefing names its tokens and components. The deck itself follows the NeonCipher system, with night, dusk, ember (a warm third night in umber and sand) and day.
 - Projects as units of their own: fixed identifier in `.coop/project.json`, own name, found again after renaming or moving; publication, licence and location with the rules that follow from them; further folders with a role.

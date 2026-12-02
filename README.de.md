@@ -2,9 +2,11 @@
 
 Arbeitsfläche für die Zusammenarbeit mit Coding-CLIs an Dingen, die länger halten als ein Chat. Links läuft die Session (Claude Code, Codex, opencode oder pi). Rechts steht das Artefakt, an dem ihr beide arbeitet: eine Roadmap, ein Projektblatt, ein Dokument, eine laufende Seite. Du zeigst, was du meinst, der Agent zeigt, was er meint, und was ihr entscheidet, bleibt als lesbare Datei im Projekt.
 
-![Das Deck: links eine Session, rechts die Roadmap des Projekts](docs/screenshot-main.png)
+![Das Deck: links eine Session, rechts die Roadmap des Projekts](docs/bilder/de/deck.png)
 
-Das Bild zeigt ein Vorführprojekt in der englischen Oberfläche; ein gewöhnliches Terminal steht für eine CLI-Session. Weitere Bilder und die ausführliche Fassung stehen in [README.md](README.md).
+![Ein Anforderungsdokument mit zwei nummerierten Marken; darunter die Rückmeldung, die an die Session geht](docs/bilder/de/rueckmeldung.png)
+
+Die Bilder zeigen ein Vorführprojekt; ein gewöhnliches Terminal steht für eine CLI-Session. `npm run bildschirmfotos` erzeugt sie neu, deutsch und englisch (`docs/bilder/`). Die ausführliche Fassung steht in [README.md](README.md).
 
 English: [README.md](README.md). Sicherheit: [SECURITY.md](SECURITY.md). Mitmachen: [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -35,7 +37,7 @@ Das Deck ist eine neue Codebasis, kein Fork. Aus cipher-mux stammen der Parser f
 
 ## Stand
 
-Version 0.0.2, gebaut und täglich benutzt von einer Person. Entwickelt unter macOS; unter Linux laufen die Kerntests in der CI, das Fenster selbst ist dort noch nicht von Hand ausprobiert. Die App ist nicht mit einer Entwickler-Kennung signiert, einen Download gibt es noch nicht: gebaut wird aus dem Quelltext.
+Version 0.0.3, gebaut und täglich benutzt von einer Person. Entwickelt unter macOS; unter Linux laufen die Kerntests in der CI, das Fenster selbst ist dort noch nicht von Hand ausprobiert. Die App ist nicht mit einer Entwickler-Kennung signiert, einen Download gibt es noch nicht: gebaut wird aus dem Quelltext.
 
 ## Starten
 

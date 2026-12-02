@@ -2,7 +2,7 @@
 
 A workspace for working with coding CLIs on things that last longer than one chat. The session runs on the left (Claude Code, Codex, opencode or pi). On the right sits the artifact you are both working on: a roadmap, a project sheet, a document, a running page. You point at what you mean, the agent shows you what it means, and what you decide together stays in the project as plain files.
 
-![The deck: a session on the left, the roadmap of the project on the right](docs/screenshot-main.png)
+![The deck: a session on the left, the roadmap of the project on the right](docs/bilder/en/deck.png)
 
 Deutsch: [README.de.md](README.de.md). The interface is available in German and English; commands and the identifiers in the source are German.
 
@@ -18,11 +18,17 @@ The deck keeps these things as **artifacts**: readable files in the project unde
 - **The agent can talk back.** With the command `coop` (or the same functions as MCP tools) it opens an artifact at a certain spot, leaves a note, asks a question with options, or updates the roadmap. What waits for you is collected in one inbox across all projects.
 - **Everything is a file.** No database and no account. Artifacts can be read, diffed and committed like the rest of the project, and an agent without the command can still take part by reading and writing them.
 
+![A requirements document with two numbered marks; below it the feedback that goes to the session](docs/bilder/en/rueckmeldung.png)
+
 | Inbox across projects | Page for the phone |
 |---|---|
-| ![Inbox with questions, a request to the phone and a note](docs/screenshot-inbox.png) | ![The inbox on the phone: questions with options, a note, a request for a photo](docs/screenshot-phone.png) |
+| ![Inbox with a request to the phone, a note and two questions](docs/bilder/en/eingang.png) | ![The inbox on the phone: a note and questions with options](docs/bilder/en/handy.png) |
 
-The screenshots show a demo project, with a plain terminal standing in for a CLI session.
+| Questionnaire | Review |
+|---|---|
+| ![A questionnaire with three questions, options and the agent's proposals](docs/bilder/en/fragebogen.png) | ![A review with four findings, each with severity, location and a proposal](docs/bilder/en/review.png) |
+
+The screenshots show a demo project, with a plain terminal standing in for a CLI session. `npm run bildschirmfotos` makes them again, in English and German (`docs/bilder/`).
 
 ## What is in it
 
@@ -54,7 +60,7 @@ The deck is a new code base, not a fork. It takes the tmux control-mode parser a
 
 ## Status
 
-Version 0.0.2, built and used daily by one person. It works for that person's projects; expect rough edges elsewhere.
+Version 0.0.3, built and used daily by one person. It works for that person's projects; expect rough edges elsewhere.
 
 - Developed on macOS. On Linux the core tests run in CI, but the window itself has not been tried by hand there yet. Windows only through WSL.
 - The app is not signed with a developer ID. There is no download yet; you build it from source.

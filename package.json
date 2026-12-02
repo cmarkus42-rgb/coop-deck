@@ -1,6 +1,6 @@
 {
   "name": "coop-deck",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Coop Deck — a workspace for working side by side with coding CLIs: session on the left, the artefact you talk about on the right.",
   "private": true,
   "main": "dist/shell/main.js",
@@ -14,7 +14,8 @@
     "dmg": "node build.mjs && electron-builder --mac dmg --arm64",
     "app:linux": "node build.mjs && electron-builder --linux AppImage",
     "export": "node scripts/export.mjs",
-    "anleitung": "node --import tsx scripts/anleitung.ts"
+    "anleitung": "node --import tsx scripts/anleitung.ts",
+    "bildschirmfotos": "node build.mjs && node scripts/bildschirmfotos.mjs"
   },
   "license": "MIT",
   "repository": {

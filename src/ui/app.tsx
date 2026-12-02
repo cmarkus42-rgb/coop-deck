@@ -544,10 +544,11 @@ function App() {
     document.documentElement.dataset.theme = thema === 'hell' ? 'day' : thema === 'daemmer' ? 'dusk' : thema === 'glut' ? 'ember' : 'night'
     T.setzeThema(thema)
     // Nacht, Dämmerung und Glut sind alle „dunkel“: die Seiten des Decks merken den Wechsel nicht am System und laden neu.
+    // Auch von Tag aus: die Seite kennt sonst nur das dunkle Thema, das bei ihrem letzten Laden galt.
     const vorher = letztesThema.current
     letztesThema.current = thema
     if (vorher && vorher !== thema) for (const key of ansichten.keys()) ereignisAn(key, 'thema', { thema: themaName() })
-    if (vorher && vorher !== thema && vorher !== 'hell' && thema !== 'hell') {
+    if (vorher && vorher !== thema && thema !== 'hell') {
       const basis = stand.current.z?.basis ?? ''
       for (const w of ansichten.values()) { try { if (basis && w.getURL().startsWith(basis)) w.reload() } catch { /* lädt noch */ } }
     }
