@@ -849,6 +849,22 @@ test('Reiter: die Session nennt ihr Thema, ein Name von Hand geht vor', async ()
     await deck.befehl(['sitzung', 'thema', 'Anderes'], { sitzung: s.id })
     assert.equal(titel(), 'Anderes')
     assert.match(deck.briefing(p, deck.sitzungen.get(s.id)!), /coop sitzung thema/)
+    // Ein Terminal hat keinen eigenen Namen in einer CLI: der Hook bekommt nichts zurück.
+    assert.equal((await deck.befehl(['_ereignis', 'arbeitet'], { sitzung: s.id })).aus, '')
+    // Claude Code führt einen eigenen Namen je Session. Das Deck nennt ihm den des Reiters über
+    // die Ausgabe des Hooks, und nur, wenn er sich geändert hat (ein /rename von Hand bleibt sonst stehen).
+    Object.assign(deck.sitzungen.get(s.id)!, { cli: 'claude', cliTitel: 'Claude Code 3' })
+    const hook = (await deck.befehl(['_ereignis', 'arbeitet'], { sitzung: s.id })).aus
+    assert.deepEqual(JSON.parse(hook), { hookSpecificOutput: { hookEventName: 'UserPromptSubmit', sessionTitle: 'Anderes' } })
+    assert.equal((await deck.befehl(['_ereignis', 'arbeitet'], { sitzung: s.id })).aus, '')
+    assert.equal((await deck.befehl(['_ereignis', 'ruhig'], { sitzung: s.id })).aus, '')
+    // Beim Fortsetzen reist der Name mit, beim Start wie bisher.
+    const angaben = { briefing: 'b', cliSessionId: 'id', settings: 's', titel: 'Anderes', frei: false, mcp: { befehl: 'coop', env: {}, claudeDatei: 'm' }, melder: { codex: [], pi: '' }, ordner: [] }
+    const sm = await import('../src/core/sitzungen')
+    for (const fortsetzen of [true, false]) {
+      const argv = sm.ADAPTER.claude.argv({ ...angaben, fortsetzen })
+      assert.equal(argv[argv.indexOf('-n') + 1], 'Anderes')
+    }
   } finally {
     await deck.sitzungen.beenden(s.id)
     await deck.stop()

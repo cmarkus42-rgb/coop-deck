@@ -25,7 +25,7 @@ function leuchte(hex: string): number {
 }
 const kontrast = (a: string, b: string) => { const [x, y] = [leuchte(a), leuchte(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
 
-test('NeonCipher: jeder Text, den das Deck setzt, hält 4.5:1 auf seiner Fläche, in jedem Theme (night, dusk, day)', () => {
+test('NeonCipher: jeder Text, den das Deck setzt, hält 4.5:1 auf seiner Fläche, in jedem Theme (night, dusk, ember, day)', () => {
   // Schriftfarbe → Flächen, auf denen das Deck sie benutzt (Brücke in typen/_lib/deck-farben.css).
   const paare: [string, string[]][] = [
     ['ink', ['ground', 'surface', 'surface-raised', 'well', 'surface-overlay', 'cyan-wash']],

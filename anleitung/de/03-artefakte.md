@@ -40,7 +40,7 @@ Ein Designsystem ist ein eigener Ordner außerhalb der Projekte: `tokens.json`, 
 - Jede Session im Projekt erfährt im Briefing, wo das System liegt und wo Tokens und Bausteine stehen. Das Projekt nennt dafür nur die Kennung des Systems; den Ort kennt allein das Deck.
 - Die Vorschauen der Bausteine laufen abgeschottet wie fremder Inhalt.
 
-Das Deck selbst folgt dem Designsystem NeonCipher: Oberfläche, Ansichten der Typen und die Seite fürs Handy nehmen Farben und Schriften aus seinen Tokens. **{{ui.thema.nacht}}**, **{{ui.thema.daemmer}}** und **{{ui.thema.tag}}** in den Einstellungen sind die Themes night, dusk und day des Systems; die Dämmerung ist eine gedämpfte zweite Nacht in Grau-Blau-Grün. Der Schalter in der Kopfzeile zeigt das aktuelle Thema und geht reihum durch alle drei.
+Das Deck selbst folgt dem Designsystem NeonCipher: Oberfläche, Ansichten der Typen und die Seite fürs Handy nehmen Farben und Schriften aus seinen Tokens. **{{ui.thema.nacht}}**, **{{ui.thema.daemmer}}**, **{{ui.thema.glut}}** und **{{ui.thema.tag}}** in den Einstellungen sind die Themes night, dusk, ember und day des Systems; die Dämmerung ist eine gedämpfte zweite Nacht in Grau-Blau-Grün, die Glut eine warme dritte in Umbra und Sand, auf der das Cyan als Gegenfarbe steht. Der Schalter in der Kopfzeile zeigt das aktuelle Thema und geht reihum durch alle vier.
 
 ## Eigene Dienste anbinden (Konnektor)
 
@@ -56,7 +56,7 @@ Ein Artefakt vom Typ **{{typ.web}}** zeigt eine Seite, die ein eigener Dienst au
 
 | Aufruf | Wirkung |
 |---|---|
-| `await coopDeck.bereit()` | `{ version, projekt, artefakt, sitzung: {id, titel, verknuepft} \| null, thema: night\|dusk\|day, sichtbar }`, oder `null`, wenn die Seite nicht angemeldet ist |
+| `await coopDeck.bereit()` | `{ version, projekt, artefakt, sitzung: {id, titel, verknuepft} \| null, thema: night\|dusk\|ember\|day, sichtbar }`, oder `null`, wenn die Seite nicht angemeldet ist |
 | `coopDeck.on(name, fn)` | Ereignisse: `springe` `{ref}`, `sitzung` `{id, titel, verknuepft}` (bei jedem Wechsel der vorderen Session), `thema` `{thema}`, `sichtbar` `{sichtbar}`. Ein Sprung, der vor dem `on('springe')` kommt, wird nachgereicht |
 | `coopDeck.bezug(ref, label)` | „Das zeige ich gerade.“ Aufrufen, wenn sich der Stand ändert. Der Bezug ist ein undurchsichtiger Text bis 4000 Zeichen |
 | `coopDeck.verknuepfen()` | wie der Knopf **{{ui.verkn.knopf}}** |

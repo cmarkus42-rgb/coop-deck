@@ -36,4 +36,4 @@
 :root, [data-theme='night'] { color-scheme: dark; --neon-kante: var(--cyan); }
 /* Day: Neon hält auf Papier keinen Kontrast; jede Füllung steht in einer Tintenkante (NeonCipher, Farbe). */
 [data-theme='day'] { color-scheme: light; --neon-kante: var(--line-strong); }
-[data-theme='dusk'] { color-scheme: dark; --neon-kante: var(--cyan); }
+[data-theme='dusk'], [data-theme='ember'] { color-scheme: dark; --neon-kante: var(--cyan); }

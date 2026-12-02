@@ -28,8 +28,8 @@ let fenster: BrowserWindow | null = null
 const EINSTELLUNGEN = path.join(HOME, 'oberflaeche.json')
 
 interface Oberflaeche {
-  /** Nacht, Dämmerung (gedämpfte zweite Nacht) oder Tag: night, dusk, day von NeonCipher. */
-  thema: 'dunkel' | 'daemmer' | 'hell'
+  /** Nacht, Dämmerung (gedämpfte zweite Nacht), Glut (warme dritte Nacht) oder Tag: night, dusk, ember, day von NeonCipher. */
+  thema: 'dunkel' | 'daemmer' | 'glut' | 'hell'
   letztesProjekt?: string
   /** In der Projektleiste ist die Liste aller Projekte aufgeklappt. */
   alleProjekteOffen?: boolean
@@ -46,7 +46,7 @@ function schriftGroesse(n: unknown): number {
 
 function einstellungen(): Oberflaeche {
   const e = readJson<Partial<Oberflaeche>>(EINSTELLUNGEN, {})
-  return { thema: e.thema === 'hell' || e.thema === 'daemmer' ? e.thema : 'dunkel', letztesProjekt: e.letztesProjekt, alleProjekteOffen: e.alleProjekteOffen !== false, terminalSchrift: schriftGroesse(e.terminalSchrift), layout: e.layout ?? {}, fenster: e.fenster }
+  return { thema: e.thema === 'hell' || e.thema === 'daemmer' || e.thema === 'glut' ? e.thema : 'dunkel', letztesProjekt: e.letztesProjekt, alleProjekteOffen: e.alleProjekteOffen !== false, terminalSchrift: schriftGroesse(e.terminalSchrift), layout: e.layout ?? {}, fenster: e.fenster }
 }
 
 function melden(name: string, ...args: unknown[]): void {
@@ -154,7 +154,7 @@ const methoden: Methoden = {
     writeJson(EINSTELLUNGEN, e)
     if (patch.thema) nativeTheme.themeSource = patch.thema === 'hell' ? 'light' : 'dark'
     // Die Seiten des Decks lesen das dunkle Thema aus /lib/texte.js; hell oder dunkel melden sie selbst.
-    deck.dunkelThema = e.thema === 'daemmer' ? 'dusk' : 'night'
+    deck.dunkelThema = e.thema === 'daemmer' ? 'dusk' : e.thema === 'glut' ? 'ember' : 'night'
     return e
   },
   layoutSpeichern: (pid: string, layout: unknown) => {
@@ -289,12 +289,12 @@ const methoden: Methoden = {
 async function fensterOeffnen(): Promise<void> {
   const e = einstellungen()
   nativeTheme.themeSource = e.thema === 'hell' ? 'light' : 'dark'
-  deck.dunkelThema = e.thema === 'daemmer' ? 'dusk' : 'night'
+  deck.dunkelThema = e.thema === 'daemmer' ? 'dusk' : e.thema === 'glut' ? 'ember' : 'night'
   fenster = new BrowserWindow({
     width: e.fenster?.width ?? 1560, height: e.fenster?.height ?? 980, x: e.fenster?.x, y: e.fenster?.y,
     minWidth: 980, minHeight: 600, title: 'Coop Deck',
     // Grund (ground) von NeonCipher, damit beim Start nichts aufblitzt.
-    backgroundColor: e.thema === 'hell' ? '#e9e7df' : e.thema === 'daemmer' ? '#2a3639' : '#2b2a45',
+    backgroundColor: e.thema === 'hell' ? '#e9e7df' : e.thema === 'daemmer' ? '#2a3639' : e.thema === 'glut' ? '#3e2d26' : '#2b2a45',
     // macOS: eigene Kopfzeile mit den Ampelknöpfen darin. Sonst der Rahmen des Systems, die Menüleiste bleibt bis Alt verborgen.
     ...(MAC ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 14, y: 14 } } : { autoHideMenuBar: true, icon: path.join(__dirname, '..', '..', 'build', 'icon.png') }),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, webviewTag: true, spellcheck: false },

@@ -24,6 +24,7 @@ The light on the tab shows whether the session is working, done or waiting for y
 - The session names its own tab after what you are working on right now (`coop sitzung thema`).
 - A double-click on the tab renames it by hand. Your name stays; the session does not overwrite it.
 - If you clear the field, the session may set the name again.
+- Claude Code keeps a name of its own for each session and shows it in the prompt box and in the `/resume` list. The deck keeps it in step with the tab: with your next prompt and when you resume. Until then it shows the name from the start. If you rename the session in the CLI with `/rename`, that stays until the tab changes again. The other CLIs have no such name.
 
 ## Tasks and the queue
 

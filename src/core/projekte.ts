@@ -479,5 +479,8 @@ function dienstSchluessel(p: Projekt, d: Dienst): string {
   // ändert ein Projekt diese Angaben, gilt die Bestätigung nicht mehr.
   // Dazu zählen auch der Name des Dienstes und der des Projekts: beide stehen in der Zeile und kommen aus dem Projekt.
   const gemeinsam = d.gemeinsam ? `\ngemeinsam\n${d.name}\n${p.name}\n${d.url}\n${d.zweck ?? ''}\n${d.hilfe ?? ''}` : ''
-  return crypto.createHash('sha1').update(`${p.pfad}\n${d.start}${gemeinsam}`).digest('hex')
+  // Ein eigener Dienst mit Zweck oder Hilfe-Adresse steht im Briefing seines Projekts: auch diese Zeile gehört zur Bestätigung.
+  // Ohne solche Angaben bleibt der Schlüssel, wie er war; frühere Bestätigungen gelten weiter.
+  const eigen = !d.gemeinsam && (d.zweck || d.hilfe) ? `\nbriefing\n${d.name}\n${d.url}\n${d.zweck ?? ''}\n${d.hilfe ?? ''}` : ''
+  return crypto.createHash('sha1').update(`${p.pfad}\n${d.start}${gemeinsam}${eigen}`).digest('hex')
 }

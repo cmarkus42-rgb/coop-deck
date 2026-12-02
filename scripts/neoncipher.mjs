@@ -7,7 +7,8 @@
  *
  * Ziel ist `typen/_lib/neoncipher/`: `tokens.css` nur mit den Variablen und Schriften (die
  * Hilfsklassen `.h1`, `.status` … des Systems kollidierten mit Klassen des Decks), dazu
- * `fonts/`, `licenses/`, `icons/` und `tokens.json` für die Kontrastprüfung in den Tests; dazu
+ * `fonts/`, `licenses/`, `icons/` und `tokens.json` für die Kontrastprüfung in den Tests, `bundle.css` mit den
+ * Klassen der Bausteine für die Website (`website/`); dazu
  * `typen/_lib/deck-icons.css` mit einer Klasse je Icon.
  */
 import fs from 'node:fs'
@@ -29,6 +30,8 @@ const bloecke = [...css.matchAll(/(^|\n)([^{}\n]*)\{([^{}]*)\}/g)]
 const json = JSON.parse(fs.readFileSync(path.join(quelle, 'tokens.json'), 'utf-8'))
 fs.writeFileSync(path.join(ziel, 'tokens.css'), `/* NeonCipher ${json.version ?? ''}: Tokens und Schriften, übernommen mit scripts/neoncipher.mjs. Nicht von Hand ändern. */\n${bloecke.join('\n')}\n`)
 fs.copyFileSync(path.join(quelle, 'tokens.json'), path.join(ziel, 'tokens.json'))
+// Klassen der Bausteine (nc-…): das Deck lädt sie nicht, die Website unter website/ baut damit.
+fs.copyFileSync(path.join(quelle, 'components', 'bundle.css'), path.join(ziel, 'bundle.css'))
 for (const d of ['fonts', 'licenses']) for (const f of fs.readdirSync(path.join(quelle, d))) if (!f.startsWith('.')) fs.copyFileSync(path.join(quelle, d, f), path.join(ziel, d, f))
 // Icons des Systems, dazu eine Klasse je Icon. Die Maske steht direkt in der Regel: relative Adressen in
 // CSS-Variablen lösen Browser unterschiedlich auf (README des Systems, Abschnitt Icons).

@@ -7,6 +7,7 @@
 .ic-check { -webkit-mask-image: url('neoncipher/icons/check.svg'); mask-image: url('neoncipher/icons/check.svg'); }
 .ic-chevron-down { -webkit-mask-image: url('neoncipher/icons/chevron-down.svg'); mask-image: url('neoncipher/icons/chevron-down.svg'); }
 .ic-chevron-right { -webkit-mask-image: url('neoncipher/icons/chevron-right.svg'); mask-image: url('neoncipher/icons/chevron-right.svg'); }
+.ic-chip { -webkit-mask-image: url('neoncipher/icons/chip.svg'); mask-image: url('neoncipher/icons/chip.svg'); }
 .ic-clock { -webkit-mask-image: url('neoncipher/icons/clock.svg'); mask-image: url('neoncipher/icons/clock.svg'); }
 .ic-close { -webkit-mask-image: url('neoncipher/icons/close.svg'); mask-image: url('neoncipher/icons/close.svg'); }
 .ic-copy { -webkit-mask-image: url('neoncipher/icons/copy.svg'); mask-image: url('neoncipher/icons/copy.svg'); }
@@ -17,8 +18,10 @@
 .ic-file { -webkit-mask-image: url('neoncipher/icons/file.svg'); mask-image: url('neoncipher/icons/file.svg'); }
 .ic-folder { -webkit-mask-image: url('neoncipher/icons/folder.svg'); mask-image: url('neoncipher/icons/folder.svg'); }
 .ic-frame { -webkit-mask-image: url('neoncipher/icons/frame.svg'); mask-image: url('neoncipher/icons/frame.svg'); }
+.ic-gear { -webkit-mask-image: url('neoncipher/icons/gear.svg'); mask-image: url('neoncipher/icons/gear.svg'); }
 .ic-grid { -webkit-mask-image: url('neoncipher/icons/grid.svg'); mask-image: url('neoncipher/icons/grid.svg'); }
 .ic-help { -webkit-mask-image: url('neoncipher/icons/help.svg'); mask-image: url('neoncipher/icons/help.svg'); }
+.ic-home { -webkit-mask-image: url('neoncipher/icons/home.svg'); mask-image: url('neoncipher/icons/home.svg'); }
 .ic-link { -webkit-mask-image: url('neoncipher/icons/link.svg'); mask-image: url('neoncipher/icons/link.svg'); }
 .ic-lock { -webkit-mask-image: url('neoncipher/icons/lock.svg'); mask-image: url('neoncipher/icons/lock.svg'); }
 .ic-menu { -webkit-mask-image: url('neoncipher/icons/menu.svg'); mask-image: url('neoncipher/icons/menu.svg'); }

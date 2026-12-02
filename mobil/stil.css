@@ -7,7 +7,7 @@ html { background: var(--grund); -webkit-text-size-adjust: 100%; }
 body { margin: 0; color: var(--text); font: 17px/1.45 var(--font-text); -webkit-font-smoothing: antialiased;
   padding: env(safe-area-inset-top) max(14px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 28px) max(14px, env(safe-area-inset-left)); }
 header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 18px 2px 12px; }
-h1 { font: 700 28px/1.1 var(--font-display); letter-spacing: 0.04em; text-transform: uppercase; margin: 0; text-shadow: 3px 3px 0 var(--misprint); }
+h1 { font: 700 28px/1.1 var(--font-display); letter-spacing: 0.04em; text-transform: uppercase; margin: 0; color: var(--title-ink); text-shadow: 3px 3px 0 var(--misprint); }
 #lage { font-size: 14px; color: var(--rot); }
 main { max-width: 640px; margin: 0 auto; }
 [hidden] { display: none !important; }

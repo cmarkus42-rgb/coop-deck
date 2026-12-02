@@ -29,3 +29,8 @@ release/
 # Abgelegtes Material (Designsysteme als Archiv): bleibt lokal, bis es gelesen und eingeordnet ist
 /assets/
 /Assets/
+
+# Website: gebaute Seiten und die Angaben zum Betreiber (Impressum) bleiben lokal
+website/dist/
+website/betreiber.json
+website/ziel.json

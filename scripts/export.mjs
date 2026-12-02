@@ -36,7 +36,9 @@ if (fs.existsSync(ziel) && fs.readdirSync(ziel).length) { console.error(`${ziel}
 /** Arbeitsunterlagen bleiben im lokalen Repository. */
 const INTERN = [/^\.coop\//, /^Anforderungskatalog\.md$/, /^PROJEKT\.md$/, /^\.export-sperrliste$/,
   // Lokale Erweiterung (siehe src/shell/lokal-leer.ts): ausprobiert, aber noch nicht veröffentlicht.
-  /^src\/lokal\//, /^test\/lokal/]
+  /^src\/lokal\//, /^test\/lokal/,
+  // Inhalt dieses Projekts, nichts allgemein Nutzbares (V12): die Quellen der eigenen Website.
+  /^website\//]
 
 const dateien = execFileSync('git', ['ls-files', '-z'], { cwd: wurzel, encoding: 'utf-8' }).split('\0').filter(Boolean)
   .filter((f) => !INTERN.some((r) => r.test(f)))
@@ -44,6 +46,13 @@ for (const f of dateien) {
   const nach = path.join(ziel, f)
   fs.mkdirSync(path.dirname(nach), { recursive: true })
   fs.copyFileSync(path.join(wurzel, f), nach)
+}
+// Die Skripte zur Website gehen mit ihr nicht mit.
+{
+  const pj = path.join(ziel, 'package.json')
+  const p = JSON.parse(fs.readFileSync(pj, 'utf-8'))
+  for (const k of Object.keys(p.scripts ?? {})) if (k === 'website' || k.startsWith('website:')) delete p.scripts[k]
+  fs.writeFileSync(pj, JSON.stringify(p, null, 2) + '\n')
 }
 
 /** Beispiel-Designsystem: jede Datei außer versteckten (.DS_Store, .coop/ mit Eingaben). */

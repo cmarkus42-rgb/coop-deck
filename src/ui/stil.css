@@ -37,9 +37,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .kopf > * { -webkit-app-region: no-drag; }
 .kopf .marke {
   font-family: var(--font-display); font-size: 20px; line-height: 24px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
-  text-shadow: 2px 2px 0 var(--misprint); -webkit-app-region: drag; white-space: nowrap;
+  color: var(--title-ink); text-shadow: 2px 2px 0 var(--misprint); -webkit-app-region: drag; white-space: nowrap;
 }
 .kopf .marke i { font-style: normal; color: var(--magenta-ink); }
+/* Glut: der zweite Teil des Schriftzugs in Bernstein statt Magenta; sein Versatz dunkel, sonst läge Bernstein auf Bernstein. */
+[data-theme='ember'] .kopf .marke i { color: var(--misprint); text-shadow: 2px 2px 0 var(--warning-wash); }
 .kopf .projektname {
   font-family: var(--font-mono); font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-muted);
   -webkit-app-region: drag; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -175,7 +177,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .band .was { flex: 1; user-select: text; }
 
 .leer { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--space-3); padding: 0 12%; }
-.leer h2 { font-family: var(--font-display); font-weight: 700; font-size: 32px; line-height: 38px; margin: 0; text-shadow: 3px 3px 0 var(--misprint); }
+.leer h2 { font-family: var(--font-display); font-weight: 700; font-size: 32px; line-height: 38px; margin: 0; color: var(--title-ink); text-shadow: 3px 3px 0 var(--misprint); }
 .leer p { margin: 0; max-width: 52ch; color: var(--ink-muted); }
 .leer .reihe { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 
@@ -244,7 +246,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .dialog { width: min(640px, 92vw); max-height: 82vh; display: flex; flex-direction: column; }
 .dialog.breit { width: min(860px, 94vw); }
 .dialog header { padding: var(--space-6) var(--space-6) var(--space-2); display: flex; align-items: center; gap: var(--space-2); }
-.dialog header h2 { font-family: var(--font-display); font-weight: 700; font-size: 24px; line-height: 30px; margin: 0; flex: 1; text-shadow: 3px 3px 0 var(--misprint); }
+.dialog header h2 { font-family: var(--font-display); font-weight: 700; font-size: 24px; line-height: 30px; margin: 0; flex: 1; color: var(--title-ink); text-shadow: 3px 3px 0 var(--misprint); }
 .dialog .rumpf { padding: var(--space-2) var(--space-6) var(--space-3); overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-3); }
 .dialog footer { padding: var(--space-3) var(--space-6) var(--space-6); display: flex; gap: var(--space-3); justify-content: flex-end; }
 .dialog h3 { font-family: var(--font-mono); font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-muted); }

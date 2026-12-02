@@ -5,7 +5,7 @@
   document.documentElement.lang = (window.COOP_TEXTE && window.COOP_TEXTE.sprache) || 'de'
   // Thema nach NeonCipher (V6): night oder day, wie das Handy es meldet.
   const hell = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)')
-  const dunkel = window.COOP_TEXTE && window.COOP_TEXTE.dunkel === 'dusk' ? 'dusk' : 'night'
+  const dunkel = window.COOP_TEXTE && ['dusk', 'ember'].includes(window.COOP_TEXTE.dunkel) ? window.COOP_TEXTE.dunkel : 'night'
   const themaSetzen = () => { document.documentElement.dataset.theme = hell && hell.matches ? 'day' : dunkel }
   themaSetzen()
   if (hell && hell.addEventListener) hell.addEventListener('change', themaSetzen)

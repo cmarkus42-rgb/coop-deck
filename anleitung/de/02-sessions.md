@@ -22,6 +22,7 @@ Das Lämpchen am Reiter zeigt, ob die Session arbeitet, fertig ist oder auf dich
 - Die Session benennt ihren Reiter selbst nach dem, woran ihr gerade arbeitet (`coop sitzung thema`).
 - Ein Doppelklick auf den Reiter benennt ihn von Hand. Dein Name bleibt; die Session überschreibt ihn nicht.
 - Leerst du das Feld, darf die Session den Namen wieder setzen.
+- Claude Code führt je Session einen eigenen Namen, den es in der Eingabezeile und in der Liste von `/resume` zeigt. Das Deck gleicht ihn an den Reiter an: mit deiner nächsten Eingabe und beim Fortsetzen. Bis dahin steht dort der Name vom Start. Benennst du die Session in der CLI mit `/rename` um, bleibt das stehen, bis sich der Reiter wieder ändert. Die anderen CLIs kennen keinen solchen Namen.
 
 ## Aufträge und die Schlange
 

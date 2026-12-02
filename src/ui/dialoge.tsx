@@ -27,8 +27,8 @@ interface Props {
   starte: (o: Record<string, unknown>) => Promise<void>
   fertig: (a?: Artefakt) => Promise<void>
   setZ: (z: Zustand) => void
-  thema: 'dunkel' | 'daemmer' | 'hell'
-  setThema: (t: 'dunkel' | 'daemmer' | 'hell') => void
+  thema: 'dunkel' | 'daemmer' | 'glut' | 'hell'
+  setThema: (t: 'dunkel' | 'daemmer' | 'glut' | 'hell') => void
   projektNeu: (p: Projekt) => Promise<void>
   /** Nach dem Wechsel der Anzeigesprache: offene Ansichten neu laden. */
   sprachwechsel: () => void
@@ -292,13 +292,9 @@ function DienstDialog(p: Props) {
         <label>{t('ui.name')}<input class="feld" value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} /></label>
         <label>{t('ui.dd.start')}<input class="feld mono" value={start} placeholder="python3 werkzeuge/cockpit/server.py" onInput={(e) => setStart((e.target as HTMLInputElement).value)} /></label>
         <label>{t('ui.adresse')}<input class="feld mono" value={url} onInput={(e) => setUrl((e.target as HTMLInputElement).value)} /></label>
+        <label>{t('ui.dd.zweck')}<input class="feld" value={zweck} maxLength={200} onInput={(e) => setZweck((e.target as HTMLInputElement).value)} /></label>
+        <label>{t('ui.dd.hilfe')}<input class="feld mono" value={hilfe} placeholder="http://127.0.0.1:…/hilfe" onInput={(e) => setHilfe((e.target as HTMLInputElement).value)} /></label>
         <label class="haken"><input type="checkbox" checked={gemeinsam} onChange={(e) => setGemeinsam((e.target as HTMLInputElement).checked)} /><span>{t('ui.dd.gemeinsam')}</span></label>
-        {gemeinsam && (
-          <>
-            <label>{t('ui.dd.zweck')}<input class="feld" value={zweck} maxLength={200} onInput={(e) => setZweck((e.target as HTMLInputElement).value)} /></label>
-            <label>{t('ui.dd.hilfe')}<input class="feld mono" value={hilfe} placeholder="http://127.0.0.1:…/hilfe" onInput={(e) => setHilfe((e.target as HTMLInputElement).value)} /></label>
-          </>
-        )}
       </div>
       <footer>
         <button class="knopf" onClick={p.zu}>{t('ui.abbrechen')}</button>
@@ -320,9 +316,9 @@ function DienstStart(p: Props & { dienst: Dienst; projektId: string }) {
       <div class="rumpf">
         <span>{t('ui.ds.text')}</span>
         <div class="vorschau">{p.dienst.start || t('ui.ds.keinBefehl')}</div>
-        {p.dienst.gemeinsam && (
+        {(p.dienst.gemeinsam || p.dienst.zweck || p.dienst.hilfe) && (
           <>
-            <span>{t('ui.ds.gemeinsam')}</span>
+            <span>{t(p.dienst.gemeinsam ? 'ui.ds.gemeinsam' : 'ui.ds.eigen')}</span>
             <div class="vorschau">{p.dienst.name} ({p.dienst.url}): {p.dienst.zweck || '—'}{p.dienst.hilfe ? `\ncurl -s ${p.dienst.hilfe}` : ''}</div>
           </>
         )}
@@ -427,12 +423,12 @@ function Einstellungen(p: Props) {
         </label>
         <label>{t('ui.einst.thema')}
           <select class="feld" value={p.thema} onChange={async (e) => {
-            const neu = (e.target as HTMLSelectElement).value as 'dunkel' | 'daemmer' | 'hell'
+            const neu = (e.target as HTMLSelectElement).value as 'dunkel' | 'daemmer' | 'glut' | 'hell'
             p.setThema(neu)
             const einstellungen = await ruf<Zustand['einstellungen']>('einstellen', { thema: neu })
             p.setZ({ ...p.z, einstellungen })
           }}>
-            <option value="dunkel">{t('ui.thema.nacht')}</option><option value="daemmer">{t('ui.thema.daemmer')}</option><option value="hell">{t('ui.thema.tag')}</option>
+            <option value="dunkel">{t('ui.thema.nacht')}</option><option value="daemmer">{t('ui.thema.daemmer')}</option><option value="glut">{t('ui.thema.glut')}</option><option value="hell">{t('ui.thema.tag')}</option>
           </select>
         </label>
         <label>{t('ui.einst.terminalSchrift', { n: schrift })}

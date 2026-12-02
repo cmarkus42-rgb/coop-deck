@@ -101,8 +101,8 @@ export class Deck extends EventEmitter {
   bildgeber: ((a: BildAuftrag) => Promise<Buffer>) | null = null
   /** Von der Oberfläche gesetzt: nimmt das Fenster des Decks selbst auf (`coop bild --fenster`). */
   fensterbild: ((o: { zeige?: string; thema?: string }) => Promise<Buffer>) | null = null
-  /** Dunkles Thema der Oberfläche (NeonCipher night oder dusk); die Seiten des Decks folgen ihm. */
-  dunkelThema: 'night' | 'dusk' = 'night'
+  /** Dunkles Thema der Oberfläche (NeonCipher night, dusk oder ember); die Seiten des Decks folgen ihm. */
+  dunkelThema: 'night' | 'dusk' | 'ember' = 'night'
   private waechter = new Map<string, fs.FSWatcher[]>()
   private dienstProzesse = new Map<string, ChildProcess>()
   private entprellt = new Map<string, ReturnType<typeof setTimeout>>()
@@ -633,6 +633,15 @@ export class Deck extends EventEmitter {
       const eins = (s: string | undefined, n: number) => kurz((s ?? '').replace(/[\s`]+/g, ' ').trim(), n)
       for (const { projekt, dienst: d } of dienste) z.push(t(d.hilfe ? 'briefing.dienstMitHilfe' : 'briefing.dienst', { dienst: eins(d.name, 60), zweck: eins(d.zweck, 200) || '—', adresse: eins(d.url, 120), hilfe: eins(d.hilfe, 160), projekt: eins(projekt.name, 60) }))
     }
+    {
+      // Eigene Dienste des Projekts, die sagen, wozu sie taugen oder wo man nachliest: nur bestätigte, wie oben.
+      const eins = (s: string | undefined, n: number) => kurz((s ?? '').replace(/[\s`]+/g, ' ').trim(), n)
+      const eigene = this.projekte.datei(p).dienste.filter((d) => !d.gemeinsam && (d.zweck || d.hilfe) && this.projekte.dienstFreigegeben(p, d))
+      if (eigene.length) {
+        z.push('', t('briefing.diensteEigen'))
+        for (const d of eigene) z.push(t(d.hilfe ? 'briefing.dienstEigenMitHilfe' : 'briefing.dienstEigen', { dienst: eins(d.name, 60), zweck: eins(d.zweck, 200) || '—', adresse: eins(d.url, 120), hilfe: eins(d.hilfe, 160) }))
+      }
+    }
     z.push('', t('briefing.mcp'))
     z.push('', t('briefing.rueckmeldung', { name: nutzer() }))
     z.push('', t('briefing.typisiert'))
@@ -1118,7 +1127,10 @@ export class Deck extends EventEmitter {
     const p = this.projekt(pid)
     const datei = this.projekte.datei(p)
     const zeile = (s: string | undefined, n: number) => kurz((s ?? '').replace(/\s+/g, ' ').trim(), n) || undefined
-    d = { name: d.name, start: d.start, url: d.url, ...(d.gemeinsam ? { gemeinsam: true, zweck: zeile(d.zweck, 200), hilfe: /^https?:\/\/\S+$/.test(d.hilfe?.trim() ?? '') ? d.hilfe!.trim() : undefined } : {}) }
+    // Zweck und Hilfe-Adresse stehen im Briefing: bei einem gemeinsamen Dienst in jedem, sonst nur in dem des eigenen Projekts.
+    const zweck = zeile(d.zweck, 200)
+    const hilfe = /^https?:\/\/\S+$/.test(d.hilfe?.trim() ?? '') ? d.hilfe!.trim() : undefined
+    d = { name: d.name, start: d.start, url: d.url, ...(d.gemeinsam ? { gemeinsam: true } : {}), ...(zweck ? { zweck } : {}), ...(hilfe ? { hilfe } : {}) }
     datei.dienste = [...datei.dienste.filter((x) => x.name !== d.name), d]
     this.projekte.dateiSchreiben(p, datei)
     this.emit('eingang')
@@ -1170,12 +1182,18 @@ export class Deck extends EventEmitter {
 
     const s = kontext.sitzung ? this.sitzungen.get(kontext.sitzung) : undefined
     if (was === '_ereignis') {
+      let antwort = ''
       if (s) {
         this.sitzungen.ereignis(s.id, rest[0] ?? '')
-        if (rest[0] === 'arbeitet') this.fragenImGespraechGeklaert(s)
+        if (rest[0] === 'arbeitet') {
+          this.fragenImGespraechGeklaert(s)
+          // Die Ausgabe des Hooks ist der Rückweg zur CLI: hier nennt das Deck ihr den Namen des Reiters.
+          const titel = this.sitzungen.titelFuerCli(s.id)
+          if (titel) antwort = JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', sessionTitle: titel } })
+        }
         if (rest[0] === 'ruhig') { const q = this.projekte.get(s.projektId); if (q) this.inhaltNachZugPlanen(q) }
       }
-      return ok('')
+      return ok(antwort)
     }
     const p = s ? this.projekte.get(s.projektId) : kontext.projektPfad ? this.projekte.hinzufuegen(kontext.projektPfad) : null
     if (!p) throw new Error(t('befehl.keinProjekt'))
@@ -1316,7 +1334,7 @@ export class Deck extends EventEmitter {
           const zeige = flag('zeige')
           const thema = flag('thema')
           if (zeige && !FENSTER_ZEIGE.includes(zeige)) throw new Error(t('befehl.bildZeige', { liste: FENSTER_ZEIGE.join(', ') }))
-          if (thema && !['night', 'dusk', 'day'].includes(thema)) throw new Error(t('befehl.bildThema'))
+          if (thema && !['night', 'dusk', 'ember', 'day'].includes(thema)) throw new Error(t('befehl.bildThema'))
           writeFileAtomic(ziel, await this.fensterbild({ zeige, thema }))
           return ok(ziel)
         }
@@ -1324,7 +1342,13 @@ export class Deck extends EventEmitter {
         const z = this.zielAufloesen(p, rest[0])
         const a = z.artefakt ? this.projekte.artefakt(p, z.artefakt) : null
         const url = a ? this.artefaktUrl(p, a) : z.url ?? this.dateiUrl(p, z.datei!)
-        const png = await this.bildgeber({ url: this.mitToken(url), breite: Number(flag('breite')) || 1280, hoehe: Number(flag('hoehe')) || 900 })
+        // Ein dunkles Thema für dieses eine Bild: die Seite liest es beim Laden aus /lib/texte.js. Hell oder dunkel meldet das System.
+        const dunkel = flag('thema')
+        if (dunkel && !['night', 'dusk', 'ember'].includes(dunkel)) throw new Error(t('befehl.bildThemaSeite'))
+        const vorher = this.dunkelThema
+        if (dunkel) this.dunkelThema = dunkel as typeof vorher
+        let png: Buffer
+        try { png = await this.bildgeber({ url: this.mitToken(url), breite: Number(flag('breite')) || 1280, hoehe: Number(flag('hoehe')) || 900 }) } finally { this.dunkelThema = vorher }
         const ziel = path.join(coopDir(p), 'ansichten', `${(a?.id ?? 'ansicht').replace(/[^a-z0-9-]/gi, '-')}-${Date.now()}.png`)
         writeFileAtomic(ziel, png)
         return ok(ziel)

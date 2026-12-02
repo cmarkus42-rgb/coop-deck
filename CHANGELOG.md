@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Terminal font size: slider in the settings, ⌘+ / ⌘− / ⌘0 with the focus in a terminal.
-- Design systems as artifacts: a system lives in its own folder, is assigned to projects, and the briefing names its tokens and components. The deck itself follows the NeonCipher system, with night, dusk and day.
+- Design systems as artifacts: a system lives in its own folder, is assigned to projects, and the briefing names its tokens and components. The deck itself follows the NeonCipher system, with night, dusk, ember (a warm third night in umber and sand) and day.
 - Projects as units of their own: fixed identifier in `.coop/project.json`, own name, found again after renaming or moving; publication, licence and location with the rules that follow from them; further folders with a role.
 - Table of contents per project folder (tree, headings, sizes, dates) for the briefing; an optional helper model adds one sentence per entry.
 - Connector for web artifacts of your own services (`window.coopDeck`): linking per session, feedback from the page prefilled.
@@ -11,6 +11,7 @@
 - Handovers can be clicked away as done; the briefing takes the newest open one.
 - Terminal: tmux output read as bytes (no more replacement characters), resizing settled together with tmux.
 - `coop bild --fenster` renders the deck itself, with dialogs and themes.
+- Claude Code sessions carry the tab's name in the CLI too (prompt box, `/resume` list): updated with the next prompt and on resume. Session numbers are no longer handed out twice after a session was removed.
 
 ## 0.0.2
 

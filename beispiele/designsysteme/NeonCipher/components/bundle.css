@@ -6,7 +6,7 @@
    Night betont mit Licht (Glow, Glanz), Day mit Masse (Tintenkante, harter Schatten). */
 
 /* ---------- Helfer ---------- */
-.nc-title { font-family: var(--font-display); font-weight: 700; text-shadow: 3px 3px 0 var(--misprint); }
+.nc-title { font-family: var(--font-display); font-weight: 700; color: var(--title-ink); text-shadow: 3px 3px 0 var(--misprint); }
 .nc-stripes { height: var(--space-3); background: repeating-linear-gradient(-45deg, var(--warning) 0 10px, var(--on-neon) 10px 20px); }
 
 /* ---------- Button ---------- */
@@ -414,7 +414,7 @@
 .nc-dialog::before { inset: 0; background: var(--nc-edge); }
 .nc-dialog::after { inset: var(--stroke-md); background: linear-gradient(160deg, var(--surface-overlay), var(--surface-raised)); }
 .nc-dialog > .nc-stripes { margin: 0 0 var(--space-4) var(--space-4); }
-.nc-dialog__title { margin: 0 0 var(--space-2); font-family: var(--font-display); font-size: 24px; line-height: 30px; font-weight: 700; text-shadow: 3px 3px 0 var(--misprint); }
+.nc-dialog__title { margin: 0 0 var(--space-2); font-family: var(--font-display); font-size: 24px; line-height: 30px; font-weight: 700; color: var(--title-ink); text-shadow: 3px 3px 0 var(--misprint); }
 .nc-dialog__body { margin: 0; color: var(--ink); }
 .nc-dialog__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); margin-top: var(--space-6); }
 [data-theme="day"] .nc-dialog { --nc-edge: var(--ink); filter: drop-shadow(8px 8px 0 var(--ink)); }
@@ -559,7 +559,7 @@ a.nc-list__item:active, button.nc-list__item:active { transform: translate(3px, 
   box-shadow: inset 0 var(--stroke-md) 0 var(--edge-hi);
   color: var(--ink);
 }
-.nc-topbar__title { margin: 0; font-family: var(--font-display); font-size: 20px; line-height: 24px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; text-shadow: 2px 2px 0 var(--misprint); }
+.nc-topbar__title { margin: 0; font-family: var(--font-display); font-size: 20px; line-height: 24px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--title-ink); text-shadow: 2px 2px 0 var(--misprint); }
 .nc-topbar__end { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; }
 [data-theme="day"] .nc-topbar { border-bottom-color: var(--ink); background: var(--surface-raised); box-shadow: none; }
 

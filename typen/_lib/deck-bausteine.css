@@ -11,7 +11,7 @@
 @import 'deck-icons.css';
 
 /* ---------- Titel mit Fehldruck (nur ab 24 px) ---------- */
-.fehldruck { font-family: var(--font-display); font-weight: 700; text-shadow: 3px 3px 0 var(--misprint); }
+.fehldruck { font-family: var(--font-display); font-weight: 700; color: var(--title-ink); text-shadow: 3px 3px 0 var(--misprint); }
 
 /* ---------- Taste (Button) ---------- */
 .knopf {

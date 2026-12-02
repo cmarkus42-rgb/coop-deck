@@ -40,7 +40,7 @@ A design system is a folder of its own outside the projects: `tokens.json`, `tok
 - Every session in the project learns from its briefing where the system is and where tokens and components are. The project names only the id of the system; only the deck knows where it lives.
 - The component previews run isolated like foreign content.
 
-The deck itself follows the design system NeonCipher: the interface, the views of the types and the page for the phone take their colours and fonts from its tokens. **{{ui.thema.nacht}}**, **{{ui.thema.daemmer}}** and **{{ui.thema.tag}}** in the settings are the system's themes night, dusk and day; dusk is a muted second night in grey, blue and green. The switch in the header shows the current theme and cycles through all three.
+The deck itself follows the design system NeonCipher: the interface, the views of the types and the page for the phone take their colours and fonts from its tokens. **{{ui.thema.nacht}}**, **{{ui.thema.daemmer}}**, **{{ui.thema.glut}}** and **{{ui.thema.tag}}** in the settings are the system's themes night, dusk, ember and day; dusk is a muted second night in grey, blue and green, ember a warm third one in umber and sand, with cyan as its counter-colour. The switch in the header shows the current theme and cycles through all four.
 
 ## Connecting your own services (connector)
 
@@ -56,7 +56,7 @@ An artifact of type **{{typ.web}}** shows a page served by a service of your own
 
 | Call | Effect |
 |---|---|
-| `await coopDeck.bereit()` | `{ version, projekt, artefakt, sitzung: {id, titel, verknuepft} \| null, thema: night\|dusk\|day, sichtbar }`, or `null` if the page is not registered |
+| `await coopDeck.bereit()` | `{ version, projekt, artefakt, sitzung: {id, titel, verknuepft} \| null, thema: night\|dusk\|ember\|day, sichtbar }`, or `null` if the page is not registered |
 | `coopDeck.on(name, fn)` | events: `springe` `{ref}` (jump), `sitzung` `{id, titel, verknuepft}` (on every change of the session in front), `thema` `{thema}` (theme), `sichtbar` `{sichtbar}` (visible). A jump that arrives before `on('springe')` is delivered later |
 | `coopDeck.bezug(ref, label)` | “This is what I am showing.” Call it when the state changes. The reference is opaque text of up to 4000 characters |
 | `coopDeck.verknuepfen()` | same as the **{{ui.verkn.knopf}}** button |

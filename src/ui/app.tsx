@@ -249,7 +249,7 @@ function App() {
   const [meldung, setMeldung] = useState<string | null>(null)
   const letztesThema = useRef<string | null>(null)
   const rueckVorBild = useRef<boolean | null>(null)
-  const [thema, setThema] = useState<'dunkel' | 'daemmer' | 'hell'>('dunkel')
+  const [thema, setThema] = useState<'dunkel' | 'daemmer' | 'glut' | 'hell'>('dunkel')
   const [freiText, setFreiText] = useState<Record<string, string>>({})
   // Konnektor: Verknüpfungen je Session (im Layout gemerkt), letzter Bezug und mitgegebenes Bild je Ansicht.
   const [verkn, setVerkn] = useState<Record<string, Verknuepfung>>({})
@@ -458,11 +458,11 @@ function App() {
           if (rueckVorBild.current !== null) { setRueckOffen(rueckVorBild.current); rueckVorBild.current = null }
           document.querySelector('.schleier .dialog')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
           const th = letztesThema.current ?? 'dunkel'
-          wurzel.dataset.theme = th === 'hell' ? 'day' : th === 'daemmer' ? 'dusk' : 'night'
+          wurzel.dataset.theme = th === 'hell' ? 'day' : th === 'daemmer' ? 'dusk' : th === 'glut' ? 'ember' : 'night'
           T.setzeThema(th as 'dunkel')
           return
         }
-        if (o.thema) { wurzel.dataset.theme = o.thema; T.setzeThema(o.thema === 'day' ? 'hell' : o.thema === 'dusk' ? 'daemmer' : 'dunkel') }
+        if (o.thema) { wurzel.dataset.theme = o.thema; T.setzeThema(o.thema === 'day' ? 'hell' : o.thema === 'dusk' ? 'daemmer' : o.thema === 'ember' ? 'glut' : 'dunkel') }
         const r = stand.current.raum
         if (o.zeige === 'eingang') setEingangOffen(true)
         else if (o.zeige === 'palette') setPalette(true)
@@ -541,9 +541,9 @@ function App() {
   useEffect(() => {
     document.documentElement.dataset.thema = thema
     // NeonCipher kennt night und day (V6); die Einstellung des Decks heißt dunkel und hell.
-    document.documentElement.dataset.theme = thema === 'hell' ? 'day' : thema === 'daemmer' ? 'dusk' : 'night'
+    document.documentElement.dataset.theme = thema === 'hell' ? 'day' : thema === 'daemmer' ? 'dusk' : thema === 'glut' ? 'ember' : 'night'
     T.setzeThema(thema)
-    // Nacht und Dämmerung sind beide „dunkel“: die Seiten des Decks merken den Wechsel nicht am System und laden neu.
+    // Nacht, Dämmerung und Glut sind alle „dunkel“: die Seiten des Decks merken den Wechsel nicht am System und laden neu.
     const vorher = letztesThema.current
     letztesThema.current = thema
     if (vorher && vorher !== thema) for (const key of ansichten.keys()) ereignisAn(key, 'thema', { thema: themaName() })
@@ -580,7 +580,7 @@ function App() {
     if (!konnektorDarf(key)) return
     try { ansichten.get(key)?.send('coop-konnektor-ereignis', { name, daten }) } catch { /* lädt noch */ }
   }
-  const themaName = () => (stand.current.thema === 'hell' ? 'day' : stand.current.thema === 'daemmer' ? 'dusk' : 'night')
+  const themaName = () => (stand.current.thema === 'hell' ? 'day' : stand.current.thema === 'daemmer' ? 'dusk' : stand.current.thema === 'glut' ? 'ember' : 'night')
   const sitzungInfo = (aid: string) => {
     const s = stand.current.raum?.sitzungen.find((x) => x.id === stand.current.aktivS)
     return s ? { id: s.id, titel: s.titel, verknuepft: stand.current.verkn[s.id]?.artefakt === aid } : null
@@ -935,7 +935,7 @@ function App() {
           {(['links', 'beide', 'rechts'] as Sicht[]).map((s) => <button class={`knopf${sicht === s ? ' an' : ''}`} title={t(`ui.sicht.${s}`)} onClick={() => setSicht(s)}><I n={s === 'links' ? 'view-left' : s === 'beide' ? 'view-both' : 'view-right'} /><span class="wort">{t(`ui.sicht.${s}`)}</span></button>)}
         </span>
         <button class={`knopf${eingangOffen ? ' an' : ''}`} title={t('ui.eingang')} onClick={() => setEingangOffen(!eingangOffen)}><I n="bell" /><span class="wort">{t('ui.eingang')}</span>{dringend ? <span class="zaehler">{dringend}</span> : null}</button>
-        <button class="knopf" title={t('ui.thema.wechseln')} onClick={() => { const neu = thema === 'dunkel' ? 'daemmer' : thema === 'daemmer' ? 'hell' : 'dunkel'; setThema(neu); void ruf('einstellen', { thema: neu }) }}><I n={thema === 'hell' ? 'sun' : 'moon'} /><span class="wort">{t(thema === 'hell' ? 'ui.thema.tag' : thema === 'daemmer' ? 'ui.thema.daemmer' : 'ui.thema.nacht')}</span></button>
+        <button class="knopf" title={t('ui.thema.wechseln')} onClick={() => { const neu = thema === 'dunkel' ? 'daemmer' : thema === 'daemmer' ? 'glut' : thema === 'glut' ? 'hell' : 'dunkel'; setThema(neu); void ruf('einstellen', { thema: neu }) }}><I n={thema === 'hell' ? 'sun' : 'moon'} /><span class="wort">{t(thema === 'hell' ? 'ui.thema.tag' : thema === 'daemmer' ? 'ui.thema.daemmer' : thema === 'glut' ? 'ui.thema.glut' : 'ui.thema.nacht')}</span></button>
         <button class={`knopf mikro ${diktat}`} title={t('ui.diktat.titel', { ziel: diktatZiel() })} onMouseDown={(e) => e.preventDefault()} onClick={() => aktion.current('diktat')}>
           <I n="mic" /><span class="wort">{diktat === 'nimmt' ? t('ui.diktat.aufnahme', { ziel: diktatZiel() }) : diktat === 'erkennt' ? t('ui.diktat.erkennt') : t('ui.diktat')}</span>
         </button>

@@ -22,8 +22,8 @@ coop — connects a session to the Coop Deck
   coop inhalt [neu]                            Tables of contents of the project folders: paths, or regenerate
   coop anfordern "<title>" [--text "…"] [--art foto|ton|beides] [--warten]     photos or audio from the phone
   coop anfrage liste | zeige <id> | erledigt <id>
-  coop bild <artifact|file|url> [--breite 1280] [--hoehe 900]
-  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|day]   the deck itself
+  coop bild <artifact|file|url> [--breite 1280] [--hoehe 900] [--thema night|dusk|ember]
+  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|ember|day]   the deck itself
   coop roadmap liste | zeige <R-n> | status <R-n> <offen|in-arbeit|pruefen|erledigt|verworfen> [--notiz "…"]
   coop roadmap neu "<title>" [--meilenstein <id>] [--beschreibung "…"] [--abnahme "…"]…
   coop roadmap notiz <R-n> "<text>"            (all roadmap commands: [--artefakt <id>])

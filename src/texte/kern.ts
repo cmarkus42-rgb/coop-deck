@@ -152,6 +152,9 @@ export const de = {
   'briefing.dienste': 'Dienste auf diesem Rechner, die jede Session benutzen darf ({name} hat sie bestätigt). `coop dienst liste` zeigt, ob sie laufen; `coop dienst starte <name>` startet einen:',
   'briefing.dienst': '- {dienst} ({adresse}, aus dem Projekt {projekt}): {zweck}',
   'briefing.dienstMitHilfe': '- {dienst} ({adresse}, aus dem Projekt {projekt}): {zweck} Wie man ihn benutzt: `curl -s {hilfe}`',
+  'briefing.diensteEigen': 'Dienste dieses Projekts (`coop dienst liste` zeigt, ob sie laufen):',
+  'briefing.dienstEigen': '- {dienst} ({adresse}): {zweck}',
+  'briefing.dienstEigenMitHilfe': '- {dienst} ({adresse}): {zweck} Wie man ihn benutzt: `curl -s {hilfe}`',
   'briefing.mcp': 'Wo deine CLI MCP unterstützt, gibt es dieselben Funktionen als Tools des Servers `coop` (`coop_zeigen`, `coop_hinweis`, `coop_frage`, `coop_roadmap_status` …). Nimm, was dir zur Hand ist; beides wirkt gleich.',
   'briefing.rueckmeldung': 'Rückmeldungen von {name} kommen als eine Zeile mit dem Pfad einer `.md`-Datei. Lies die Datei ganz: sie nennt je Marke, was gemeint ist und was er dazu sagt. Ist ein Bezug als geschätzt gekennzeichnet, nenne dein Verständnis in einem Satz, bevor du baust. Danach `coop rueckmeldung erledigt <kennung> --notiz "…"`.',
   'briefing.typisiert': 'Typisierte Artefakte trennen Daten und Darstellung: ändere die Datendatei, nie die Typvorlage. Schreibe nicht in `CLAUDE.md`/`AGENTS.md`, um dem Deck etwas mitzuteilen.',
@@ -305,7 +308,8 @@ export const de = {
   'befehl.bildOhneFenster': 'Bilder gibt es nur, solange das Deck-Fenster läuft.',
   'befehl.bildWovon': 'Wovon? coop bild <artefakt|adresse>',
   'befehl.bildZeige': '--zeige kennt: {liste}',
-  'befehl.bildThema': '--thema kennt: night, dusk, day',
+  'befehl.bildThema': '--thema kennt: night, dusk, ember, day',
+  'befehl.bildThemaSeite': '--thema kennt für eine Seite: night, dusk, ember (hell oder dunkel gibt das System vor)',
   'befehl.datei': 'Datei: {datei}',
   'befehl.vorgeschlagen': '{id}: „erledigt“ ist vorgeschlagen; {name} bestätigt in der Roadmap.',
   'befehl.status': '{id}: Status {status}.',
@@ -342,8 +346,8 @@ export const de = {
   coop inhalt [neu]                            Inhaltsverzeichnisse der Projektordner: Pfade, oder frisch erzeugen
   coop anfordern "<titel>" [--text "…"] [--art foto|ton|beides] [--warten]     Fotos oder Ton vom Handy
   coop anfrage liste | zeige <kennung> | erledigt <kennung>
-  coop bild <artefakt|datei|adresse> [--breite 1280] [--hoehe 900]
-  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|day]   das Deck selbst
+  coop bild <artefakt|datei|adresse> [--breite 1280] [--hoehe 900] [--thema night|dusk|ember]
+  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|ember|day]   das Deck selbst
   coop roadmap liste | zeige <R-n> | status <R-n> <offen|in-arbeit|pruefen|erledigt|verworfen> [--notiz "…"]
   coop roadmap neu "<titel>" [--meilenstein <id>] [--beschreibung "…"] [--abnahme "…"]…
   coop roadmap notiz <R-n> "<text>"            (alle roadmap-Befehle: [--artefakt <id>])
@@ -614,6 +618,9 @@ export const en: Record<keyof typeof de, string> = {
   'briefing.dienste': 'Services on this computer that every session may use ({name} has confirmed them). `coop dienst liste` shows whether they are running; `coop dienst starte <name>` starts one:',
   'briefing.dienst': '- {dienst} ({adresse}, from the project {projekt}): {zweck}',
   'briefing.dienstMitHilfe': '- {dienst} ({adresse}, from the project {projekt}): {zweck} How to use it: `curl -s {hilfe}`',
+  'briefing.diensteEigen': 'Services of this project (`coop dienst liste` shows whether they are running):',
+  'briefing.dienstEigen': '- {dienst} ({adresse}): {zweck}',
+  'briefing.dienstEigenMitHilfe': '- {dienst} ({adresse}): {zweck} How to use it: `curl -s {hilfe}`',
   'briefing.mcp': 'Where your CLI supports MCP, the same functions exist as tools of the server `coop` (`coop_zeigen`, `coop_hinweis`, `coop_frage`, `coop_roadmap_status` …). Use whichever is at hand; both have the same effect.',
   'briefing.rueckmeldung': 'Feedback from {name} arrives as one line with the path of a `.md` file. Read the whole file: for each mark it says what is meant and what they say about it. If a reference is flagged as estimated, state your understanding in one sentence before you build. Afterwards `coop rueckmeldung erledigt <id> --notiz "…"`.',
   'briefing.typisiert': 'Typed artifacts separate data and presentation: change the data file, never the type template. Do not write to `CLAUDE.md`/`AGENTS.md` to tell the deck something.',
@@ -767,7 +774,8 @@ export const en: Record<keyof typeof de, string> = {
   'befehl.bildOhneFenster': 'Images are only available while the deck window is running.',
   'befehl.bildWovon': 'Of what? coop bild <artifact|url>',
   'befehl.bildZeige': '--zeige knows: {liste}',
-  'befehl.bildThema': '--thema knows: night, dusk, day',
+  'befehl.bildThema': '--thema knows: night, dusk, ember, day',
+  'befehl.bildThemaSeite': '--thema knows for a page: night, dusk, ember (light or dark comes from the system)',
   'befehl.datei': 'File: {datei}',
   'befehl.vorgeschlagen': '{id}: “erledigt” is proposed; {name} confirms it in the roadmap.',
   'befehl.status': '{id}: status {status}.',
@@ -804,8 +812,8 @@ export const en: Record<keyof typeof de, string> = {
   coop inhalt [neu]                            Tables of contents of the project folders: paths, or regenerate
   coop anfordern "<title>" [--text "…"] [--art foto|ton|beides] [--warten]     photos or audio from the phone
   coop anfrage liste | zeige <id> | erledigt <id>
-  coop bild <artifact|file|url> [--breite 1280] [--hoehe 900]
-  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|day]   the deck itself
+  coop bild <artifact|file|url> [--breite 1280] [--hoehe 900] [--thema night|dusk|ember]
+  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|ember|day]   the deck itself
   coop roadmap liste | zeige <R-n> | status <R-n> <offen|in-arbeit|pruefen|erledigt|verworfen> [--notiz "…"]
   coop roadmap neu "<title>" [--meilenstein <id>] [--beschreibung "…"] [--abnahme "…"]…
   coop roadmap notiz <R-n> "<text>"            (all roadmap commands: [--artefakt <id>])

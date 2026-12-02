@@ -9,7 +9,7 @@ body { margin: 0; color: var(--ink); font: 15px/1.55 var(--font-text); -webkit-f
 .blatt.weit { max-width: 1180px; }
 h1, h2, h3, .pixel { font-family: var(--font-display); font-weight: 700; letter-spacing: 0.01em; line-height: 1.2; }
 /* Den Fehldruck trägt nur der Seitentitel (NeonCipher: nur an Titeln ab 24 px, sparsam). */
-h1 { font-size: 32px; line-height: 38px; margin: 0 0 var(--space-2); text-shadow: 3px 3px 0 var(--misprint); }
+h1 { font-size: 32px; line-height: 38px; margin: 0 0 var(--space-2); color: var(--title-ink); text-shadow: 3px 3px 0 var(--misprint); }
 h2 { font-size: 24px; line-height: 30px; margin: var(--space-8) 0 var(--space-3); }
 h3 { font-size: 18px; line-height: 24px; margin: var(--space-6) 0 var(--space-2); }
 p { margin: 0 0 var(--space-3); max-width: 74ch; }

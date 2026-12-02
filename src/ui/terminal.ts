@@ -41,7 +41,7 @@ const GROESSE_RUHE_MS = 250
  * zurück (NeonCipher setzt Status dort als Tinte); im Terminal braucht ein Diff aber Farbe, daher
  * dort eigene Töne, die auf `well` (Weiß) 4.5:1 halten.
  */
-function themenAusTokens(t: 'dunkel' | 'daemmer' | 'hell'): ITheme {
+function themenAusTokens(t: 'dunkel' | 'daemmer' | 'glut' | 'hell'): ITheme {
   const v = (n: string) => getComputedStyle(document.documentElement).getPropertyValue(n).trim()
   const tag = t === 'hell'
   const gruen = tag ? '#1c6b2e' : v('--gruen')
@@ -54,7 +54,7 @@ function themenAusTokens(t: 'dunkel' | 'daemmer' | 'hell'): ITheme {
 }
 
 const terminals = new Map<string, Eintrag>()
-let thema: 'dunkel' | 'daemmer' | 'hell' = 'dunkel'
+let thema: 'dunkel' | 'daemmer' | 'glut' | 'hell' = 'dunkel'
 let schrift = SCHRIFT_VORGABE
 let linkOeffnen: (ziel: string) => void = () => undefined
 let projektPfad = ''
@@ -66,7 +66,7 @@ export function beiLink(fn: (ziel: string) => void): void {
   linkOeffnen = fn
 }
 
-export function setzeThema(t: 'dunkel' | 'daemmer' | 'hell'): void {
+export function setzeThema(t: 'dunkel' | 'daemmer' | 'glut' | 'hell'): void {
   thema = t
   // Erst nach dem Setzen von data-theme lesen: die Tokens hängen daran.
   const th = themenAusTokens(t)

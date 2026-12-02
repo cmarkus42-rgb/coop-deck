@@ -20,6 +20,10 @@ export interface Sitzung {
   titel: string
   /** Von Hand benannt: die Session ändert den Namen des Reiters dann nicht mehr. */
   titelFest?: boolean
+  /** Unter welchem Namen die CLI die Session zuletzt vom Deck bekommen hat (nur Claude Code, siehe `titelFuerCli`). */
+  cliTitel?: string
+  /** Laufende Nummer im Projekt, aus der der erste Name entsteht. */
+  nummer?: number
   zweck?: string
   /** Verknüpfter Roadmap-Punkt (SE-06, RM-04). */
   roadmap?: { artefakt: string; punkt: string }
@@ -95,7 +99,7 @@ export const ADAPTER: Record<CliId, Adapter> = {
     argv: (a) => {
       const frei = a.frei ? ['--dangerously-skip-permissions'] : []
       return a.fortsetzen
-        ? ['claude', ...frei, '--resume', a.cliSessionId, '--append-system-prompt-file', a.briefing, '--settings', a.settings, '--mcp-config', a.mcp.claudeDatei, ...claudeOrdner(a)]
+        ? ['claude', ...frei, '--resume', a.cliSessionId, '--append-system-prompt-file', a.briefing, '--settings', a.settings, '--mcp-config', a.mcp.claudeDatei, ...claudeOrdner(a), '-n', a.titel]
         : ['claude', ...frei, '--session-id', a.cliSessionId, '--append-system-prompt-file', a.briefing, '--settings', a.settings, '--mcp-config', a.mcp.claudeDatei, ...claudeOrdner(a), '-n', a.titel, ...(a.auftrag ? [a.auftrag] : [])]
     },
   },
@@ -257,9 +261,12 @@ export class Sitzungen extends EventEmitter {
     const art = o.art ?? 'cli'
     const cli = art === 'cli' ? (o.cli ?? o.projekt.cli) : null
     const sid = id(10)
-    const nummer = this.liste(o.projekt.id).length + 1
+    // Nicht die Anzahl allein: nach dem Entfernen einer Session käme dieselbe Nummer ein zweites Mal.
+    const bisher = this.liste(o.projekt.id)
+    const nummer = Math.max(bisher.length, ...bisher.map((x) => x.nummer ?? 0)) + 1
     const s: Sitzung = {
       id: sid, projektId: o.projekt.id, art, cli,
+      nummer,
       titel: o.titel?.trim() || (o.zweck?.trim() ? kurz(o.zweck, 40) : '') || (art === 'terminal' ? t('sitzung.terminal', { n: nummer }) : `${ADAPTER[cli!].name} ${nummer}`),
       zweck: o.zweck, roadmap: o.roadmap, tmux: `cd-${sid}`,
       cliSessionId: crypto.randomUUID(), erstellt: Date.now(), aktiv: Date.now(), zustand: 'arbeitet',
@@ -314,6 +321,7 @@ export class Sitzungen extends EventEmitter {
     if (s.art === 'cli') Object.assign(env, ADAPTER[s.cli!].env?.({ ...angaben, opencodeDatei }) ?? {})
     const argv = s.art === 'terminal' ? [anmeldeShell(process.platform, process.env), '-l'] : ADAPTER[s.cli!].argv(angaben)
     await createSession({ name: s.tmux, cwd: projekt.pfad, argv, env })
+    if (s.cli === 'claude') s.cliTitel = s.titel
     const l = this.laufzeit(s.id)
     l.gestartet = Date.now()
     l.letzteAusgabe = Date.now()
@@ -369,6 +377,21 @@ export class Sitzungen extends EventEmitter {
     if (!s) return
     Object.assign(s, patch)
     this.speichern(s)
+  }
+
+  /**
+   * Der Name des Reiters, wenn die CLI ihn noch nicht kennt, sonst null. Claude Code führt
+   * einen eigenen Namen je Session (Eingabezeile, Liste von `/resume`); ohne Abgleich bliebe
+   * dort der Name vom Start stehen, während der Reiter längst das Thema trägt. Gemessen an
+   * 2.1.334: der Hook `UserPromptSubmit` darf ihn mit `sessionTitle` setzen. Nur bei
+   * Änderung, damit ein `/rename` von Hand in der CLI stehen bleibt.
+   */
+  titelFuerCli(sid: string): string | null {
+    const s = this.get(sid)
+    if (!s || s.cli !== 'claude' || s.cliTitel === s.titel) return null
+    s.cliTitel = s.titel
+    this.reg.save()
+    return s.titel
   }
 
   /** Meldung der CLI über Hook, Plugin oder Erweiterung (siehe `melder.ts`). */
