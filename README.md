@@ -79,6 +79,23 @@ macOS or Linux, Node 22, tmux, and at least one of the four CLIs on your path. O
 
 ## Run
 
+The short way: paste this into the coding AI of your choice.
+
+```text
+Install Coop Deck on this machine for me: https://github.com/cmarkus42-rgb/coop-deck
+
+1. Check the requirements first and tell me what is missing before you install anything: macOS or Linux, git, Node 22 or newer, tmux, and at least one of the CLIs Claude Code, Codex, opencode or pi in the path.
+2. Ask me where the source should live. Clone the repository there.
+3. In the folder run "npm install", then "npm test" and "npm run typecheck". If something fails, show me the output and stop.
+4. Start the deck with "npm start" in the background, so that the window stays open when you are done.
+5. On macOS, ask me whether I want it as an app. If so: "npm run app"; the app ends up in release/mac-arm64/.
+
+Rules: no sudo, and install missing requirements only after asking me. If something is unclear, read README.md in the repository.
+At the end, tell me how to start the deck again and where the guide is.
+```
+
+By hand:
+
 ```bash
 npm install        # once
 npm start          # builds and opens the window

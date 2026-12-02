@@ -41,6 +41,23 @@ Version 0.0.3, gebaut und täglich benutzt von einer Person. Entwickelt unter ma
 
 ## Starten
 
+Der kurze Weg: Füge das in die Coding-KI deiner Wahl ein.
+
+```text
+Installiere mir Coop Deck auf diesem Rechner: https://github.com/cmarkus42-rgb/coop-deck
+
+1. Prüfe zuerst die Voraussetzungen und sag mir, was fehlt, bevor du etwas installierst: macOS oder Linux, git, Node 22 oder neuer, tmux und mindestens eine der CLIs Claude Code, Codex, opencode oder pi im Pfad.
+2. Frag mich, wohin der Quelltext soll. Klone das Repository dorthin.
+3. Führe im Ordner „npm install“ aus, danach „npm test“ und „npm run typecheck“. Schlägt etwas fehl, zeig mir die Ausgabe und halte an.
+4. Starte das Deck mit „npm start“ im Hintergrund, damit das Fenster offen bleibt, wenn du fertig bist.
+5. Unter macOS: Frag mich, ob ich es als App will. Wenn ja: „npm run app“; die App liegt dann in release/mac-arm64/.
+
+Regeln: kein sudo, und fehlende Voraussetzungen installierst du erst nach Rückfrage. Ist etwas unklar, lies README.md im Repository.
+Sag mir am Ende, wie ich das Deck wieder starte und wo die Anleitung steht.
+```
+
+Von Hand:
+
 ```bash
 export PATH="/opt/homebrew/opt/node@22/bin:$PATH"   # nur wenn Node 22 über Homebrew neben einem anderen Node liegt
 npm install        # einmal
