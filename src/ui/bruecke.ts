@@ -22,7 +22,7 @@ export interface Typ { id: string; name: string; zweck: string }
 export interface Raum { projekt: Projekt; artefakte: Artefakt[]; sitzungen: Sitzung[]; dienste: Dienst[]; hinweise: Hinweis[]; layout: Layout | null }
 export interface Layout { reiter: { art: string; id?: string; adresse?: string; titel?: string }[]; aktiv?: string; teilung?: number; sicht?: Sicht; leisteZu?: boolean; verknuepfungen?: Record<string, Verknuepfung> }
 export type Sicht = 'beide' | 'links' | 'rechts'
-export interface Zustand { projekte: Projekt[]; clis: Cli[]; typen: Typ[]; basis: string; token: string; startfehler: string[]; einstellungen: { thema: 'dunkel' | 'daemmer' | 'glut' | 'hell'; letztesProjekt?: string; alleProjekteOffen?: boolean; terminalSchrift?: number }; kern: { ohneRueckfragen: boolean; name: string; sprache?: Sprache; anzeigesprache: 'de' | 'en' }; wurzeln: string[] }
+export interface Zustand { projekte: Projekt[]; clis: Cli[]; typen: Typ[]; basis: string; token: string; startfehler: string[]; einstellungen: { thema: 'dunkel' | 'daemmer' | 'glut' | 'hell'; letztesProjekt?: string; alleProjekteOffen?: boolean; kopfBeschriftet?: boolean; leisteBeschriftet?: boolean; terminalSchrift?: number }; kern: { ohneRueckfragen: boolean; name: string; sprache?: Sprache; anzeigesprache: 'de' | 'en' }; wurzeln: string[] }
 
 interface Bruecke {
   ruf(name: string, ...args: unknown[]): Promise<unknown>

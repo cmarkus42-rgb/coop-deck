@@ -93,10 +93,19 @@ export function setzeSchrift(px: number): number {
   return schrift
 }
 
+/** Ziel eines Hyperlinks: eine Datei (`file://…`) als Pfad, alles andere unverändert. */
+export function ausHyperlink(uri: string): string {
+  if (!/^file:\/\//i.test(uri)) return uri
+  try { return decodeURIComponent(new URL(uri).pathname) } catch { return uri }
+}
+
 function anlegen(sid: string): Eintrag {
   const term = new Terminal({
     fontFamily: "'JetBrains Mono', ui-monospace, Menlo, monospace", fontSize: schrift, lineHeight: 1.2, cursorBlink: true,
     scrollback: 8000, allowProposedApi: true, macOptionIsMeta: false, theme: themenAusTokens(thema),
+    // Links, die eine CLI als Hyperlink ausgibt (OSC 8), gehen wie getippte Adressen in den rechten Bereich.
+    // Ohne diese Angabe fragt xterm nach und öffnet ein eigenes Fenster.
+    linkHandler: { activate: (_e, uri) => linkOeffnen(ausHyperlink(uri)) },
   })
   const fit = new FitAddon()
   term.loadAddon(fit)

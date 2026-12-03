@@ -45,6 +45,8 @@ Mehr dazu in [Sessions](02-sessions.md).
 | Rechter Bereich | Artefakte und Seiten, je eines pro Reiter |
 | Fußzeile | **{{ui.pj.knopf}}** mit Name und Kennung, Pfad des Projekts, Dienste, was beim Öffnen startet, die CLI für neue Sessions |
 
+Die Kopfzeile und die Leiste über dem Artefakt zeigen nur Symbole; der Name steht im Tooltip. Der Pfeil links neben den Symbolen (**{{ui.kopf.worteAn}}**) klappt die Beschriftungen auf und wieder zu, je Leiste für sich, und das Deck merkt es sich. Reicht die Breite für die Worte nicht, bleibt es bei den Symbolen, bis wieder Platz ist.
+
 Passen die Reiter eines Bereichs nicht in die Breite, erscheinen neben ihnen Pfeile, die die Reihe verschieben, und eine Auswahlliste mit allen Reitern; bei Sessions steht dort auch ihr Zustand. Das Mausrad über den Reitern schiebt ebenfalls. Der aktive Reiter bleibt immer ganz sichtbar.
 
 ## Schnell irgendwohin

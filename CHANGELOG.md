@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.4
+
+- Security: the screen snapshot no longer travels raw through the tmux control channel. A program in a session could print a line that looked like the end of the reply block (`%end …`), cut the snapshot short and have the rest read as messages from tmux, for example `%exit`. The screen now goes through a tmux buffer and a private temporary file. See `docs/befunde/tmux-blockende.md`.
+- The header and the bar above the artifact show icons only. An arrow to the left of the icons unfolds the labels; the choice is kept per bar, and a bar falls back to icons while the window is too narrow for the words. The dictation button shows its state in the icon, and the bar above the artifact no longer wraps as early.
+- Hyperlinks a CLI prints in the terminal (OSC 8) open as a tab on the right, like typed URLs and file paths; before, a click opened a separate window. The deck no longer opens browser windows of its own.
+
 ## 0.0.3
 
 - Fixed: switching from day back to a dark theme left open artifact tabs in the dark theme that was active when they last loaded (for example ember under a night deck). They reload now.

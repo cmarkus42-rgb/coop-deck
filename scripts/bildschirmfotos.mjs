@@ -193,7 +193,7 @@ async function lauf(lang) {
     const ansicht = await verbinden(debugPort, 'Ansicht des Dokuments', (z) => z.type === 'webview' && z.url.includes(`/a/${artefakte.dokument.id}/`))
     for (let i = 0; i < inhalt.marken.length; i++) {
       const [stelle, satz] = inhalt.marken[i]
-      await f.js(`(() => { const k = [...document.querySelectorAll('.werkzeugleiste button')].filter((b) => !b.classList.contains('icon'))[0]; if (!k.classList.contains('an')) k.click() })()`)
+      await f.js(`(() => { const k = [...document.querySelectorAll('.werkzeugleiste button')].filter((b) => !b.classList.contains('icon') && !b.classList.contains('klappe'))[0]; if (!k.classList.contains('an')) k.click() })()`)
       await warte(400)
       // Erst jetzt messen: das Rückmeldefeld hat die Ansicht kleiner gemacht.
       const p = await ansicht.js(`(() => { const e = [...document.querySelectorAll('[data-coop-ref]')].filter((x) => x.textContent.includes(${JSON.stringify(stelle)})).pop(); if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: Math.round(r.left + r.width * 0.4), y: Math.round(r.top + r.height / 2) } })()`)

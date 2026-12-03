@@ -33,6 +33,9 @@ interface Oberflaeche {
   letztesProjekt?: string
   /** In der Projektleiste ist die Liste aller Projekte aufgeklappt. */
   alleProjekteOffen?: boolean
+  /** Kopfzeile und Leiste über dem Artefakt zeigen Worte neben den Symbolen. Vorgabe: nur Symbole. */
+  kopfBeschriftet?: boolean
+  leisteBeschriftet?: boolean
   /** Schriftgröße der Terminals in Pixeln. */
   terminalSchrift?: number
   layout: Record<string, unknown>
@@ -46,7 +49,7 @@ function schriftGroesse(n: unknown): number {
 
 function einstellungen(): Oberflaeche {
   const e = readJson<Partial<Oberflaeche>>(EINSTELLUNGEN, {})
-  return { thema: e.thema === 'hell' || e.thema === 'daemmer' || e.thema === 'glut' ? e.thema : 'dunkel', letztesProjekt: e.letztesProjekt, alleProjekteOffen: e.alleProjekteOffen !== false, terminalSchrift: schriftGroesse(e.terminalSchrift), layout: e.layout ?? {}, fenster: e.fenster }
+  return { thema: e.thema === 'hell' || e.thema === 'daemmer' || e.thema === 'glut' ? e.thema : 'dunkel', letztesProjekt: e.letztesProjekt, alleProjekteOffen: e.alleProjekteOffen !== false, kopfBeschriftet: e.kopfBeschriftet === true, leisteBeschriftet: e.leisteBeschriftet === true, terminalSchrift: schriftGroesse(e.terminalSchrift), layout: e.layout ?? {}, fenster: e.fenster }
 }
 
 function melden(name: string, ...args: unknown[]): void {
@@ -298,6 +301,11 @@ async function fensterOeffnen(): Promise<void> {
     // macOS: eigene Kopfzeile mit den Ampelknöpfen darin. Sonst der Rahmen des Systems, die Menüleiste bleibt bis Alt verborgen.
     ...(MAC ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 14, y: 14 } } : { autoHideMenuBar: true, icon: path.join(__dirname, '..', '..', 'build', 'icon.png') }),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, webviewTag: true, spellcheck: false },
+  })
+  // Das Deck öffnet nie ein zweites Browserfenster: was die Oberfläche als neues Fenster verlangt, wird ein Reiter rechts.
+  fenster.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/i.test(url)) melden('neuer-reiter', url)
+    return { action: 'deny' }
   })
   fenster.on('close', () => {
     if (!fenster) return

@@ -7,6 +7,7 @@ Ein Artefakt ist etwas, worüber du mit der Session sprichst und das bleibt: ein
 - Das **+** in der Reiterleiste rechts listet die Artefakte des Projekts und legt mit **{{ui.menue.neuesArtefakt}}** ein neues an.
 - In die Adresszeile kannst du eine Adresse, den Namen eines Artefakts oder den Pfad einer Datei im Projekt schreiben.
 - Die Session öffnet Reiter mit `coop zeigen` und springt dabei an eine Stelle.
+- Ein Klick auf eine Adresse oder einen Dateipfad im Terminal öffnet sie als Reiter rechts, auch wenn die CLI sie als Verweis ausgibt. Das Deck öffnet dafür kein eigenes Fenster.
 
 ## Die Typen
 

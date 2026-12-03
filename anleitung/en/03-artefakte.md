@@ -7,6 +7,7 @@ An artifact is something you talk about with the session and that stays: a roadm
 - The **+** in the tab bar on the right lists the artifacts of the project and creates a new one with **{{ui.menue.neuesArtefakt}}**.
 - In the address line you can type a URL, the name of an artifact or the path of a file in the project.
 - The session opens tabs with `coop zeigen` and jumps to a place while doing so.
+- A click on a URL or a file path in the terminal opens it as a tab on the right, also when the CLI prints it as a hyperlink. The deck opens no window of its own for it.
 
 ## The types
 

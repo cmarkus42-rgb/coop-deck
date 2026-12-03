@@ -227,6 +227,14 @@ export class TmuxParser {
    * Leerzeilen), und eine Zeile, die zufaellig mit `%` beginnt, ist Inhalt und
    * keine Benachrichtigung. Gemessen gegen tmux 3.7c: Benachrichtigungen stehen
    * nie innerhalb eines Blocks.
+   *
+   * Grenze, die der Parser nicht aufheben kann: tmux kennzeichnet die Ausgabe im
+   * Block nicht. Eine Inhaltszeile `%end <zeit> <nummer> <flags>` mit Zeit und
+   * Nummer des offenen Blocks ist vom echten Ende nicht zu unterscheiden; beide
+   * Werte sind zu erraten (Sekunden, fortlaufende Nummer), die Flags stehen in
+   * der Zeile selbst. Wer den Parser benutzt, darf deshalb keinen Befehl durch
+   * den Steuerkanal schicken, dessen Ausgabe eine Session bestimmt (Bildschirm,
+   * Puffer, Titel am Zeilenanfang): siehe docs/befunde/tmux-blockende.md.
    */
   private block: { time: number; number: number } | null = null;
 

@@ -1,6 +1,6 @@
 import { render, type ComponentChildren } from 'preact'
 import { Lokal } from '@lokal/ui'
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import '@xterm/xterm/css/xterm.css'
 import './stil.css'
 import { I } from './icon'
@@ -215,6 +215,36 @@ function Leiste(p: { aktiv: string | null; liste: () => MenuePunkt[]; listeTitel
   )
 }
 
+/**
+ * Beschriftungen einer Leiste. Sie zeigt nur Symbole, bis der Mensch die Worte aufklappt (`an`).
+ * Reicht die Breite dafür nicht, bleiben es Symbole, und die Worte kommen wieder, sobald der Platz reicht.
+ */
+function useWorte(an: boolean): [{ current: HTMLDivElement | null }, boolean] {
+  const el = useRef<HTMLDivElement>(null)
+  const bedarf = useRef(0)
+  const [eng, setEng] = useState(false)
+  useLayoutEffect(() => {
+    const l = el.current
+    if (!l) return
+    const pruefe = () => {
+      if (!an) { if (eng) setEng(false); return }
+      if (!eng) { if (l.scrollWidth > l.clientWidth + 1) { bedarf.current = l.scrollWidth; setEng(true) } }
+      else if (l.clientWidth >= bedarf.current) setEng(false)
+    }
+    pruefe()
+    const ro = new ResizeObserver(pruefe)
+    ro.observe(l)
+    return () => ro.disconnect()
+  })
+  return [el, an && !eng]
+}
+
+/** Schalter links neben den Symbolen einer Leiste: klappt ihre Beschriftungen auf und zu. */
+function Klappe({ an, um }: { an: boolean; um: () => void }) {
+  const name = t(an ? 'ui.kopf.worteAus' : 'ui.kopf.worteAn')
+  return <button class="knopf klappe" title={name} aria-label={name} aria-expanded={an} onClick={um}><span class={an ? '' : 'gedreht'}><I n="chevron-right" /></span></button>
+}
+
 function App() {
   const [z, setZ] = useState<Zustand | null>(null)
   const [raum, setRaum] = useState<Raum | null>(null)
@@ -227,6 +257,10 @@ function App() {
   const [teilung, setTeilung] = useState(0.46)
   const [zieht, setZieht] = useState(false)
   const [leisteZu, setLeisteZu] = useState(false)
+  const [kopfBeschriftet, setKopfBeschriftet] = useState(false)
+  const [leisteBeschriftet, setLeisteBeschriftet] = useState(false)
+  const [kopfEl, kopfWorte] = useWorte(kopfBeschriftet)
+  const [leisteEl, leisteWorte] = useWorte(leisteBeschriftet)
   const [suche, setSuche] = useState('')
   const [laufend, setLaufend] = useState<Record<string, number>>({})
   const [alleOffen, setAlleOffen] = useState(true)
@@ -513,6 +547,8 @@ function App() {
       setThema(zz.einstellungen.thema)
       T.setzeSchrift(zz.einstellungen.terminalSchrift ?? T.SCHRIFT_VORGABE)
       setAlleOffen(zz.einstellungen.alleProjekteOffen !== false)
+      setKopfBeschriftet(zz.einstellungen.kopfBeschriftet === true)
+      setLeisteBeschriftet(zz.einstellungen.leisteBeschriftet === true)
       if (zz.startfehler.length) melde(zz.startfehler.join(' '))
       const start = zz.projekte.find((p) => p.id === zz.einstellungen.letztesProjekt)
       if (start) void waehleProjekt(start.id)
@@ -927,18 +963,19 @@ function App() {
 
   return (
     <>
-      <div class="kopf">
+      <div class={`kopf${kopfWorte ? ' beschriftet' : ''}`} ref={kopfEl}>
         <span class="marke">Coop <i>Deck</i></span>
-        <button class="knopf flach" title={t('ui.kopf.leisteTitel')} onClick={() => setLeisteZu(!leisteZu)}><I n="sidebar" /><span class="wort">{leisteZu ? t('ui.kopf.projekteZeigen') : t('ui.kopf.projekteAusblenden')}</span></button>
+        <button class="knopf flach" title={t('ui.kopf.leisteTitel')} aria-label={leisteZu ? t('ui.kopf.projekteZeigen') : t('ui.kopf.projekteAusblenden')} onClick={() => setLeisteZu(!leisteZu)}><I n="sidebar" /><span class="wort">{leisteZu ? t('ui.kopf.projekteZeigen') : t('ui.kopf.projekteAusblenden')}</span></button>
         <span class="projektname">{raum?.projekt.name ?? ''}</span>
         <span class="frei" />
+        <Klappe an={kopfBeschriftet} um={() => { setKopfBeschriftet(!kopfBeschriftet); void ruf('einstellen', { kopfBeschriftet: !kopfBeschriftet }) }} />
         <span class="gruppe" title={t('ui.kopf.bereicheTitel')}>
           {(['links', 'beide', 'rechts'] as Sicht[]).map((s) => <button class={`knopf${sicht === s ? ' an' : ''}`} title={t(`ui.sicht.${s}`)} onClick={() => setSicht(s)}><I n={s === 'links' ? 'view-left' : s === 'beide' ? 'view-both' : 'view-right'} /><span class="wort">{t(`ui.sicht.${s}`)}</span></button>)}
         </span>
         <button class={`knopf${eingangOffen ? ' an' : ''}`} title={t('ui.eingang')} onClick={() => setEingangOffen(!eingangOffen)}><I n="bell" /><span class="wort">{t('ui.eingang')}</span>{dringend ? <span class="zaehler">{dringend}</span> : null}</button>
         <button class="knopf" title={t('ui.thema.wechseln')} onClick={() => { const neu = thema === 'dunkel' ? 'daemmer' : thema === 'daemmer' ? 'glut' : thema === 'glut' ? 'hell' : 'dunkel'; setThema(neu); void ruf('einstellen', { thema: neu }) }}><I n={thema === 'hell' ? 'sun' : 'moon'} /><span class="wort">{t(thema === 'hell' ? 'ui.thema.tag' : thema === 'daemmer' ? 'ui.thema.daemmer' : thema === 'glut' ? 'ui.thema.glut' : 'ui.thema.nacht')}</span></button>
         <button class={`knopf mikro ${diktat}`} title={t('ui.diktat.titel', { ziel: diktatZiel() })} onMouseDown={(e) => e.preventDefault()} onClick={() => aktion.current('diktat')}>
-          <I n="mic" /><span class="wort">{diktat === 'nimmt' ? t('ui.diktat.aufnahme', { ziel: diktatZiel() }) : diktat === 'erkennt' ? t('ui.diktat.erkennt') : t('ui.diktat')}</span>
+          <I n={diktat === 'nimmt' ? 'stop' : diktat === 'erkennt' ? 'clock' : 'mic'} /><span class="wort">{diktat === 'nimmt' ? t('ui.diktat.aufnahme', { ziel: diktatZiel() }) : diktat === 'erkennt' ? t('ui.diktat.erkennt') : t('ui.diktat')}</span>
         </button>
         <button class="knopf" title={t('ui.suchen.titel')} onClick={() => setPalette(true)}><I n="search" /><span class="wort">{t('ui.suchen')}</span></button>
         <Lokal lage={() => { const st = stand.current; const s = st.raum?.sitzungen.find((y) => y.id === st.aktivS); const r = st.reiter.find((y) => y.key === st.aktivR); return { projekt: st.raum?.projekt.name, pfad: st.raum?.projekt.pfad, sitzung: s ? `${s.titel} (${s.cli ?? s.art}, ${s.zustand})` : undefined, reiter: r ? `${r.titel} (${r.art})` : undefined, sicht } }} diktat={() => aktion.current('diktat')} diktatLaeuft={diktat !== 'aus'} melde={setMeldung} />
@@ -1061,7 +1098,7 @@ function App() {
                 ))}
               </Leiste>
               {aktiverReiter && (
-                <div class="werkzeugleiste">
+                <div class={`werkzeugleiste${leisteWorte ? ' beschriftet' : ''}`} ref={leisteEl}>
                   <span class="gruppe">
                     <button class="knopf icon" title={t('ui.reiter.zurueck')} aria-label={t('ui.reiter.zurueck')} onClick={() => ansichten.get(aktivR!)?.goBack()}><I n="arrow-left" /></button>
                     <button class="knopf icon" title={t('ui.reiter.vor')} aria-label={t('ui.reiter.vor')} onClick={() => ansichten.get(aktivR!)?.goForward()}><I n="arrow-right" /></button>
@@ -1075,6 +1112,7 @@ function App() {
                       if (/^https?:\/\//i.test(zt) && aktiverReiter.art === 'web') ansichten.get(aktivR!)?.loadURL(zt)
                       else void oeffneZiel(zt)
                     }} />
+                  <Klappe an={leisteBeschriftet} um={() => { setLeisteBeschriftet(!leisteBeschriftet); void ruf('einstellen', { leisteBeschriftet: !leisteBeschriftet }) }} />
                   <span class="gruppe">
                     {WERKZEUGE.map(([id, name, hilfe]) => <button class={`knopf${werkzeug === id ? ' an' : ''}`} title={t(hilfe)} onClick={() => { setWerkzeug(werkzeug === id ? null : id); setRueckOffen(true) }}><I n={WERKZEUG_ICON[id] ?? 'edit'} /><span class="wort">{t(name)}</span></button>)}
                   </span>

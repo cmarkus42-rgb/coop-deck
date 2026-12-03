@@ -13,6 +13,9 @@ import { spawn, execFile, type ChildProcess } from 'child_process'
 import { StringDecoder } from 'string_decoder'
 import { TmuxParser, type TmuxEvent } from './parser'
 import { enhancedPath } from '../basis'
+import fs from 'fs'
+import os from 'os'
+import path from 'path'
 import { t } from '../../texte'
 
 /**
@@ -146,6 +149,19 @@ export interface ClientEvents {
   exit: () => void
 }
 
+/** Für die Befehlszeile von tmux: zwischen einfachen Anführungszeichen gilt jedes Zeichen wörtlich. */
+const woertlich = (text: string): string => `'${text.replace(/'/g, `'\\''`)}'`
+
+/** Zählt die Puffer für Schnappschüsse; mit der Prozessnummer ist der Name auf dem Server eindeutig. */
+let bildNr = 0
+
+/** Startet den Control-Mode-Client von tmux. Tests setzen an dieser Stelle einen nachgebauten Datenstrom ein. */
+const steuerClient = (name: string): ChildProcess =>
+  spawn('tmux', ['-L', SOCKET, '-f', '/dev/null', '-C', 'attach-session', '-t', name], {
+    stdio: ['pipe', 'pipe', 'pipe'],
+    env: umgebung({ TERM: 'xterm-256color' }),
+  })
+
 /** Ein Control-Mode-Client an genau einer Session. */
 export class TmuxClient {
   private proc: ChildProcess
@@ -160,11 +176,8 @@ export class TmuxClient {
   /** Fortlaufend über alle Ausgabestücke: ein Zeichen darf über die Stückgrenze reichen. */
   private ausgabe = new StringDecoder('utf-8')
 
-  constructor(readonly name: string, private on: ClientEvents) {
-    this.proc = spawn('tmux', ['-L', SOCKET, '-f', '/dev/null', '-C', 'attach-session', '-t', name], {
-      stdio: ['pipe', 'pipe', 'pipe'],
-      env: umgebung({ TERM: 'xterm-256color' }),
-    })
+  constructor(readonly name: string, private on: ClientEvents, starten: (name: string) => ChildProcess = steuerClient) {
+    this.proc = starten(name)
     this.parser.onEvent((e) => this.handle(e))
     // Als latin1, ein Zeichen je Byte: tmux schneidet rohes UTF-8 in %output mitten im Zeichen und
     // schließt die Zeile. Ein Decoder vor dem Zerlegen in Zeilen machte daraus Ersatzzeichen, die zwei
@@ -217,6 +230,11 @@ export class TmuxClient {
     }
   }
 
+  /**
+   * Nur für Befehle, deren Ausgabe eine Session nicht bestimmt (Zahlen, feste Texte von tmux): der
+   * Antwortblock endet an der ersten passenden `%end`-Zeile, und Text aus einer Session könnte sie
+   * vortäuschen. Bildschirm, Puffer und Formate mit Titeln gehören nicht hierher (siehe `snapshot`).
+   */
   private command(cmd: string): Promise<string[]> {
     if (this.closed || !this.proc.stdin?.writable) return Promise.reject(new Error(t('tmux.nichtVerbunden')))
     return new Promise((resolve, reject) => {
@@ -229,19 +247,37 @@ export class TmuxClient {
     await this.command(`refresh-client -C ${Math.max(20, cols | 0)}x${Math.max(5, rows | 0)}`).catch(() => undefined)
   }
 
-  /** Inhalt und Cursor; danach folgende Ausgabe gehört obendrauf. */
+  /**
+   * Inhalt und Cursor; danach folgende Ausgabe gehört obendrauf.
+   *
+   * Der Bildschirm kommt nicht durch den Steuerkanal: `capture-pane` legt ihn in einen Puffer von
+   * tmux, `save-buffer` schreibt den Puffer in eine Datei, das Deck liest die Datei. Die Befehle
+   * laufen weiter im Steuerkanal, der Zeitpunkt des Schnappschusses bleibt also eindeutig; ihre
+   * Antwortblöcke sind aber leer. So kann keine Zeile des Bildschirms als `%end` oder als Meldung
+   * gelten. Scheitert die Ablage, scheitert der Schnappschuss; einen Rückweg über `-p` gibt es nicht.
+   */
   async snapshot(history = 800): Promise<Snapshot> {
+    // Eigener Ordner je Schnappschuss, nur für diesen Nutzer lesbar: der Bildschirm kann Vertrauliches zeigen.
+    const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'coopdeck-bild-'))
+    const datei = path.join(ordner, 'bild')
+    const puffer = `coopdeck-bild-${process.pid}-${++bildNr}`
     this.dropOutput = true
     try {
       const head = this.command(`display-message -p -t ${this.name} '#{cursor_x} #{cursor_y} #{cursor_flag} ${MODI.map(([, f]) => f).join(' ')}'`)
-      const body = this.command(`capture-pane -p -e -J -t ${this.name} -S -${history}`)
-      const [h, lines] = await Promise.all([head, body])
+      const bild = this.command(`capture-pane -b ${puffer} -e -J -t ${this.name} -S -${history}`)
+      // tmux schreibt die Datei, bevor es den Block schließt (gemessen: 3.7c); danach ist sie vollständig.
+      const ablage = this.command(`save-buffer -b ${puffer} ${woertlich(datei)}`)
+      void this.command(`delete-buffer -b ${puffer}`).catch(() => undefined)
+      const [h] = await Promise.all([head, bild, ablage])
+      // Ohne Umweg über die Ereignisschleife: bis hier verworfene Ausgabe steckt im Schnappschuss.
+      const text = fs.readFileSync(datei, 'utf-8')
       const [x, y, cursor, ...flags] = (h[0] ?? '0 0').trim().split(/\s+/).map(Number)
       const modi = MODI.filter((_m, i) => flags[i] === 1).map(([name]) => name)
       if (cursor === 0) modi.push('cursor-aus')
-      return { content: lines.join('\n'), cursorX: Number.isFinite(x) ? x : 0, cursorY: Number.isFinite(y) ? y : 0, modi }
+      return { content: text.endsWith('\n') ? text.slice(0, -1) : text, cursorX: Number.isFinite(x) ? x : 0, cursorY: Number.isFinite(y) ? y : 0, modi }
     } finally {
       this.dropOutput = false
+      fs.rmSync(ordner, { recursive: true, force: true })
     }
   }
 

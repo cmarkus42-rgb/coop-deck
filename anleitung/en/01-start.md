@@ -45,6 +45,8 @@ More in [Sessions](02-sessions.md).
 | Right pane | Artifacts and pages, one per tab |
 | Footer | **{{ui.pj.knopf}}** with name and identifier, path of the project, services, what starts on opening, the CLI for new sessions |
 
+The header and the bar above the artifact show icons only; the name is in the tooltip. The arrow to the left of the icons (**{{ui.kopf.worteAn}}**) unfolds the labels and folds them again, separately for each bar, and the deck remembers it. If there is not enough width for the words, the icons stay until there is room again.
+
 If the tabs of a pane do not fit, arrows appear next to them to scroll the row, together with a list of all tabs; for sessions it also shows their state. The mouse wheel over the tabs scrolls as well. The active tab always stays fully visible.
 
 ## Getting anywhere quickly
