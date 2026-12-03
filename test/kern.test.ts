@@ -824,6 +824,31 @@ test('Sprache der Oberfläche: Englisch gilt für Briefing, Befehl, Rückmeldung
   }
 })
 
+test('Schlange: derselbe Auftrag wartet nur einmal; ein geänderter kommt dazu (R-52)', async () => {
+  const deck = new deckMod.Deck()
+  await deck.start()
+  const dir = path.join(tmp, 'schlange-projekt')
+  fs.mkdirSync(dir, { recursive: true })
+  const p = deck.projekte.hinzufuegen(dir)!
+  const s = await deck.sitzungen.starten({ projekt: p, art: 'terminal', briefing: () => '' })
+  const laenge: number[] = []
+  deck.sitzungen.on('schlange', (sid: string, n: number) => { if (sid === s.id) laenge.push(n) })
+  try {
+    // Eine frisch gestartete Session nimmt noch nichts an: die Aufträge bleiben in der Schlange.
+    deck.sitzungen.zustellen(s.id, 'Antworten im Fragebogen, 2 von 3')
+    deck.sitzungen.zustellen(s.id, 'Antworten im Fragebogen, 2 von 3')
+    deck.sitzungen.zustellen(s.id, 'Antworten  im\nFragebogen, 2 von 3'.replace('  im', ' im'))
+    assert.deepEqual(laenge, [1, 1, 1])
+    deck.sitzungen.zustellen(s.id, 'Antworten im Fragebogen, 3 von 3')
+    // Mit eigener Kennung ist es ein eigener Auftrag: seine Zustellung wird einzeln gemeldet.
+    deck.sitzungen.zustellen(s.id, 'Antworten im Fragebogen, 3 von 3', 'k-1')
+    assert.deepEqual(laenge, [1, 1, 1, 2, 3])
+  } finally {
+    await deck.sitzungen.beenden(s.id).catch(() => undefined)
+    await deck.stop()
+  }
+})
+
 test('Reiter: die Session nennt ihr Thema, ein Name von Hand geht vor', async () => {
   const deck = new deckMod.Deck()
   await deck.start()

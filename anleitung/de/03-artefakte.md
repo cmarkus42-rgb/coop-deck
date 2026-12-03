@@ -26,6 +26,8 @@ Typisierte Artefakte trennen Daten und Darstellung. Die Session ändert die Date
 | **{{typ.frei}}** | Eigenes HTML im Artefaktordner, wenn kein Typ passt. |
 | **{{typ.designsystem}}** | Ordnet dem Projekt ein Designsystem zu und zeigt Farben, Schrift, Maße und Bausteine. |
 
+Hast du im Fragebogen oder in der Variantenwahl gesendet, ist der Knopf gesperrt und daneben steht, wann abgeschickt wurde. Die Session liest es, sobald ihr laufender Schritt endet; so lange passiert sichtbar nichts. Änderst du eine Antwort oder die Wahl, kannst du erneut senden. Derselbe Auftrag wartet in einer Session nie zweimal.
+
 ## Die Roadmap
 
 Den Zustand eines Punktes änderst du in der Ansicht, die Session mit `coop roadmap status`. „Erledigt“ setzt nur du: Meldet die Session einen Punkt als erledigt, ist das ein Vorschlag, den du bestätigst. Änderst du etwas in der Ansicht, erfährt es die Session, die an der Roadmap arbeitet.

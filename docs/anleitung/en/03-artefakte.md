@@ -28,6 +28,8 @@ Typed artifacts separate data from presentation. The session changes the data fi
 | **Free artifact** | Your own HTML in the artifact folder when no type fits. |
 | **Design system** | Assigns a design system to the project and shows its colours, type, measures and components. |
 
+Once you have sent from the questionnaire or the variant choice, the button is locked and next to it you read when it was sent. The session reads it as soon as its current step ends; until then nothing visible happens. If you change an answer or the choice, you can send again. The same request never waits twice in one session.
+
 ## The roadmap
 
 You change the state of an item in the view, the session with `coop roadmap status`. Only you set “done”: when the session reports an item as done, that is a proposal you confirm. When you change something in the view, the session working on the roadmap is told.

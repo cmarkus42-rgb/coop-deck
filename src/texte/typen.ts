@@ -67,6 +67,8 @@ export const de = {
   'typ.fragebogen.leer': 'Noch keine Fragen. Der Agent trägt sie in die Datendatei ein.',
   'typ.fragebogen.beantwortet': '{n} von {von} beantwortet',
   'typ.fragebogen.senden': 'Antworten an die Session senden',
+  'typ.fragebogen.nochmal': 'Geänderte Antworten senden',
+  'typ.fragebogen.geschickt': 'Abgeschickt um {zeit}. Die Session liest die Antworten, sobald ihr laufender Schritt endet.',
 
   // --- Review
   'typ.review.titel': 'Review',
@@ -151,6 +153,8 @@ export const de = {
   'typ.variantenwahl.waehlen': 'Diese wählen',
   'typ.variantenwahl.leer': 'Noch keine Varianten. Der Agent trägt sie in die Datendatei ein.',
   'typ.variantenwahl.senden': 'Wahl an die Session senden',
+  'typ.variantenwahl.nochmal': 'Geänderte Wahl senden',
+  'typ.variantenwahl.geschickt': 'Abgeschickt um {zeit}. Die Session liest die Wahl, sobald ihr laufender Schritt endet.',
 
   // --- Verlauf der Rückmeldungen
   'typ.verlauf.titel': 'Verlauf: {name}',
@@ -232,6 +236,8 @@ export const en: Record<keyof typeof de, string> = {
   'typ.fragebogen.leer': 'No questions yet. The agent enters them in the data file.',
   'typ.fragebogen.beantwortet': '{n} of {von} answered',
   'typ.fragebogen.senden': 'Send answers to the session',
+  'typ.fragebogen.nochmal': 'Send changed answers',
+  'typ.fragebogen.geschickt': 'Sent at {zeit}. The session reads the answers as soon as its current step ends.',
 
   // --- Review
   'typ.review.titel': 'Review',
@@ -316,6 +322,8 @@ export const en: Record<keyof typeof de, string> = {
   'typ.variantenwahl.waehlen': 'Choose this one',
   'typ.variantenwahl.leer': 'No variants yet. The agent enters them in the data file.',
   'typ.variantenwahl.senden': 'Send choice to the session',
+  'typ.variantenwahl.nochmal': 'Send changed choice',
+  'typ.variantenwahl.geschickt': 'Sent at {zeit}. The session reads the choice as soon as its current step ends.',
 
   // --- History of feedback
   'typ.verlauf.titel': 'History: {name}',

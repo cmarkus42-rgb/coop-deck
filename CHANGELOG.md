@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Questionnaire and variant choice show that the answers were sent: the button locks, the time is shown, and it unlocks when an answer changes. Before, nothing happened visibly until the session finished its step, and pressing again delivered the request several times. An identical request that is still waiting for a session is no longer queued twice.
+
 ## 0.0.4
 
 - Security: the screen snapshot no longer travels raw through the tmux control channel. A program in a session could print a line that looked like the end of the reply block (`%end …`), cut the snapshot short and have the rest read as messages from tmux, for example `%exit`. The screen now goes through a tmux buffer and a private temporary file. See `docs/befunde/tmux-blockende.md`.

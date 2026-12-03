@@ -67,6 +67,35 @@
     return fetch(`/api/p/${pid}/aktion`, { method: 'POST', body: JSON.stringify(a) })
   }
 
+  /**
+   * Was aus diesem Artefakt zuletzt an die Session ging. Die Session liest es erst, wenn ihr laufender
+   * Schritt endet; ohne Anzeige sieht ein Sendeknopf aus, als sei nichts geschehen, und man drückt noch
+   * einmal. `abdruck` ist der Inhalt, der abgeschickt wird, als Text: ändert er sich, darf wieder gesendet werden.
+   * Der Stand gilt für diesen Reiter (sessionStorage).
+   */
+  function geschickt(abdruck) {
+    const merk = `coop-geschickt:${pid}:${aid}`
+    let g = null
+    try { g = JSON.parse(sessionStorage.getItem(merk) || 'null') } catch (e) { /* unlesbar gilt als nichts */ }
+    return {
+      /** Uhrzeit, wenn genau dieser Inhalt schon abgeschickt ist, sonst null. */
+      zeit: g && g.abdruck === abdruck ? g.zeit : null,
+      /** Es wurde schon einmal etwas abgeschickt, der Inhalt ist seitdem geändert. */
+      geaendert: !!g && g.abdruck !== abdruck,
+      /** Schickt den Auftrag und merkt ihn; der Knopf ist währenddessen gesperrt. Liefert, ob das Deck ihn angenommen hat. */
+      async senden(knopf, auftrag) {
+        if (knopf) knopf.disabled = true
+        let ok = false
+        try { ok = (await aktion(auftrag)).ok } catch (e) { ok = false }
+        if (ok) {
+          const j = new Date()
+          try { sessionStorage.setItem(merk, JSON.stringify({ abdruck, zeit: `${String(j.getHours()).padStart(2, '0')}:${String(j.getMinutes()).padStart(2, '0')}` })) } catch (e) { /* ohne Speicher bleibt nur die Sperre bis zum Neuzeichnen */ }
+        }
+        return ok
+      },
+    }
+  }
+
   function fehlerZeigen(fehler) {
     let kasten = document.getElementById('coop-fehler')
     if (!fehler || !fehler.length) { if (kasten) kasten.remove(); return }
@@ -138,5 +167,5 @@
     else void horchen()
   } catch (e) { /* ohne Live-Verbindung bleibt die Seite benutzbar */ }
 
-  window.coop = { pid, aid, laden, speichern, aendern, aktion, springe, fehlerZeigen, el, t, gebiet, saeubern, beiAenderung: (fn) => hoerer.push(fn) }
+  window.coop = { pid, aid, laden, speichern, aendern, aktion, geschickt, springe, fehlerZeigen, el, t, gebiet, saeubern, beiAenderung: (fn) => hoerer.push(fn) }
 })()

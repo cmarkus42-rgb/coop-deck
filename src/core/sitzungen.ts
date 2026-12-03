@@ -427,7 +427,9 @@ export class Sitzungen extends EventEmitter {
     const s = this.get(sid)
     if (!s || s.zustand === 'beendet') throw new Error(t('fehler.sitzungLaeuftNicht'))
     const l = this.laufzeit(sid)
-    l.schlange.push({ text: text.replace(/\s*\n+\s*/g, ' ').trim(), kennung })
+    const zeile = text.replace(/\s*\n+\s*/g, ' ').trim()
+    // Derselbe Auftrag wartet schon ungelesen (zweimal gedrückt): ein zweites Mal bringt der Session nichts.
+    if (!l.schlange.some((n) => n.text === zeile && n.kennung === kennung)) l.schlange.push({ text: zeile, kennung })
     this.emit('schlange', sid, l.schlange.length)
     if (sofort) void this.pumpen(s, l, true)
   }

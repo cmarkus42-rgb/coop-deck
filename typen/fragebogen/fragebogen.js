@@ -1,6 +1,6 @@
 /* Fragebogen — der Agent fragt mit Vorschlag je Punkt, der Mensch antwortet im Artefakt. */
 (function () {
-  const { el, laden, aendern, aktion, fehlerZeigen, t } = window.coop
+  const { el, laden, aendern, geschickt, fehlerZeigen, t } = window.coop
 
   async function setze(fid, patch) {
     fehlerZeigen(await aendern((d) => Object.assign(d.fragen.find((f) => f.id === fid), patch)))
@@ -13,6 +13,8 @@
     try { d = JSON.parse(stand.daten || '{}') } catch (e) { return fehlerZeigen([t('typ.allg.keinJson', { grund: e.message })]) }
     d.fragen = d.fragen || []
     document.title = d.titel || t('typ.fragebogen.titel')
+    // Abgeschickt gilt für genau diese Antworten; ändert sich eine, darf wieder gesendet werden.
+    const g = geschickt(JSON.stringify(d.fragen.map((f) => [f.id, f.antwort || ''])))
     const beantwortet = d.fragen.filter((f) => (f.antwort || '').trim()).length
     const wurzel = el('main', { class: 'blatt' }, el('h1', { text: d.titel || t('typ.fragebogen.titel') }), d.einleitung ? el('p', { class: 'leise', text: d.einleitung }) : null)
     for (const f of d.fragen) {
@@ -26,9 +28,11 @@
     }
     if (!d.fragen.length) wurzel.append(el('p', { class: 'leise', text: t('typ.fragebogen.leer') }))
     wurzel.append(el('footer', { class: 'senden' },
-      el('span', { class: 'leise', text: t('typ.fragebogen.beantwortet', { n: beantwortet, von: d.fragen.length }) }),
-      el('button', { class: 'knopf haupt', text: t('typ.fragebogen.senden'), disabled: !beantwortet, onclick: () =>
-        aktion({ art: 'antworten', artefakt: window.coop.aid }) })))
+      el('span', { class: 'leise', role: 'status', text: g.zeit
+        ? t('typ.fragebogen.geschickt', { zeit: g.zeit })
+        : t('typ.fragebogen.beantwortet', { n: beantwortet, von: d.fragen.length }) }),
+      el('button', { class: 'knopf haupt', text: t(g.geaendert ? 'typ.fragebogen.nochmal' : 'typ.fragebogen.senden'), disabled: !beantwortet || !!g.zeit, onclick: (e) =>
+        g.senden(e.currentTarget, { art: 'antworten', artefakt: window.coop.aid }).then(zeichne) })))
     const y = scrollY
     document.body.replaceChildren(wurzel)
     scrollTo(0, y)
