@@ -45,12 +45,21 @@ All of these also work with “Deck, …” in front, as do “Deck, switch to s
 
 ## Reading aloud
 
-Under **{{ui.einst.voice}}** you turn reading aloud on and off; the checkbox takes effect at once, and turning it off stops what is being read. Read aloud are notes and questions of the session you have in front of you, and everything a session reports with `coop melden`.
+Under **{{ui.einst.voice}}** you turn reading aloud on and off; the checkbox takes effect at once, and turning it off stops what is being read. Read aloud are notes and questions of the session you have in front of you, everything a session reports with `coop melden`, and what it says with `coop sagen` (see below).
 
 - Without further settings the voice of the system speaks (`say` on macOS, `espeak-ng` on Linux).
 - For a Piper voice, enter the path of an `.onnx` file. If a pronunciation table lies next to the model, it is used.
 - The deck plays the voice itself. While listening, the microphone filters it out, so a normally spoken “stop” ends the announcement.
 - Set the volume with the slider. **{{ui.einst.sprechProbe}}** plays a sentence as a test.
+
+## Sessions speak
+
+With listening and reading aloud you can work without looking at the screen: you speak into the deck, and the session answers by voice. The deck does not read the screen for this. The session itself says what matters, with `coop sagen "<text>"`, in short sentences and without code, paths or IDs. The written text in the terminal stays complete.
+
+- Under **{{ui.einst.sagen}}** you choose how much is spoken: **{{ui.einst.sagen.knapp}}** (default), **{{ui.einst.sagen.alles}}** or **{{ui.einst.sagen.aus}}**. With “everything relevant” the session speaks in prose instead of lists, at most four or five sentences at a time, announces longer steps before taking them, and asks whether you want to hear long lists or rather look at them.
+- It is spoken only when reading aloud is on, and only by the session voice currently goes to: the pinned one, otherwise the one in front. The others stay silent and keep working.
+- Several announcements in a row wait for each other instead of interrupting. “stop” while listening, or turning reading aloud off, also ends the waiting ones.
+- The rule is in a session's briefing. If you change reading aloud or the level, restart the session so that it knows.
 
 ## Remote control
 

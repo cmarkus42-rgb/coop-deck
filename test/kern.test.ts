@@ -182,6 +182,46 @@ test('Deck: Befehle der Kommandozeile legen Artefakte, Punkte, Fragen und Hinwei
   deck.stop()
 })
 
+test('Sagen: spricht nur mit eingeschaltetem Vorlesen und nur für die Session, an die Sprache geht; das Briefing nennt es nur dann', async () => {
+  const projekt = path.join(tmp, 'p-sagen')
+  fs.mkdirSync(projekt)
+  const deck = new deckMod.Deck()
+  const k = { projektPfad: projekt }
+  try {
+    assert.equal((await deck.befehl(['sagen', ' '], k)).code, 1)
+    const aus = await deck.befehl(['sagen', 'Fertig.'], k)
+    assert.equal(aus.code, 0)
+    assert.match(aus.aus, /Vorlesen ist aus/)
+    await deck.befehl(['artefakt', 'liste'], k)
+    const p = deck.projekte.liste().find((x) => x.pfad === projekt)!
+    const brief = () => deck.briefing(deck.projekt(p.id), { id: 'x', titel: 'T' })
+    assert.ok(!brief().includes('coop sagen'))
+
+    // Eine Stimme, die es nicht gibt: nichts wird abgespielt, der Befehl sagt es.
+    deck.einstellungen.get().sprache = { ausgabe: true, stimme: path.join(tmp, 'keine-stimme.onnx') }
+    assert.match((await deck.befehl(['sagen', 'Fertig.'], k)).aus, /keine Stimme bereit/)
+    assert.match(brief(), /coop sagen/)
+    assert.match(brief(), /am Ende einer Antwort das Wesentliche/)
+    assert.ok(!brief().includes('Sprechregeln'))
+
+    // Nur die Session, an die Sprache geht.
+    const s = { id: 's1', titel: 'Eins' } as Parameters<typeof deck.sagen>[0]
+    deck.sprachSitzung = 's2'
+    assert.match(deck.sagen(s, 'Fertig.'), /nicht das Ziel der Sprache/)
+    deck.sprachSitzung = 's1'
+    assert.match(deck.sagen(s, 'Fertig.'), /keine Stimme bereit/)
+
+    deck.einstellungen.get().sprache!.sagen = 'alles'
+    assert.match(brief(), /Sprechregeln/)
+    deck.einstellungen.get().sprache!.sagen = 'aus'
+    assert.ok(!brief().includes('coop sagen'))
+    assert.match(deck.sagen(s, 'Fertig.'), /Vorlesen ist aus/)
+  } finally {
+    deck.einstellungen.get().sprache = undefined
+    deck.stop()
+  }
+})
+
 test('Server: ohne Token kein Zugriff; mit Token Artefaktseite, Daten und Schreibprüfung', async () => {
   const projekt = path.join(tmp, 'p4')
   fs.mkdirSync(projekt)
@@ -275,7 +315,9 @@ test('tmux: Session starten, tippen, Ausgabe und Schnappschuss stimmen, Ende wir
 
 test('MCP: Tools übersetzen in die Argumente des Befehls; Pflichtfelder werden geprüft', async () => {
   const mcp = await import('../src/cli/mcp')
-  assert.ok(mcp.TOOLS.length < 20)
+  // Wenige Tools: jedes kostet Platz in jedem Kontext. `coop_sagen` kam als zwanzigstes dazu.
+  assert.ok(mcp.TOOLS.length <= 20)
+  assert.deepEqual(mcp.TOOLS.find((x) => x.name === 'coop_sagen')!.argv({ text: 'Fertig.' }), ['sagen', 'Fertig.'])
   const rufe: string[][] = []
   const aus = async (argv: string[]) => { rufe.push(argv); return { code: 0, aus: 'gut' } }
   const init = await mcp.behandeln({ id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } }, aus) as { result: { protocolVersion: string; capabilities: object } }

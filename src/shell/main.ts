@@ -179,13 +179,15 @@ const methoden: Methoden = {
   schweigen: () => sp.schweigen(),
   /** Das Fenster hat eine Ansage zu Ende gespielt (oder konnte sie nicht spielen). */
   vorgelesen: (nr: number) => { const f = vorleseEnde.get(Number(nr)); vorleseEnde.delete(Number(nr)); f?.() },
+  /** Wohin Sprache gerade geht: nur diese Session darf mit `coop sagen` sprechen. */
+  sprachZiel: (sid: unknown) => { deck.sprachSitzung = typeof sid === 'string' && sid ? sid : null },
   /** Probe aus den Einstellungen: spricht auch, wenn das Vorlesen sonst aus ist. */
   sprechProbe: () => sp.sprechen(t('voice.probe'), sprache()),
   spracheEinstellen: (patch: sp.SprachEinstellung) => {
     const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
     const tasten: Record<string, string> = {}
     for (const [k, v] of Object.entries(patch.tasten ?? {})) if (/^[a-z0-9_-]{1,24}$/i.test(k) && v in sp.AKTIONEN) tasten[k.toLowerCase()] = v
-    deck.einstellungen.get().sprache = { modell: text(patch.modell), sprache: text(patch.sprache), kurzbefehle: patch.kurzbefehle === false ? false : undefined, selbstSenden: patch.selbstSenden === true || undefined, ausgabe: !!patch.ausgabe, stimme: text(patch.stimme), piper: text(patch.piper), lautstaerke: Number(patch.lautstaerke) > 0 && Number(patch.lautstaerke) !== 100 ? Math.min(150, Math.max(5, Math.round(Number(patch.lautstaerke)))) : undefined, bruecke: text(patch.bruecke), tasten: Object.keys(tasten).length ? tasten : undefined }
+    deck.einstellungen.get().sprache = { modell: text(patch.modell), sprache: text(patch.sprache), kurzbefehle: patch.kurzbefehle === false ? false : undefined, selbstSenden: patch.selbstSenden === true || undefined, ausgabe: !!patch.ausgabe, sagen: patch.sagen === 'aus' || patch.sagen === 'alles' ? patch.sagen : undefined, stimme: text(patch.stimme), piper: text(patch.piper), lautstaerke: Number(patch.lautstaerke) > 0 && Number(patch.lautstaerke) !== 100 ? Math.min(150, Math.max(5, Math.round(Number(patch.lautstaerke)))) : undefined, bruecke: text(patch.bruecke), tasten: Object.keys(tasten).length ? tasten : undefined }
     deck.einstellungen.save()
     fern.start(sprache().bruecke)
     return kern()

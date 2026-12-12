@@ -11,7 +11,7 @@ export interface Bezug { ref?: string; label?: string; selektor?: string; inhalt
 export interface Marke { nr: number; art: string; text: string; bezug: Bezug; rect?: { x: number; y: number; w: number; h: number } }
 export interface Hinweis { id: string; von: string; artefakt?: string; ref?: string; text: string }
 export interface Frage { id: string; titel: string; text?: string; optionen: { id: string; titel: string; beschreibung?: string }[] }
-export interface Sprache { modell?: string; sprache?: string; ausgabe?: boolean; stimme?: string; piper?: string; lautstaerke?: number; bruecke?: string; tasten?: Record<string, string>; kurzbefehle?: boolean; selbstSenden?: boolean }
+export interface Sprache { modell?: string; sprache?: string; ausgabe?: boolean; stimme?: string; piper?: string; lautstaerke?: number; bruecke?: string; tasten?: Record<string, string>; kurzbefehle?: boolean; selbstSenden?: boolean; sagen?: 'aus' | 'knapp' | 'alles' }
 export interface SprachLage { erkennung: boolean; ausgabe: boolean; vorleser: 'piper' | 'system' | null; vorleserFehlt: string | null; stimmen: string[]; fehlt: string[]; modell: string | null; fernbedienung: boolean; aktionen: Record<string, string>; tastenVorgabe: Record<string, string>; fernFehler: string | null }
 export interface Befehl { aktion: string; name?: string; rufwort?: true }
 export interface HoerMeldung { art: 'beginn' | 'erkennt' | 'verworfen' | 'text' | 'fehler'; nr: number; text?: string; befehl?: Befehl | null }

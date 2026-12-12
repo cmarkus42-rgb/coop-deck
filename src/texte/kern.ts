@@ -151,6 +151,9 @@ export const de = {
   'briefing.anfordern': '- `coop anfordern "<was du brauchst>" [--text "<worauf es ankommt>"] [--art foto|ton|beides] [--warten]` — Fotos oder gesprochene Notizen von {name}s Handy. Mit `--warten` als Hintergrundbefehl starten: er endet mit den Dateipfaden, sobald abgeschickt ist; Ton kommt als Text dazu. Nutze das, wenn du etwas sehen musst, das nicht im Rechner liegt.',
   'briefing.meldenTelegram': '- `coop melden "<ein, zwei Sätze>"` — Nachricht an {name} über Telegram. Nutze das, wenn du auf etwas Längeres gewartet hast (Build, Testlauf, Druck) und das Ergebnis da ist, oder wenn du ohne {name} nicht weiterkommst. Nicht für Zwischenstände.',
   'briefing.melden': '- `coop melden "<ein, zwei Sätze>"` — Mitteilung auf {name}s Rechner, wenn ein längeres Warten zu Ende ist oder du ohne {name} nicht weiterkommst. Nicht für Zwischenstände.',
+  'briefing.sagen': '- `coop sagen "<ein, zwei Sätze>"` — {name} hört das: das Deck liest es vor, ohne Band und ohne Mitteilung. Gesprochen wird nur, solange deine Session das Ziel der Sprache ist (vorn oder angeheftet); sonst antwortet der Befehl „nicht vorgelesen“, und du machst einfach weiter.',
+  'briefing.sagenKnapp': '{name} arbeitet auch mit der Stimme: spricht ins Deck und hört, was du mit `coop sagen` sagst. Sag am Ende einer Antwort das Wesentliche: das Ergebnis, eine direkte Antwort, eine Frage an {name}, einen erreichten Meilenstein. Kurze, klare Sätze. Der geschriebene Text bleibt der Hauptkanal. Nie gesprochen: Code, Pfade, Kennungen, Befehle, Fehlermeldungen; die gehören in den Text.',
+  'briefing.sagenAlles': '{name} arbeitet mit der Stimme und sieht nicht immer auf den Bildschirm. Sag mit `coop sagen` alles Relevante: Fragen, Erklärungen, Ergebnisse, Entscheidungen, Zusammenfassungen. Sprechregeln: Fließtext statt Listen, kein Markdown. Aufzählungen als „erstens …, zweitens …“. Höchstens vier bis fünf Sätze am Stück, dann eine Pause oder eine Rückfrage. Vor einem längeren Schritt kurz sagen, was du gleich tust. Dateien und Pfade umschreiben („in der Sprachdatei des Kerns“ statt des Pfads). Mehr als fünf Punkte oder Tabellen nicht vorlesen, sondern fragen, ob {name} sie hören oder lieber ansehen will. Nie gesprochen: Code, rohe Kennungen, Stacktraces, technische Einzelheiten; die gehören in den Text.',
   'briefing.dienste': 'Dienste auf diesem Rechner, die jede Session benutzen darf ({name} hat sie bestätigt). `coop dienst liste` zeigt, ob sie laufen; `coop dienst starte <name>` startet einen:',
   'briefing.dienst': '- {dienst} ({adresse}, aus dem Projekt {projekt}): {zweck}',
   'briefing.dienstMitHilfe': '- {dienst} ({adresse}, aus dem Projekt {projekt}): {zweck} Wie man ihn benutzt: `curl -s {hilfe}`',
@@ -292,6 +295,11 @@ export const de = {
   'befehl.anfrageOffen': 'Anfrage {id} ist noch nicht geliefert.',
   'befehl.keineAnfragen': 'Keine Anfragen.',
   'befehl.meldenAufruf': 'Aufruf: coop melden "<text>"',
+  'befehl.sagenAufruf': 'Aufruf: coop sagen "<text>"',
+  'befehl.gesagt': 'Wird vorgelesen.',
+  'befehl.sagenAus': 'Nicht vorgelesen: das Vorlesen ist aus. Mach einfach weiter.',
+  'befehl.sagenNichtZiel': 'Nicht vorgelesen: deine Session ist gerade nicht das Ziel der Sprache. Mach einfach weiter.',
+  'befehl.sagenNicht': 'Nicht vorgelesen: keine Stimme bereit, oder es warten schon zu viele Ansagen.',
   'befehl.keineDienste': 'Keine Dienste hinterlegt.',
   'befehl.dienst.laeuft': 'läuft',
   'befehl.dienst.steht': 'läuft nicht',
@@ -344,6 +352,7 @@ export const de = {
   coop antwort <frage-id>
   coop frage zurueck <frage-id>                Frage zurückziehen, wenn sie sich erledigt hat
   coop melden "<text>"                         Ergebnis melden: Telegram, sonst Mitteilung am Rechner
+  coop sagen "<text>"                          das Wesentliche vorlesen lassen, wenn Vorlesen an ist
   coop dienst liste | starte <name>            Dienste des Projekts und gemeinsame Dienste des Rechners
   coop inhalt [neu]                            Inhaltsverzeichnisse der Projektordner: Pfade, oder frisch erzeugen
   coop anfordern "<titel>" [--text "…"] [--art foto|ton|beides] [--warten]     Fotos oder Ton vom Handy
@@ -381,6 +390,7 @@ Alles liegt als Datei im Projekt unter .coop/ und lässt sich auch direkt lesen 
   'mcp.antwort': 'Liest die Antwort auf eine gestellte Frage oder meldet, dass sie noch offen ist.',
   'mcp.anfordern': 'Bittet den Menschen um Fotos oder gesprochene Notizen vom Handy. Die Lieferung wird der Session mit den Dateipfaden gemeldet; Ton kommt als Text dazu.',
   'mcp.melden': 'Meldet dem Menschen ein Ergebnis dorthin, wo er gerade ist: über Telegram, wenn eingerichtet, sonst als Mitteilung am Rechner. Für das Ende eines längeren Wartens, nicht für Zwischenstände.',
+  'mcp.sagen': 'Lässt das Deck einen kurzen Text vorlesen, ohne Band und ohne Mitteilung: das Wesentliche einer Antwort, wenn der Mensch mit der Stimme arbeitet. Gesprochen wird nur, wenn das Vorlesen an ist und die Session das Ziel der Sprache ist.',
   'mcp.bild': 'Rendert ein Artefakt, eine Datei oder eine Adresse zu einem PNG und nennt den Pfad. Damit siehst du, was der Mensch am Deck sieht.',
   'mcp.roadmapListe': 'Zeigt die Roadmap des Projekts mit Kennung, Status und Titel je Punkt.',
   'mcp.roadmapZeige': 'Zeigt einen Roadmap-Punkt mit Abnahmekriterien, Lage und Abhängigkeiten.',
@@ -410,6 +420,7 @@ Alles liegt als Datei im Projekt unter .coop/ und lässt sich auch direkt lesen 
   'mcp.p.anfordernTitel': 'Was gebraucht wird, in einem Satz',
   'mcp.p.anfordernText': 'Worauf es beim Aufnehmen ankommt',
   'mcp.p.meldenText': 'Die Meldung, ein bis zwei Sätze',
+  'mcp.p.sagenText': 'Was gesprochen wird: ein bis wenige kurze Sätze, ohne Code und Pfade',
   'mcp.p.roadmapMehrere': 'Kennung der Roadmap, falls es mehrere gibt',
   'mcp.p.punkt': 'Kennung, z. B. R-3',
   'mcp.p.roadmap': 'Kennung der Roadmap',
@@ -627,6 +638,9 @@ export const en: Record<keyof typeof de, string> = {
   'briefing.anfordern': '- `coop anfordern "<what you need>" [--text "<what matters>"] [--art foto|ton|beides] [--warten]` — photos or spoken notes from {name}’s phone. With `--warten`, start it as a background command: it ends with the file paths once the delivery is sent; audio also arrives as text. Use it when you need to see something that is not on the computer.',
   'briefing.meldenTelegram': '- `coop melden "<one or two sentences>"` — message to {name} via Telegram. Use it when you have waited for something long (a build, a test run, a print) and the result is in, or when you cannot continue without {name}. Not for progress updates.',
   'briefing.melden': '- `coop melden "<one or two sentences>"` — notification on {name}’s computer when a long wait is over or you cannot continue without {name}. Not for progress updates.',
+  'briefing.sagen': '- `coop sagen "<one or two sentences>"` — {name} hears this: the deck reads it aloud, without a banner or notification. It is spoken only while your session is the target of voice (in front or pinned); otherwise the command answers “not read aloud” and you simply carry on.',
+  'briefing.sagenKnapp': '{name} also works by voice: speaks into the deck and hears what you say with `coop sagen`. At the end of an answer, say what matters: the result, a direct answer, a question for {name}, a milestone reached. Short, clear sentences. The written text stays the main channel. Never spoken: code, paths, IDs, commands, error messages; they belong in the text.',
+  'briefing.sagenAlles': '{name} works by voice and does not always look at the screen. Say everything relevant with `coop sagen`: questions, explanations, results, decisions, summaries. Speaking rules: prose instead of lists, no Markdown. Enumerations as “first …, second …”. At most four or five sentences at a time, then a pause or a question. Before a longer step, say briefly what you are about to do. Describe files and paths in words (“in the speech module of the core” instead of the path). Do not read out more than five items or tables; ask whether {name} wants to hear them or rather look at them. Never spoken: code, raw IDs, stack traces, technical details; they belong in the text.',
   'briefing.dienste': 'Services on this computer that every session may use ({name} has confirmed them). `coop dienst liste` shows whether they are running; `coop dienst starte <name>` starts one:',
   'briefing.dienst': '- {dienst} ({adresse}, from the project {projekt}): {zweck}',
   'briefing.dienstMitHilfe': '- {dienst} ({adresse}, from the project {projekt}): {zweck} How to use it: `curl -s {hilfe}`',
@@ -768,6 +782,11 @@ export const en: Record<keyof typeof de, string> = {
   'befehl.anfrageOffen': 'Request {id} has not been delivered yet.',
   'befehl.keineAnfragen': 'No requests.',
   'befehl.meldenAufruf': 'Usage: coop melden "<text>"',
+  'befehl.sagenAufruf': 'Usage: coop sagen "<text>"',
+  'befehl.gesagt': 'Being read aloud.',
+  'befehl.sagenAus': 'Not read aloud: reading aloud is off. Simply carry on.',
+  'befehl.sagenNichtZiel': 'Not read aloud: your session is not the target of voice right now. Simply carry on.',
+  'befehl.sagenNicht': 'Not read aloud: no voice ready, or too many announcements are already waiting.',
   'befehl.keineDienste': 'No services added.',
   'befehl.dienst.laeuft': 'running',
   'befehl.dienst.steht': 'not running',
@@ -820,6 +839,7 @@ export const en: Record<keyof typeof de, string> = {
   coop antwort <question-id>
   coop frage zurueck <question-id>             withdraw a question that has settled itself
   coop melden "<text>"                         report a result: Telegram, otherwise a notification
+  coop sagen "<text>"                          have the gist read aloud, when reading aloud is on
   coop dienst liste | starte <name>            services of the project and shared services of this computer
   coop inhalt [neu]                            Tables of contents of the project folders: paths, or regenerate
   coop anfordern "<title>" [--text "…"] [--art foto|ton|beides] [--warten]     photos or audio from the phone
@@ -836,7 +856,7 @@ export const en: Record<keyof typeof de, string> = {
 
 Commands and flags are German words in every language of the deck: artefakt = artifact, zeigen = show,
 hinweis = note, frage = question, antwort = answer, bild = image, rueckmeldung = feedback, sitzung = session,
-ergebnis = result, uebergabe = handover, anfordern = request, anfrage = request, melden = report, dienst = service, starte = start, zurueck = withdraw; liste = list, neu = new, zeige = show, notiz = note, erledigt = done.
+ergebnis = result, uebergabe = handover, anfordern = request, anfrage = request, melden = report, sagen = say, dienst = service, starte = start, zurueck = withdraw; liste = list, neu = new, zeige = show, notiz = note, erledigt = done.
 Status values: offen = open, in-arbeit = in progress, pruefen = to review, erledigt = done, verworfen = dropped.
 
 References (--ref) are the ids an artifact assigns, e.g. roadmap:R-3 or datei:PROJEKT.md:14.
@@ -862,6 +882,7 @@ Everything is a file in the project under .coop/ and can also be read and writte
   'mcp.antwort': 'Reads the answer to a question that was asked, or reports that it is still open.',
   'mcp.anfordern': 'Asks the person for photos or spoken notes from their phone. The delivery is reported to the session with the file paths; audio also arrives as text.',
   'mcp.melden': 'Reports a result to the person wherever they are: via Telegram if set up, otherwise as a notification on the computer. For the end of a long wait, not for progress updates.',
+  'mcp.sagen': 'Has the deck read a short text aloud, without a banner or notification: the gist of an answer, when the person works by voice. Spoken only when reading aloud is on and the session is the target of voice.',
   'mcp.bild': 'Renders an artifact, a file or an address as a PNG and returns the path. This lets you see what the person at the deck sees.',
   'mcp.roadmapListe': 'Shows the roadmap of the project with id, status and title of each item.',
   'mcp.roadmapZeige': 'Shows a roadmap item with acceptance criteria, context and dependencies.',
@@ -891,6 +912,7 @@ Everything is a file in the project under .coop/ and can also be read and writte
   'mcp.p.anfordernTitel': 'What is needed, in one sentence',
   'mcp.p.anfordernText': 'What matters when capturing it',
   'mcp.p.meldenText': 'The message, one or two sentences',
+  'mcp.p.sagenText': 'What is spoken: one to a few short sentences, without code or paths',
   'mcp.p.roadmapMehrere': 'ID of the roadmap, if there are several',
   'mcp.p.punkt': 'ID, e.g. R-3',
   'mcp.p.roadmap': 'ID of the roadmap',

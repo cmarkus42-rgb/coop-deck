@@ -13,6 +13,11 @@ import { findeProgramm, vorleser } from './plattform'
 import { t, sprache as anzeigesprache, type Schluessel } from '../texte'
 import { alsWav } from './zuhoeren'
 
+export type SagenStufe = 'aus' | 'knapp' | 'alles'
+export const SAGEN_STUFEN: SagenStufe[] = ['aus', 'knapp', 'alles']
+/** Die Stufe aus den Einstellungen; ohne Angabe gilt `knapp`. */
+export const sagenStufe = (e: SprachEinstellung): SagenStufe => (SAGEN_STUFEN.includes(e.sagen as SagenStufe) ? e.sagen! : 'knapp')
+
 export interface SprachEinstellung {
   /** Whisper-Modell (`ggml-*.bin`). Leer: das erste unter `<Deck-Ordner>/modelle/`. */
   modell?: string
@@ -20,6 +25,11 @@ export interface SprachEinstellung {
   sprache?: string
   /** Hinweise und Fragen der Session im Fokus vorlesen (VO-05). */
   ausgabe?: boolean
+  /**
+   * Was eine Session mit `coop sagen` spricht, wenn vorgelesen wird: `knapp` (Vorgabe) nur Ergebnisse und direkte
+   * Antworten, `alles` alles Relevante mit Sprechregeln, `aus` gar nichts. Steht im Briefing, wirkt also ab dem Start einer Session.
+   */
+  sagen?: SagenStufe
   /** Stimme der Ausgabe; leer nimmt die Vorgabe des Systems. Ein Pfad auf eine `.onnx`-Datei wählt eine Piper-Stimme. */
   stimme?: string
   /** Programm `piper` für Piper-Stimmen. Leer: das erste im Suchpfad. */
@@ -199,10 +209,15 @@ let spricht: Laut | null = null
 let zuletztLaut = 0
 /** So lange nach dem Ende gilt die Stimme noch als hörbar: Lautsprecher und Mikrofon hinken nach. */
 const NACHHALL_MS = 600
+/** Ansagen, die nach der laufenden kommen (`coop sagen`): eine Session sagt oft zwei Dinge hintereinander. */
+const reihe: { text: string; e: SprachEinstellung }[] = []
+/** Mehr wartet nicht: eine Session in einer Schleife soll das Deck nicht minutenlang reden lassen. */
+const REIHE_MAX = 8
 function verstummt(l: Laut | null): void {
   if (!l || spricht !== l) return
   spricht = null
   zuletztLaut = Date.now()
+  for (let n = reihe.shift(); n; n = reihe.shift()) if (sprecheJetzt(n.text, n.e)) break
 }
 const alsLaut = (kind: ChildProcess): Laut => ({ halt: () => { try { kind.kill() } catch { /* schon still */ } } })
 
@@ -266,9 +281,21 @@ function spielen(wav: string, weg: () => void, vorher: Laut): void {
   spiel.on('error', () => { verstummt(l); weg() })
 }
 
-/** Vorlesen (VO-05). Ein neuer Text unterbricht den laufenden. Der Text geht als Argument, nie durch eine Shell. */
-export function sprechen(text: string, e: SprachEinstellung): boolean {
+/**
+ * Vorlesen (VO-05). Ein neuer Text unterbricht den laufenden; mit `anhaengen` wartet er, bis der laufende
+ * zu Ende ist. Der Text geht als Argument, nie durch eine Shell.
+ */
+export function sprechen(text: string, e: SprachEinstellung, anhaengen = false): boolean {
+  if (anhaengen && spricht) {
+    if (reihe.length >= REIHE_MAX) return false
+    reihe.push({ text, e })
+    return true
+  }
   schweigen()
+  return sprecheJetzt(text, e)
+}
+
+function sprecheJetzt(text: string, e: SprachEinstellung): boolean {
   const sauber = text.replace(/[`*_#>\[\]]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 600)
   if (!sauber) return false
   const p = piperLage(e)
@@ -364,6 +391,7 @@ function sprechenMitPiper(text: string, programm: string, stimme: string, laut =
 export const liestVor = (): boolean => spricht !== null || Date.now() - zuletztLaut < NACHHALL_MS
 
 export function schweigen(): void {
+  reihe.length = 0
   if (spricht) zuletztLaut = Date.now()
   const l = spricht
   spricht = null

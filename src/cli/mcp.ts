@@ -39,6 +39,7 @@ export const TOOLS: Tool[] = [
   { name: 'coop_frage', description: 'mcp.frage',
     inputSchema: obj({ titel: s('mcp.p.frage'), text: s('mcp.p.erlaeuterung'), optionen: { type: 'array', description: 'mcp.p.optionen', items: obj({ id: s('mcp.p.optionId'), titel: s('mcp.p.optionTitel'), beschreibung: s('mcp.p.optionText') }, ['id', 'titel']) } }, ['titel']),
     argv: (a) => ['frage', String(a.titel), ...flag('text', a.text), ...(Array.isArray(a.optionen) ? a.optionen : []).flatMap((o: Arg) => ['--option', [o.id, o.titel, o.beschreibung].filter((x) => x !== undefined && x !== '').join('::')])] },
+  { name: 'coop_sagen', description: 'mcp.sagen', inputSchema: obj({ text: s('mcp.p.sagenText') }, ['text']), argv: (a) => ['sagen', String(a.text)] },
   { name: 'coop_melden', description: 'mcp.melden', inputSchema: obj({ text: s('mcp.p.meldenText') }, ['text']), argv: (a) => ['melden', String(a.text)] },
   { name: 'coop_anfordern', description: 'mcp.anfordern',
     inputSchema: obj({ titel: s('mcp.p.anfordernTitel'), text: s('mcp.p.anfordernText'), art: { type: 'string', enum: ['foto', 'ton', 'beides'] } }, ['titel']),

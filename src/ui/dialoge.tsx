@@ -500,6 +500,12 @@ function Einstellungen(p: Props) {
           if (!v) void ruf('schweigen')
           p.setZ({ ...p.z, kern: await ruf<Zustand['kern']>('spracheEinstellen', { ...(p.z.kern.sprache ?? {}), ausgabe: v }) })
         }} /><span>{t('ui.einst.vorlesen')}</span></label>
+        <label>{t('ui.einst.sagen')}
+          <select class="feld" value={s0.sagen ?? 'knapp'} onChange={async (e) => p.setZ({ ...p.z, kern: await ruf<Zustand['kern']>('spracheEinstellen', { ...(p.z.kern.sprache ?? {}), sagen: (e.target as HTMLSelectElement).value as 'aus' | 'knapp' | 'alles' }) })}>
+            {(['knapp', 'alles', 'aus'] as const).map((v) => <option value={v}>{t(`ui.einst.sagen.${v}`)}</option>)}
+          </select>
+        </label>
+        <span class="leise">{t('ui.einst.sagenHinweis')}</span>
         <label>{t('ui.einst.stimme')}
           <input class="feld mono" value={stimme} spellcheck={false} placeholder="~/…/de_DE-….onnx" onInput={(e) => setStimme((e.target as HTMLInputElement).value)} />
         </label>

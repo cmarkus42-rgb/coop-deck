@@ -45,12 +45,21 @@ Mit „Deck, …“ am Anfang gehen alle diese Befehle ebenfalls, dazu „Deck, 
 
 ## Vorlesen
 
-Unter **{{ui.einst.voice}}** schaltest du das Vorlesen ein und aus; der Haken wirkt sofort, eine laufende Ansage bricht beim Ausschalten ab. Vorgelesen werden Hinweise und Fragen der Session, die du gerade vor dir hast, und alles, was eine Session mit `coop melden` meldet.
+Unter **{{ui.einst.voice}}** schaltest du das Vorlesen ein und aus; der Haken wirkt sofort, eine laufende Ansage bricht beim Ausschalten ab. Vorgelesen werden Hinweise und Fragen der Session, die du gerade vor dir hast, alles, was eine Session mit `coop melden` meldet, und was sie mit `coop sagen` sagt (siehe unten).
 
 - Ohne weitere Angabe spricht die Stimme des Systems (`say` unter macOS, `espeak-ng` unter Linux).
 - Für eine Piper-Stimme trägst du den Pfad einer `.onnx`-Datei ein. Liegt neben dem Modell eine Aussprachetabelle, wird sie benutzt.
 - Die Stimme spielt das Deck selbst ab. So zieht das Mikrofon beim Zuhören sie ab, und ein normal gesprochenes „Stopp“ beendet die Ansage.
 - Die Lautstärke stellst du mit dem Regler ein. **{{ui.einst.sprechProbe}}** spielt einen Satz zur Probe.
+
+## Sessions sprechen
+
+Mit Zuhören und Vorlesen arbeitest du auch ohne Blick auf den Bildschirm: Du sprichst ins Deck, und die Session antwortet mit der Stimme. Das Deck liest dafür nicht den Bildschirm vor. Die Session sagt selbst, was wichtig ist, mit `coop sagen "<text>"`, in kurzen Sätzen und ohne Code, Pfade oder Kennungen. Der geschriebene Text im Terminal bleibt vollständig.
+
+- Unter **{{ui.einst.sagen}}** wählst du, wie viel gesprochen wird: **{{ui.einst.sagen.knapp}}** (Vorgabe), **{{ui.einst.sagen.alles}}** oder **{{ui.einst.sagen.aus}}**. Mit „alles Relevante“ spricht die Session in Fließtext statt Listen, höchstens vier, fünf Sätze am Stück, sagt vor längeren Schritten an, was sie tut, und fragt bei langen Listen, ob du sie hören oder lieber ansehen willst.
+- Gesprochen wird nur, wenn das Vorlesen an ist, und nur von der Session, an die Sprache gerade geht: der angehefteten, sonst der vorn. Die anderen bleiben still und arbeiten weiter.
+- Mehrere Ansagen hintereinander warten aufeinander, statt sich zu unterbrechen. „stopp“ beim Zuhören oder das Ausschalten des Vorlesens beendet auch die wartenden.
+- Die Regel steht im Briefing einer Session. Wer Vorlesen oder die Stufe ändert, startet die Session neu, damit sie es weiß.
 
 ## Fernbedienung
 

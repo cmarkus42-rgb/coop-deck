@@ -171,6 +171,17 @@ test('Vorlesen im Fenster: die Stimme kommt als WAV ans Fenster, gilt bis zu sei
     await warte(() => gespielt.length === 2)
     sp.schweigen()
     assert.equal(gespielt[1].angehalten, true, 'schweigen hält die Wiedergabe im Fenster an')
+    // Angehängte Ansagen warten, statt zu unterbrechen; schweigen leert auch die Warteschlange.
+    for (const satz of ['Eins', 'Zwei', 'Drei']) assert.equal(sp.sprechen(satz, { stimme, piper }, true), true)
+    await warte(() => gespielt.length === 3)
+    assert.equal(gespielt[2].angehalten, false)
+    gespielt[2].fertig()
+    await warte(() => gespielt.length === 4)
+    sp.schweigen()
+    assert.equal(gespielt[3].angehalten, true)
+    await new Promise((r) => setTimeout(r, 650))
+    assert.equal(gespielt.length, 4, 'nach schweigen kommt keine wartende Ansage mehr')
+    assert.equal(sp.liestVor(), false)
   } finally {
     sp.abspielenImFenster(null)
     fs.rmSync(dir, { recursive: true, force: true })

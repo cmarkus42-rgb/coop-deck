@@ -18,6 +18,7 @@ coop — connects a session to the Coop Deck
   coop antwort <question-id>
   coop frage zurueck <question-id>             withdraw a question that has settled itself
   coop melden "<text>"                         report a result: Telegram, otherwise a notification
+  coop sagen "<text>"                          have the gist read aloud, when reading aloud is on
   coop dienst liste | starte <name>            services of the project and shared services of this computer
   coop inhalt [neu]                            Tables of contents of the project folders: paths, or regenerate
   coop anfordern "<title>" [--text "…"] [--art foto|ton|beides] [--warten]     photos or audio from the phone
@@ -34,7 +35,7 @@ coop — connects a session to the Coop Deck
 
 Commands and flags are German words in every language of the deck: artefakt = artifact, zeigen = show,
 hinweis = note, frage = question, antwort = answer, bild = image, rueckmeldung = feedback, sitzung = session,
-ergebnis = result, uebergabe = handover, anfordern = request, anfrage = request, melden = report, dienst = service, starte = start, zurueck = withdraw; liste = list, neu = new, zeige = show, notiz = note, erledigt = done.
+ergebnis = result, uebergabe = handover, anfordern = request, anfrage = request, melden = report, sagen = say, dienst = service, starte = start, zurueck = withdraw; liste = list, neu = new, zeige = show, notiz = note, erledigt = done.
 Status values: offen = open, in-arbeit = in progress, pruefen = to review, erledigt = done, verworfen = dropped.
 
 References (--ref) are the ids an artifact assigns, e.g. roadmap:R-3 or datei:PROJEKT.md:14.

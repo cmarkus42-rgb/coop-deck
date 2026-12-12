@@ -18,6 +18,7 @@ coop — Verbindung einer Session zum Coop Deck
   coop antwort <frage-id>
   coop frage zurueck <frage-id>                Frage zurückziehen, wenn sie sich erledigt hat
   coop melden "<text>"                         Ergebnis melden: Telegram, sonst Mitteilung am Rechner
+  coop sagen "<text>"                          das Wesentliche vorlesen lassen, wenn Vorlesen an ist
   coop dienst liste | starte <name>            Dienste des Projekts und gemeinsame Dienste des Rechners
   coop inhalt [neu]                            Inhaltsverzeichnisse der Projektordner: Pfade, oder frisch erzeugen
   coop anfordern "<titel>" [--text "…"] [--art foto|ton|beides] [--warten]     Fotos oder Ton vom Handy

@@ -15,7 +15,7 @@ import * as inhalt from './inhalt'
 import * as helfer from './helfer'
 import * as pk from './protokoll'
 import * as wt from './weitere'
-import { erkennenDatei, type SprachEinstellung } from './sprache'
+import { erkennenDatei, sprechen, sagenStufe, type SprachEinstellung } from './sprache'
 import { anmeldeShell } from './plattform'
 import * as tg from './telegram'
 import * as ds from './design'
@@ -628,6 +628,10 @@ export class Deck extends EventEmitter {
     // Nur nennen, was geht: ohne eingeschalteten Zugang gibt es niemanden, der liefert.
     if (this.mobilEinstellung().an) z.push(t('briefing.anfordern', { name: nutzer() }))
     z.push(t(tg.eingerichtet(this.einstellungen.get().telegram) ? 'briefing.meldenTelegram' : 'briefing.melden', { name: nutzer() }))
+    // Sprechen nur nennen, wenn vorgelesen wird: sonst ruft die Session einen Befehl, der nichts tut.
+    const sp = this.einstellungen.get().sprache ?? {}
+    const stufe = sagenStufe(sp)
+    if (sp.ausgabe && stufe !== 'aus') z.push(t('briefing.sagen', { name: nutzer() }))
     const dienste = this.gemeinsameDienste()
     if (dienste.length) {
       z.push('', t('briefing.dienste', { name: nutzer() }))
@@ -644,6 +648,7 @@ export class Deck extends EventEmitter {
         for (const d of eigene) z.push(t(d.hilfe ? 'briefing.dienstEigenMitHilfe' : 'briefing.dienstEigen', { dienst: eins(d.name, 60), zweck: eins(d.zweck, 200) || '—', adresse: eins(d.url, 120), hilfe: eins(d.hilfe, 160) }))
       }
     }
+    if (sp.ausgabe && stufe !== 'aus') z.push('', t(stufe === 'alles' ? 'briefing.sagenAlles' : 'briefing.sagenKnapp', { name: nutzer() }))
     z.push('', t('briefing.mcp'))
     z.push('', t('briefing.rueckmeldung', { name: nutzer() }))
     z.push('', t('briefing.typisiert'))
@@ -833,6 +838,20 @@ export class Deck extends EventEmitter {
   frageAbraeumen(pid: string, fid: string): void {
     pk.frageErledigen(this.projekt(pid).pfad, fid, 'mensch')
     this.emit('eingang')
+  }
+
+  /**
+   * Die Session, an die Sprache gerade geht (angeheftet oder vorn), wie die Oberfläche sie meldet. Nur sie darf
+   * mit `coop sagen` sprechen. `undefined`: noch nichts gemeldet, etwa ohne Fenster; dann gilt keine Sperre.
+   */
+  sprachSitzung: string | null | undefined = undefined
+
+  /** `coop sagen`: spricht, ohne Band und Mitteilung, und reiht sich hinter eine laufende Ansage. */
+  sagen(s: Sitzung | undefined, text: string): string {
+    const e = this.einstellungen.get().sprache ?? {}
+    if (!e.ausgabe || sagenStufe(e) === 'aus') return t('befehl.sagenAus')
+    if (s && this.sprachSitzung !== undefined && this.sprachSitzung !== s.id) return t('befehl.sagenNichtZiel')
+    return sprechen(text, e, true) ? t('befehl.gesagt') : t('befehl.sagenNicht')
   }
 
   private gemeldet = new Map<string, number[]>()
@@ -1294,6 +1313,10 @@ export class Deck extends EventEmitter {
         const eins = (s: string | undefined, n: number) => kurz((s ?? '').replace(/[\s`]+/g, ' ').trim(), n)
         const zeilen = await Promise.all(alle.map(async (g) => `${eins(g.dienst.name, 60)}\t${(await erreichbar(g.dienst.url)) ? t('befehl.dienst.laeuft') : this.projekte.dienstFreigegeben(g.projekt, g.dienst) ? t('befehl.dienst.steht') : t('befehl.dienst.unbestaetigt')}\t${eins(g.dienst.url, 120)}\t${eins(g.dienst.hilfe, 160)}\t${eins(g.projekt.name, 60)}\t${eins(g.dienst.zweck, 200)}`))
         return ok(zeilen.join('\n'))
+      }
+      case 'sagen': {
+        if (!rest[0]?.trim()) throw new Error(t('befehl.sagenAufruf'))
+        return ok(this.sagen(s, rest[0]))
       }
       case 'melden': {
         if (!rest[0]?.trim()) throw new Error(t('befehl.meldenAufruf'))

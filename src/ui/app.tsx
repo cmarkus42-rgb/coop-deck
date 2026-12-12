@@ -922,6 +922,9 @@ function App() {
     const s = haft ?? aktiveSitzung
     return s && s.zustand !== 'beendet' ? s : null
   }
+  // Der Kern erfährt das Ziel, damit nur diese Session mit `coop sagen` spricht.
+  const sprachSid = sprachSitzung()?.id ?? null
+  useEffect(() => { void ruf('sprachZiel', sprachSid) }, [sprachSid])
   /**
    * Wohin Gesprochenes geht (VO-03): in das Feld, in dem der Cursor steht, sonst in die Session. Eine angeheftete
    * Session geht Feldern vor, außer in einem Dialog: wer den offen hat, spricht in ihn hinein.
