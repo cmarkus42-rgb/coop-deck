@@ -193,14 +193,77 @@ export async function erkennenDatei(datei: string, e: SprachEinstellung): Promis
   }
 }
 
-let spricht: ChildProcess | null = null
+/** Was gerade spricht oder die Stimme dafür erzeugt; `halt` bricht es ab. */
+interface Laut { halt: () => void }
+let spricht: Laut | null = null
 let zuletztLaut = 0
 /** So lange nach dem Ende gilt die Stimme noch als hörbar: Lautsprecher und Mikrofon hinken nach. */
 const NACHHALL_MS = 600
-function verstummt(kind: ChildProcess): void {
-  if (spricht !== kind) return
+function verstummt(l: Laut | null): void {
+  if (!l || spricht !== l) return
   spricht = null
   zuletztLaut = Date.now()
+}
+const alsLaut = (kind: ChildProcess): Laut => ({ halt: () => { try { kind.kill() } catch { /* schon still */ } } })
+
+/**
+ * Spielt eine fertige Tondatei im Fenster des Decks ab und liefert, wie man sie anhält, oder null ohne Fenster.
+ * Dort kennt die Echounterdrückung des Mikrofons die eigene Stimme und zieht sie ab; spielt `say` oder `afplay`
+ * selbst, hört das Mikrofon sie voll mit, und ein „Stopp“ geht darin unter.
+ */
+export type Abspielen = (wav: Buffer, fertig: () => void) => (() => void) | null
+let imFenster: Abspielen | null = null
+export function abspielenImFenster(f: Abspielen | null): void { imFenster = f }
+
+/** Dauer einer WAV-Datei aus ihrem Kopf, in Millisekunden. */
+export function wavDauer(wav: Buffer): number {
+  const proSekunde = wav.length >= 44 ? wav.readUInt32LE(28) : 0
+  return proSekunde > 0 ? Math.round(((wav.length - 44) / proSekunde) * 1000) : 0
+}
+
+/** Erzeugt die Stimme als Datei und spielt sie ab. `eingabe` geht über stdin, nie als Argument und nie durch eine Shell. */
+function erzeugenUndSpielen(start: (wav: string, dir: string) => ChildProcess, eingabe?: string): boolean {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'coopdeck-stimme-'))
+  const wav = path.join(dir, 'satz.wav')
+  const weg = () => fs.rmSync(dir, { recursive: true, force: true })
+  const kind = start(wav, dir)
+  const l = alsLaut(kind)
+  spricht = l
+  if (eingabe !== undefined) { kind.stdin?.on('error', () => undefined); kind.stdin?.end(eingabe) }
+  kind.on('error', () => { verstummt(l); weg() })
+  kind.on('exit', (code) => {
+    // Inzwischen unterbrochen oder gescheitert: nichts abspielen.
+    if (spricht !== l || code !== 0 || !fs.existsSync(wav)) { verstummt(l); return weg() }
+    spielen(wav, weg, l)
+  })
+  return true
+}
+
+function spielen(wav: string, weg: () => void, vorher: Laut): void {
+  if (imFenster) {
+    let ton: Buffer | null = null
+    try { ton = fs.readFileSync(wav) } catch { /* gleich weg */ }
+    if (ton) {
+      const l: Laut = { halt: () => undefined }
+      // Meldet das Fenster das Ende nicht (neu geladen, abgestürzt), gilt die Stimme nach ihrer Dauer als still.
+      const uhr = setTimeout(() => { l.halt(); verstummt(l) }, wavDauer(ton) + 3000)
+      const halt = imFenster(ton, () => { clearTimeout(uhr); verstummt(l) })
+      if (halt) {
+        weg()
+        l.halt = () => { clearTimeout(uhr); halt() }
+        spricht = l
+        return
+      }
+      clearTimeout(uhr)
+    }
+  }
+  const abspiel = abspieler()
+  if (!abspiel) { verstummt(vorher); return weg() }
+  const spiel = spawn(abspiel.datei, [...abspiel.argumente, wav], { stdio: 'ignore' })
+  const l = alsLaut(spiel)
+  spricht = l
+  spiel.on('exit', () => { verstummt(l); weg() })
+  spiel.on('error', () => { verstummt(l); weg() })
 }
 
 /** Vorlesen (VO-05). Ein neuer Text unterbricht den laufenden. Der Text geht als Argument, nie durch eine Shell. */
@@ -216,11 +279,18 @@ export function sprechen(text: string, e: SprachEinstellung): boolean {
   // `say` kennt keinen Schalter für die Lautstärke, aber eine Anweisung im Text; espeak nimmt sie als Amplitude.
   const istSay = path.basename(programm.datei) === 'say'
   const argumente = istSay || laut === 1 ? programm.argumente : [...programm.argumente, '-a', String(Math.round(laut * 100))]
-  const kind = spawn(programm.datei, [...argumente, '--', istSay && laut !== 1 ? `[[volm ${laut.toFixed(2)}]] ${sauber}` : sauber], { stdio: 'ignore' })
-  spricht = kind
+  const worte = istSay && laut !== 1 ? `[[volm ${laut.toFixed(2)}]] ${sauber}` : sauber
+  // Mit Fenster schreibt das Programm eine Datei, die das Fenster abspielt; ohne spricht es selbst.
+  if (imFenster) {
+    const ziel = (wav: string) => (istSay ? ['-o', wav, '--data-format=LEI16@22050'] : ['-w', wav])
+    return erzeugenUndSpielen((wav) => spawn(programm.datei, [...argumente, ...ziel(wav), '--', worte], { stdio: 'ignore' }))
+  }
+  const kind = spawn(programm.datei, [...argumente, '--', worte], { stdio: 'ignore' })
+  const l = alsLaut(kind)
+  spricht = l
   // Nur die eigene Ansage abmelden: das Ende einer abgebrochenen käme sonst, während die nächste schon spricht.
-  kind.on('exit', () => verstummt(kind))
-  kind.on('error', () => verstummt(kind))
+  kind.on('exit', () => verstummt(l))
+  kind.on('error', () => verstummt(l))
   return true
 }
 
@@ -243,7 +313,7 @@ function piperLage(e: SprachEinstellung): { gewollt: boolean; fehlt: string | nu
   const fehlt = !fs.existsSync(stimme) ? t('voice.stimmeFehlt', { pfad: roh })
     : !fs.existsSync(`${stimme}.json`) ? t('voice.stimmeOhneAngaben', { pfad: `${roh}.json` })
       : !programm ? (e.piper?.trim() ? t('voice.piperFehlt', { pfad: e.piper.trim() }) : t('voice.piperNichtGefunden'))
-        : !abspieler() ? t('voice.abspielerFehlt') : null
+        : !abspieler() && !imFenster ? t('voice.abspielerFehlt') : null
   return { gewollt: true, fehlt, programm: programm ?? undefined, stimme, stimmen }
 }
 
@@ -286,26 +356,8 @@ export function aussprache(stimme: string): (text: string) => string {
 }
 
 function sprechenMitPiper(text: string, programm: string, stimme: string, laut = 1): boolean {
-  const abspiel = abspieler()
-  if (!abspiel) return false
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'coopdeck-stimme-'))
-  const wav = path.join(dir, 'satz.wav')
-  const weg = () => fs.rmSync(dir, { recursive: true, force: true })
-  // Der Text geht über die Eingabe an Piper, nie als Argument und nie durch eine Shell.
-  const piper = spawn(programm, ['-m', stimme, '-f', wav, ...(laut === 1 ? [] : ['--volume', laut.toFixed(2)])], { cwd: dir, stdio: ['pipe', 'ignore', 'ignore'], env: { ...process.env, PATH: enhancedPath() } })
-  spricht = piper
-  piper.stdin?.on('error', () => undefined)
-  piper.stdin?.end(aussprache(stimme)(text) + '\n')
-  piper.on('error', () => { verstummt(piper); weg() })
-  piper.on('exit', (code) => {
-    // Inzwischen unterbrochen oder gescheitert: nichts abspielen.
-    if (spricht !== piper || code !== 0 || !fs.existsSync(wav)) { verstummt(piper); return weg() }
-    const spiel = spawn(abspiel.datei, [...abspiel.argumente, wav], { stdio: 'ignore' })
-    spricht = spiel
-    spiel.on('exit', () => { verstummt(spiel); weg() })
-    spiel.on('error', () => { verstummt(spiel); weg() })
-  })
-  return true
+  if (!imFenster && !abspieler()) return false
+  return erzeugenUndSpielen((wav, dir) => spawn(programm, ['-m', stimme, '-f', wav, ...(laut === 1 ? [] : ['--volume', laut.toFixed(2)])], { cwd: dir, stdio: ['pipe', 'ignore', 'ignore'], env: { ...process.env, PATH: enhancedPath() } }), aussprache(stimme)(text) + '\n')
 }
 
 /** Liest das Deck gerade vor (oder bereitet die Stimme dafür vor)? */
@@ -313,8 +365,9 @@ export const liestVor = (): boolean => spricht !== null || Date.now() - zuletztL
 
 export function schweigen(): void {
   if (spricht) zuletztLaut = Date.now()
-  try { spricht?.kill() } catch { /* schon still */ }
+  const l = spricht
   spricht = null
+  l?.halt()
 }
 
 /** Kleingeschrieben, ohne Satzzeichen und doppelte Leerzeichen: so werden Äußerungen verglichen. */

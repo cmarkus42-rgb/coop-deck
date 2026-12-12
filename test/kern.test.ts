@@ -818,6 +818,11 @@ test('Zuhören: Sätze aus Sprechpausen, Reihenfolge, eigenes Vorlesen und Aussc
   a.leeren()
   // Wer ohne Pause redet, wird nach einer Minute geschnitten.
   assert.equal(spiele(...Array(625).fill(0.9)).filter((x) => x === 'ende').length, 1)
+  a.leeren()
+  // Während das Deck vorliest, beendet schon eine kurze Pause den Satz: ein „Stopp“ soll schnell wirken.
+  const beimLesen = [0.9, 0.9, 0, 0, 0, 0].flatMap((x) => a.stueck(st(x), x, true))
+  assert.deepEqual(beimLesen.map((x) => x.art), ['beginn', 'ende'])
+  assert.ok(beimLesen[1].art === 'ende' && beimLesen[1].gestoert)
 
   let liest = false
   let langsam = 30

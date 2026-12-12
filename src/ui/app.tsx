@@ -252,6 +252,37 @@ function Klappe({ an, um }: { an: boolean; um: () => void }) {
   return <button class="knopf klappe" title={name} aria-label={name} aria-expanded={an} onClick={um}><span class={an ? '' : 'gedreht'}><I n="chevron-right" /></span></button>
 }
 
+/**
+ * Vorlesen im Fenster: der Hauptprozess schickt die fertige Stimme als WAV. So kennt die Echounterdrückung des
+ * Mikrofons die eigene Stimme und zieht sie ab, und ein normal gesprochenes „Stopp“ kommt durch.
+ */
+let stimme: { nr: number; quelle: AudioBufferSourceNode | null } | null = null
+let stimmKlang: AudioContext | null = null
+async function vorlesen(o: { nr: number; ton?: Uint8Array; aus?: boolean }): Promise<void> {
+  const anhalten = () => {
+    const q = stimme?.quelle
+    stimme = null
+    if (q) { q.onended = null; try { q.stop() } catch { /* lief nicht */ } }
+  }
+  if (o.aus) { if (stimme?.nr === o.nr) anhalten(); return }
+  anhalten()
+  const s: { nr: number; quelle: AudioBufferSourceNode | null } = { nr: o.nr, quelle: null }
+  stimme = s
+  const fertig = () => { if (stimme === s) stimme = null; void ruf('vorgelesen', o.nr) }
+  try {
+    stimmKlang ??= new AudioContext()
+    if (stimmKlang.state === 'suspended') await stimmKlang.resume()
+    const puffer = await stimmKlang.decodeAudioData(o.ton!.slice().buffer as ArrayBuffer)
+    if (stimme !== s) return
+    const q = stimmKlang.createBufferSource()
+    q.buffer = puffer
+    q.connect(stimmKlang.destination)
+    q.onended = fertig
+    s.quelle = q
+    q.start()
+  } catch { fertig() }
+}
+
 function App() {
   const [z, setZ] = useState<Zustand | null>(null)
   const [raum, setRaum] = useState<Raum | null>(null)
@@ -506,6 +537,7 @@ function App() {
       }
       if (name === 'fernbedienung') return aktion.current(a[0], a[1])
       if (name === 'zuhoeren') return gehoert.current(a[0] as HoerMeldung)
+      if (name === 'vorlesen') return void vorlesen(a[0] as { nr: number; ton?: Uint8Array; aus?: boolean })
       // coop bild --fenster --zeige … --thema …: kurz öffnen, aufnehmen lassen, zurückstellen.
       if (name === 'fensterbild') {
         const o = a[0] as { zeige?: string; thema?: string; fertig?: boolean }

@@ -49,6 +49,7 @@ Unter **{{ui.einst.voice}}** schaltest du das Vorlesen ein und aus; der Haken wi
 
 - Ohne weitere Angabe spricht die Stimme des Systems (`say` unter macOS, `espeak-ng` unter Linux).
 - Für eine Piper-Stimme trägst du den Pfad einer `.onnx`-Datei ein. Liegt neben dem Modell eine Aussprachetabelle, wird sie benutzt.
+- Die Stimme spielt das Deck selbst ab. So zieht das Mikrofon beim Zuhören sie ab, und ein normal gesprochenes „Stopp“ beendet die Ansage.
 - Die Lautstärke stellst du mit dem Regler ein. **{{ui.einst.sprechProbe}}** spielt einen Satz zur Probe.
 
 ## Fernbedienung

@@ -138,3 +138,41 @@ test('Vorlesen mit Piper: Aussprachetabelle ersetzt ganze Wörter und Wendungen,
     fs.rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('Vorlesen im Fenster: die Stimme kommt als WAV ans Fenster, gilt bis zu seinem Ende als laut und lässt sich anhalten', async () => {
+  const sp = await import('../src/core/sprache')
+  const { alsWav } = await import('../src/core/zuhoeren')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'coopdeck-fenster-test-'))
+  const warte = (bis: () => boolean) => new Promise<void>((fertig, fehler) => {
+    const ab = Date.now()
+    const uhr = setInterval(() => { if (bis()) { clearInterval(uhr); fertig() } else if (Date.now() - ab > 5000) { clearInterval(uhr); fehler(new Error('Zeit um')) } }, 10)
+  })
+  try {
+    const ton = alsWav(new Float32Array(16000))
+    assert.equal(sp.wavDauer(ton), 1000)
+    // Ein Piper zum Schein: schreibt eine fertige Datei dorthin, wohin -f zeigt.
+    const vorlage = path.join(dir, 'vorlage.wav')
+    fs.writeFileSync(vorlage, ton)
+    const piper = path.join(dir, 'piper')
+    fs.writeFileSync(piper, `#!/bin/sh\ncat > /dev/null\nwhile [ "$1" != "-f" ]; do shift; done\ncp "${vorlage}" "$2"\n`, { mode: 0o755 })
+    const stimme = path.join(dir, 'de_DE-probe-medium.onnx')
+    fs.writeFileSync(stimme, 'x')
+    fs.writeFileSync(`${stimme}.json`, '{}')
+    const gespielt: { ton: Buffer; fertig: () => void; angehalten: boolean }[] = []
+    sp.abspielenImFenster((t, fertig) => { const g = { ton: t, fertig, angehalten: false }; gespielt.push(g); return () => { g.angehalten = true } })
+    assert.equal(sp.sprechen('Hallo', { stimme, piper }), true)
+    await warte(() => gespielt.length === 1)
+    assert.deepEqual(gespielt[0].ton, ton, 'das Fenster bekommt genau die erzeugte Datei')
+    assert.equal(sp.liestVor(), true)
+    gespielt[0].fertig()
+    await new Promise((r) => setTimeout(r, 650))
+    assert.equal(sp.liestVor(), false, 'nach dem Ende und dem Nachhall ist es still')
+    assert.equal(sp.sprechen('Noch einmal', { stimme, piper }), true)
+    await warte(() => gespielt.length === 2)
+    sp.schweigen()
+    assert.equal(gespielt[1].angehalten, true, 'schweigen hält die Wiedergabe im Fenster an')
+  } finally {
+    sp.abspielenImFenster(null)
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})

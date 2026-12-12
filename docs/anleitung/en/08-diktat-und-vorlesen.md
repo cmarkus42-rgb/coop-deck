@@ -51,6 +51,7 @@ Under **Voice and remote control** you turn reading aloud on and off; the checkb
 
 - Without further settings the voice of the system speaks (`say` on macOS, `espeak-ng` on Linux).
 - For a Piper voice, enter the path of an `.onnx` file. If a pronunciation table lies next to the model, it is used.
+- The deck plays the voice itself. While listening, the microphone filters it out, so a normally spoken “stop” ends the announcement.
 - Set the volume with the slider. **Hear a sample** plays a sentence as a test.
 
 ## Remote control

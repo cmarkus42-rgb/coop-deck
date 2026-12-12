@@ -23,6 +23,8 @@ export interface Schwellen {
   pause: number
   /** So viele Pausenstücke beenden einen Satz. */
   pausenStuecke: number
+  /** Ebenso, während das Deck vorliest: dann zählt nur ein kurzes Wort wie „Stopp“, und es soll schnell wirken. */
+  pausenBeimVorlesen: number
   /** So viele Stücke vor dem ersten Sprachstück gehen mit, damit der Anlaut nicht fehlt. */
   vorlauf: number
   /** Weniger Sprachstücke sind ein Geräusch. Ein gesprochenes „stopp“ hat zwei, „hoch“ drei (gemessen): mehr zu verlangen, verschluckt Befehle. */
@@ -30,7 +32,7 @@ export interface Schwellen {
   /** Längster Satz in Abtastwerten; danach wird geschnitten. */
   hoechstens: number
 }
-export const SCHWELLEN: Schwellen = { sprache: 0.5, pause: 0.25, pausenStuecke: 14, vorlauf: 8, mindestens: 2, hoechstens: 60 * RATE }
+export const SCHWELLEN: Schwellen = { sprache: 0.5, pause: 0.25, pausenStuecke: 14, pausenBeimVorlesen: 4, vorlauf: 8, mindestens: 2, hoechstens: 60 * RATE }
 
 export type Schnitt = { art: 'beginn' } | { art: 'verworfen' } | { art: 'ende'; ton: Float32Array; gestoert: boolean }
 
@@ -51,7 +53,8 @@ export class Abschnitte {
     this.laenge += ton.length
     if (sprache) this.pausen = 0
     if (sprache && !this.spricht) { this.spricht = true; aus.push({ art: 'beginn' }) }
-    if (p < this.s.pause && this.spricht && ++this.pausen >= this.s.pausenStuecke) aus.push(this.schluss())
+    const grenze = this.puffer.some((x) => x.sprache && x.gestoert) ? this.s.pausenBeimVorlesen : this.s.pausenStuecke
+    if (p < this.s.pause && this.spricht && ++this.pausen >= grenze) aus.push(this.schluss())
     if (this.spricht && this.laenge >= this.s.hoechstens) aus.push(this.schluss())
     while (!this.spricht && this.puffer.length > this.s.vorlauf) this.laenge -= this.puffer.shift()!.ton.length
     return aus

@@ -131,6 +131,17 @@ function mobilLage() {
 const zuhoeren = new Zuhoerer({ modell: () => Silero.laden(), erkennen: (ton) => sp.erkennenSatz(ton, sprache()), liestVor: sp.liestVor })
 zuhoeren.on('meldung', (m: HoerMeldung) => melden('zuhoeren', m.art === 'text' ? { art: m.art, nr: m.nr, ...sp.satzDeuten(m.text, m.gestoert, sprache()) } : m))
 
+/** Vorlesen im Fenster: dort kennt die Echounterdrückung des Mikrofons die Stimme und zieht sie ab. */
+let vorleseNr = 0
+const vorleseEnde = new Map<number, () => void>()
+sp.abspielenImFenster((ton, fertig) => {
+  if (!fenster || fenster.isDestroyed()) return null
+  const nr = ++vorleseNr
+  vorleseEnde.set(nr, fertig)
+  melden('vorlesen', { nr, ton: new Uint8Array(ton) })
+  return () => { vorleseEnde.delete(nr); melden('vorlesen', { nr, aus: true }) }
+})
+
 const methoden: Methoden = {
   zustand: () => ({
     projekte: deck.projekte.liste(), clis: deck.clis(), typen: deck.projekte.typen(), basis: deck.basis(), token: deck.token,
@@ -166,6 +177,8 @@ const methoden: Methoden = {
   },
   sprechen: (text: string) => (sprache().ausgabe ? sp.sprechen(String(text), sprache()) : false),
   schweigen: () => sp.schweigen(),
+  /** Das Fenster hat eine Ansage zu Ende gespielt (oder konnte sie nicht spielen). */
+  vorgelesen: (nr: number) => { const f = vorleseEnde.get(Number(nr)); vorleseEnde.delete(Number(nr)); f?.() },
   /** Probe aus den Einstellungen: spricht auch, wenn das Vorlesen sonst aus ist. */
   sprechProbe: () => sp.sprechen(t('voice.probe'), sprache()),
   spracheEinstellen: (patch: sp.SprachEinstellung) => {
