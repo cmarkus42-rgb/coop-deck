@@ -561,3 +561,48 @@ test('Einfärber: die Endung bestimmt die Sprache', () => {
   assert.deepEqual(['a.ts', 'a.tsx', 'a.mjs', 'b.py', 'c.json', 'd.sh', '.zshrc', 'e.css', 'f.html', 'g.svg', 'h.md', 'i.txt', 'Makefile'].map((n) => s(n)),
     ['js', 'js', 'js', 'python', 'json', 'shell', 'shell', 'css', 'html', 'html', 'markdown', 'text', 'text'])
 })
+
+test('Dateibrowser und Inhaltsverzeichnis: ein Repository mit fehlendem Objekt lädt nichts nach und führt nichts aus', async () => {
+  const inhalt = await import('../src/core/inhalt')
+  const wurzel = fs.mkdtempSync(path.join(tmp, 'promisor-'))
+  const spur = path.join(wurzel, '..', `${path.basename(wurzel)}.spur`)
+  const g = (...a: string[]) => execFileSync('git', ['-C', wurzel, ...a], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+  try {
+    g('init', '-q')
+    fs.mkdirSync(path.join(wurzel, 'unter'))
+    fs.writeFileSync(path.join(wurzel, 'unter', '.gitignore'), 'geheim.txt\n')
+    fs.writeFileSync(path.join(wurzel, 'unter', 'a.txt'), 'a')
+    g('add', '-A')
+    fs.writeFileSync(path.join(wurzel, 'unter', 'neu.txt'), 'neu')
+    // Die Regeln stehen nur noch im Index, ihr Objekt fehlt: git wollte es beim „Remote“ holen.
+    const oid = g('rev-parse', ':unter/.gitignore')
+    g('update-index', '--skip-worktree', 'unter/.gitignore')
+    fs.rmSync(path.join(wurzel, 'unter', '.gitignore'))
+    fs.rmSync(path.join(wurzel, '.git', 'objects', oid.slice(0, 2), oid.slice(2)), { force: true })
+    for (const [k, v] of [['core.repositoryformatversion', '1'], ['extensions.partialClone', 'origin'], ['remote.origin.url', wurzel], ['remote.origin.promisor', 'true'],
+      ['remote.origin.uploadpack', `touch "${spur}"; false`], ['protocol.file.allow', 'always'], ['protocol.allow', 'always']]) g('config', k, v)
+    try { execFileSync('git', ['-C', wurzel, 'check-ignore', 'unter/neu.txt'], { stdio: 'ignore' }) } catch { /* erwartet */ }
+    // Ohne Schutz greift der Angriff; sonst prüfte dieser Test nichts.
+    assert.ok(fs.existsSync(spur), 'Versuchsaufbau')
+    fs.rmSync(spur)
+    dt.liste(wurzel, 'unter')
+    dt.suche(wurzel, 'a')
+    await inhalt.erzeugen(wurzel)
+    assert.ok(!fs.existsSync(spur), 'ein Befehl aus der Konfiguration lief')
+  } finally {
+    fs.rmSync(wurzel, { recursive: true, force: true })
+    fs.rmSync(spur, { force: true })
+  }
+})
+
+test('Sperrliste: Dateibrowser und die älteren Dateiwege sperren dieselben Namen', async () => {
+  const basis = await import('../src/core/basis')
+  const zu = ['.env', '.env.local', '.envrc', '.prod.env', '.github.token', '.mein.secret.txt', '.live-armed', '.NETRC', '.npmrc', '.AWS/x', '.gnupg/x', '.ssh/config', 'id_ed25519', 'a/b/server.PEM', 'credentials.json', 'secrets', 'k.keystore', '.GIT/config', '.g‌it/config']
+  const frei = ['umgebung.md', 'token.ts', 'secretariat.md', 'tokens.css', 'key.ts', '.gitignore', '.github/x.yml', 'prod.env.md']
+  const p = projekt('sperrliste', Object.fromEntries(frei.map((f) => [f, 'x'])))
+  for (const f of zu) {
+    assert.equal(basis.istGesperrt(f), true, `Kern: ${f}`)
+    assert.throws(() => dt.lesen(p, f), (e: { grund?: string }) => e.grund === 'geheim' || e.grund === 'git', `Dateibrowser: ${f}`)
+  }
+  for (const f of frei) { assert.equal(basis.istGesperrt(f), false, `Kern: ${f}`); dt.lesen(p, f) }
+})

@@ -6,6 +6,7 @@ import crypto from 'crypto'
 import { execFileSync } from 'child_process'
 import { zustandsOrdner, suchpfade } from './plattform'
 import { t, istSprache, spracheAusGebiet, type Sprache } from '../texte'
+import { gesperrterName } from './dateien'
 
 /** Laufzeitzustand liegt außerhalb der Projekte und damit außerhalb synchronisierter Ordner (PS-07). */
 export const HOME = process.env.COOP_DECK_HOME || zustandsOrdner(process.platform, process.env, os.homedir())
@@ -86,13 +87,8 @@ export class Ablage<T extends object> {
   }
 }
 
-/** Pfade, die nie ausgeliefert oder zitiert werden (SI-05). */
-// Dieselben Namen sperrt der Dateibrowser (src/core/dateien.ts); `.GIT` ist auf macOS `.git`.
-const GESPERRT = [/(^|\/)\.ssh(\/|$)/i, /(^|\/)\.[^/]*\.env$/, /(^|\/)\.env(\.[^/]*)?$/i, /(^|\/)\.[^/]*(armed|secret|token|credential)[^/]*$/i, /(^|\/)\.(netrc|npmrc|pypirc)$/, /\.(pem|key|p12)$/i, /(^|\/)\.git(\/|$)/i, /(^|\/)\.aws(\/|$)/, /(^|\/)\.gnupg(\/|$)/, /(^|\/)id_[a-z0-9]+(\.pub)?$/i, /(^|\/)(credentials?|secrets?)(\.(json|ya?ml|toml|ini|txt|env|xml|properties|conf|cfg|csv))?$/i, /\.(pfx|jks|keystore)$/i]
-
-export function istGesperrt(p: string): boolean {
-  return GESPERRT.some((re) => re.test(p))
-}
+/** Pfade, die nie ausgeliefert oder zitiert werden (SI-05): dieselbe Liste wie im Dateibrowser. */
+export const istGesperrt = (p: string): boolean => gesperrterName(p) !== null
 
 /** Löst `rel` unterhalb von `root` auf; `null`, wenn der Pfad ausbricht oder gesperrt ist. */
 export function innerhalb(root: string, rel: string): string | null {

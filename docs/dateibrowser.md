@@ -26,7 +26,7 @@ Der Baustein bringt keine Abhängigkeit mit. `marked` (MIT) war schon da und set
 | `src/shell/main.ts` | `papierkorbSetzen()` mit `shell.trashItem`. `pfadZiel()` für Pfade aus dem Terminal (`src/a.ts:12`). Der Netzfilter der eigenen Seiten lässt genau die beiden Adressen der eingebauten PDF-Anzeige durch (`chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/`, `chrome://resources/`), sonst bleibt sie leer. |
 | `src/shell/ansicht-preload.ts` | Ein Rahmen über Elemente mit `data-coop-bereich` ergibt einen Bezug `datei:<pfad>:<von>-<bis>`. |
 | `src/ui/app.tsx`, `src/ui/stil.css` | Knopf mit dem Ordner in der Reiterleiste rechts. |
-| `src/core/basis.ts` | `istGesperrt()` der übrigen Dateiwege (`/f/`, `/md/`, `coop zeigen`) kennt dieselben Namen wie der Baustein, ohne Groß- und Kleinschreibung. |
+| `src/core/basis.ts` | `istGesperrt()` der übrigen Dateiwege (`/f/`, `/md/`, `coop zeigen`) fragt `gesperrterName()` des Bausteins: eine Liste für alle. `src/core/inhalt.ts` nimmt von ihm `GIT_SICHER` und `gitUmgebung()`. |
 | `src/texte/*.ts` | Texte `typ.dateien.*`, `artefakt.dateien`, `ui.reiter.dateienTitel` in beiden Sprachen. |
 
 ## Schnittstelle

@@ -322,7 +322,8 @@ function App() {
     if (name !== null && name.trim() !== s.titel) void ruf('sitzungBenennen', s.id, name.trim())
   }
 
-  const melde = (text: string) => { setMeldung(text); setTimeout(() => setMeldung((m) => (m === text ? null : m)), 6000) }
+  const meldeUhr = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const melde = (text: string) => { setMeldung(text); clearTimeout(meldeUhr.current); meldeUhr.current = setTimeout(() => setMeldung((m) => (m === text ? null : m)), 6000) }
   const versuche = async <R,>(fn: () => Promise<R>): Promise<R | undefined> => {
     try { return await fn() } catch (e) { melde(fehlerText(e)); return undefined }
   }
@@ -979,7 +980,8 @@ function App() {
     const weg = () => hoerer.current !== h
     // Bleibt ein Schritt stehen, etwa weil macOS auf eine Antwort wartet, soll dastehen, welcher.
     let schritt: 'freigabe' | 'erkennung' | 'mikrofon' = 'freigabe'
-    const mahnung = setTimeout(() => { if (!weg()) melde(t(`ui.zuhoeren.haengt.${schritt}`)) }, 6000)
+    // Meldungen verschwinden nach einer Weile; diese kommt wieder, solange der Start wartet.
+    const mahnung = setInterval(() => { if (weg()) clearInterval(mahnung); else melde(t(`ui.zuhoeren.haengt.${schritt}`)) }, 4000)
     try {
       if (!(await ruf<boolean>('mikrofonFreigabe'))) throw new Error(t('ui.diktat.keinMikrofon'))
       schritt = 'erkennung'
@@ -1004,7 +1006,7 @@ function App() {
       zuhoerenAus()
       melde(t('ui.diktat.gehtNicht', { grund: fehlerText(e) }))
     } finally {
-      clearTimeout(mahnung)
+      clearInterval(mahnung)
     }
   }
   gehoert.current = (m) => {

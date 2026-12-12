@@ -104,17 +104,25 @@ const EINSTELLUNG = '(json|ya?ml|toml|ini|txt|env|xml|properties|conf|cfg|csv)'
 const GEHEIM = new RegExp([
   '^\\.env(\\.|rc$|$)', '^id_[a-z0-9]+(\\.pub)?$', '\\.(pem|key|p12|pfx|jks|keystore)$',
   `^credentials?(\\.${EINSTELLUNG})?$`, `^secrets?(\\.${EINSTELLUNG})?$`,
-  '^\\.(ssh|aws|gnupg|netrc|npmrc|pypirc)$', '^\\.[^.]*(secret|token|credential|armed)',
+  '^\\.(ssh|aws|gnupg|netrc|npmrc|pypirc)$', '^\\..*(secret|token|credential|armed)', '^\\..*\\.env$',
 ].join('|'), 'i')
 
-function sperre(rel: string, schreiben: boolean): Grund | null {
-  // Verglichen wird, wie ein Dateisystem ohne Groß- und Kleinschreibung vergleicht (macOS, Windows): `.GIT` ist `.git`.
-  // Unsichtbare Zeichen, die HFS+ im Namen übergeht, fallen vorher heraus.
-  const gleich = (s: string) => s.normalize('NFC').replace(/[\u200c-\u200f\u202a-\u202e\u206a-\u206f\ufeff]/g, '').toLowerCase()
+// Verglichen wird, wie ein Dateisystem ohne Groß- und Kleinschreibung vergleicht (macOS, Windows): `.GIT` ist `.git`.
+// Unsichtbare Zeichen, die HFS+ im Namen übergeht, fallen vorher heraus.
+const gleich = (s: string) => s.normalize('NFC').replace(/[\u200c-\u200f\u202a-\u202e\u206a-\u206f\ufeff]/g, '').toLowerCase()
+
+/** Die eine Liste für alle Dateiwege des Decks: auch `istGesperrt` in basis.ts fragt hier. */
+export function gesperrterName(rel: string): 'git' | 'geheim' | null {
   const teile = rel.split(/[\\/]+/).filter(Boolean).map(gleich)
   if (teile.includes('.git')) return 'git'
   if (teile.some((s) => GEHEIM.test(s))) return 'geheim'
-  if (schreiben && teile[0] === '.coop') return 'verwaltung'
+  return null
+}
+
+function sperre(rel: string, schreiben: boolean): Grund | null {
+  const name = gesperrterName(rel)
+  if (name) return name
+  if (schreiben && gleich(rel.split(/[\\/]+/).filter(Boolean)[0] ?? '') === '.coop') return 'verwaltung'
   return null
 }
 
@@ -153,11 +161,16 @@ function ort(wurzel: string, rel: unknown, schreiben = false): Ort {
 const gitMerk = new Map<string, { zeit: number; git: boolean }>()
 
 // Die Konfiguration eines fremden Repositorys darf nichts ausführen: `core.fsmonitor` und Hooks starteten sonst Befehle.
-const GIT_SICHER = ['-c', 'core.fsmonitor=false', '-c', 'core.untrackedCache=false', '-c', 'core.hooksPath=/dev/null']
+export const GIT_SICHER = ['-c', 'core.fsmonitor=false', '-c', 'core.untrackedCache=false', '-c', 'core.hooksPath=/dev/null']
+/**
+ * Auflisten braucht kein Netz. Fehlt einem Teilklon ein Objekt, holte git es sonst vom Remote, und dessen Programm nennt
+ * die Konfiguration des Projekts. Die leere Liste erlaubter Wege geht jeder `protocol.*`-Angabe dort vor.
+ */
+export const gitUmgebung = (): NodeJS.ProcessEnv => ({ ...process.env, GIT_NO_LAZY_FETCH: '1', GIT_ALLOW_PROTOCOL: '', GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0' })
 
 function git(wurzel: string, args: string[], eingabe?: string): { code: number; aus: string } {
   try {
-    const aus = execFileSync('git', [...GIT_SICHER, '-C', wurzel, ...args], { input: eingabe, encoding: 'utf-8', maxBuffer: 64 * 1024 * 1024, timeout: 8000, stdio: ['pipe', 'pipe', 'ignore'] })
+    const aus = execFileSync('git', [...GIT_SICHER, '-C', wurzel, ...args], { env: gitUmgebung(), input: eingabe, encoding: 'utf-8', maxBuffer: 64 * 1024 * 1024, timeout: 8000, stdio: ['pipe', 'pipe', 'ignore'] })
     return { code: 0, aus }
   } catch (e) {
     const f = e as { status?: number; stdout?: string }

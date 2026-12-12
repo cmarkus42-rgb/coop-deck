@@ -12,6 +12,7 @@ import crypto from 'crypto'
 import { execFile } from 'child_process'
 import { HOME, ensureDir, readJson, writeFileAtomic, writeJson, enhancedPath } from './basis'
 import { t, gebiet } from '../texte'
+import { GIT_SICHER, gitUmgebung } from './dateien'
 
 export const INHALT = path.join(HOME, 'inhalt')
 
@@ -65,8 +66,8 @@ export function verzeichnisStand(ordner: string): number {
 function gitDateien(ordner: string): Promise<string[] | null> {
   if (!fs.existsSync(path.join(ordner, '.git'))) return Promise.resolve(null)
   return new Promise((ok) => {
-    // Die Konfiguration eines fremden Repositorys darf hier nichts ausführen: `core.fsmonitor` startet sonst einen Befehl.
-    execFile('git', ['-c', 'core.fsmonitor=false', '-c', 'core.untrackedCache=false', '-C', ordner, 'ls-files', '-z', '-co', '--exclude-standard'], { env: { ...process.env, PATH: enhancedPath() }, timeout: 15000, maxBuffer: 64 * 1024 * 1024 }, (fehler, aus) => {
+    // Die Konfiguration eines fremden Repositorys darf hier nichts ausführen (siehe dateien.ts).
+    execFile('git', [...GIT_SICHER, '-C', ordner, 'ls-files', '-z', '-co', '--exclude-standard'], { env: { ...gitUmgebung(), PATH: enhancedPath() }, timeout: 15000, maxBuffer: 64 * 1024 * 1024 }, (fehler, aus) => {
       if (fehler) return ok(null)
       ok(aus.split('\0').filter(Boolean))
     })
