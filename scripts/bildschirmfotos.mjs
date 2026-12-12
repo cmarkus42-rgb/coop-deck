@@ -2,7 +2,7 @@
 /**
  * Bildschirmfotos für README und Website aus einem erfundenen Vorführprojekt.
  *
- *   node scripts/bildschirmfotos.mjs [--sprache de|en] [--ziel docs/bilder] [--behalten]
+ *   node scripts/bildschirmfotos.mjs [--sprache de|en] [--ziel docs/bilder] [--gestaltung neoncipher|bluecollar] [--behalten]
  *
  * Startet ein zweites Deck mit eigenem Zustandsordner, eigenem tmux-Server und eigenem Heimatverzeichnis
  * in einem Wegwerfordner, legt dort das Vorführprojekt an (scripts/bildschirmfotos/inhalt.mjs), tippt echte
@@ -28,6 +28,9 @@ const wert = (n, vorgabe) => { const i = args.indexOf(`--${n}`); return i >= 0 ?
 const sprachen = wert('sprache') ? [wert('sprache')] : ['en', 'de']
 const ziel = path.resolve(wurzel, wert('ziel', 'docs/bilder'))
 const behalten = args.includes('--behalten')
+/** Gestaltung der Oberfläche in den Bildern; BlueCollar ist die schlichte mit den Themen bc-night und bc-day. */
+const gestaltung = wert('gestaltung', 'neoncipher') === 'bluecollar' ? 'bluecollar' : 'neoncipher'
+const [NACHT, TAG] = gestaltung === 'bluecollar' ? ['bc-night', 'bc-day'] : ['night', 'day']
 const BREITE = 1440
 const HOEHE = 900
 /** Pixeldichte der Bilder, unabhängig vom Bildschirm. */
@@ -104,7 +107,7 @@ async function lauf(lang) {
   const schreibe = (datei, daten) => fs.writeFileSync(path.join(zustand, datei), JSON.stringify(daten, null, 2))
   schreibe('projekte.json', { format: 1, daten: { wurzeln: [ordner], projekte: {} } })
   schreibe('einstellungen.json', { format: 1, daten: { anzeigesprache: lang, name: inhalt.nutzer, ohneRueckfragen: false, mobil: { an: true, port: await freierPort() } } })
-  schreibe('oberflaeche.json', { thema: 'dunkel', alleProjekteOffen: true, layout: {}, fenster: { width: BREITE, height: HOEHE } })
+  schreibe('oberflaeche.json', { gestaltung, thema: 'dunkel', alleProjekteOffen: true, layout: {}, fenster: { width: BREITE, height: HOEHE } })
 
   const debugPort = await freierPort()
   const umgebung = { ...process.env, HOME: heim, COOP_DECK_HOME: zustand, COOP_DECK_SOCKET: socket, COOP_DECK_DEBUG_PORT: String(debugPort), COOP_DECK_SPRACHE: lang, SHELL: '/bin/zsh' }
@@ -173,9 +176,9 @@ async function lauf(lang) {
       if ((await f.js('document.documentElement.dataset.theme')) !== ziel) throw new Error(`Thema ${ziel} nicht erreicht`)
       await warte(1800)
     }
-    await thema('day')
+    await thema(TAG)
     await nimm('deck-day', ['--fenster'])
-    await thema('night')
+    await thema(NACHT)
 
     await coop(inhalt.eingang.frage)
     await coop(inhalt.eingang.hinweis)

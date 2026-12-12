@@ -205,3 +205,38 @@ select.feld { padding: 0 var(--space-2); }
 .knopf .nc-icon { margin: 0 -2px; }
 /* Taste nur mit Icon: quadratisch, das Wort steht in aria-label und title. */
 .knopf.icon { padding-left: 0; padding-right: 0; width: var(--control-sm); }
+
+/* ---------- BlueCollar: die schlichte Gestaltung (R-54) ----------
+   Die Farben und die auf null gestellte Zierde stehen in bluecollar.css. Hier die Formen: keine Versalien, keine
+   Sperrung, keine Schnitte und Schrägen, kleine Radien, Rahmen von 1 px, Fokusring 2 px. Vorgaben stehen in
+   :where(), damit die Zustände der Bausteine (.haupt, .an, .gefahr) sie weiter überschreiben. */
+html[data-theme^='bc-'] *, html[data-theme^='bc-'] *::before, html[data-theme^='bc-'] *::after {
+  text-transform: none !important; letter-spacing: 0 !important; clip-path: none !important; text-shadow: none !important;
+}
+html[data-theme^='bc-'] :focus-visible { outline-width: 2px !important; }
+:where(html[data-theme^='bc-']) .knopf { --nc-side: var(--line-strong); --nc-text: var(--ink); font-weight: 600; }
+:where(html[data-theme^='bc-']) .knopf:hover { --nc-fill: var(--surface-overlay); }
+:where(html[data-theme^='bc-']) .knopf.haupt { --nc-side: var(--cyan); }
+:where(html[data-theme^='bc-']) .knopf.haupt:hover { --nc-fill: var(--cyan); }
+:where(html[data-theme^='bc-']) .knopf.an { --nc-side: var(--cyan); --nc-fill: var(--cyan-wash); }
+:where(html[data-theme^='bc-']) .knopf.gefahr, :where(html[data-theme^='bc-']) .knopf.mikro.nimmt { --nc-side: var(--danger); --nc-fill: var(--danger); }
+:where(html[data-theme^='bc-']) .knopf.mikro.erkennt { --nc-side: var(--warning); --nc-fill: var(--warning); }
+:where(html[data-theme^='bc-']) .knopf.flach { --nc-side: transparent; --nc-fill: transparent; }
+:where(html[data-theme^='bc-']) .knopf.flach:hover { --nc-side: transparent; --nc-fill: var(--surface-overlay); }
+:where(html[data-theme^='bc-']) .knopf:disabled, :where(html[data-theme^='bc-']) .knopf[aria-disabled="true"] { --nc-side: var(--line); --nc-fill: var(--surface-overlay); --nc-text: var(--ink-muted); }
+html[data-theme^='bc-'] .knopf { --depth: 0px; --nc-press: 0px; filter: none; transform: none; }
+html[data-theme^='bc-'] .knopf::before, html[data-theme^='bc-'] .knopf::after { border-radius: var(--radius-sm); }
+html[data-theme^='bc-'] .feld { border-radius: var(--radius-sm); }
+html[data-theme^='bc-'] .led { filter: none; }
+html[data-theme^='bc-'] .zaehler { border-radius: var(--radius-pill); }
+html[data-theme^='bc-'] .etikett { transform: none !important; border-radius: var(--radius-sm); }
+:where(html[data-theme^='bc-']) .platte { --nc-face: var(--surface-raised); }
+html[data-theme^='bc-'] .platte { filter: none; }
+html[data-theme^='bc-'] .platte::before, html[data-theme^='bc-'] .platte::after { border-radius: var(--radius-md); }
+html[data-theme^='bc-'] ::-webkit-scrollbar-thumb { border-radius: var(--radius-pill); }
+html[data-theme^='bc-'] {
+  --kachel-flaeche: var(--surface);
+  --kachel-kante: var(--line);
+  --kachel-balken: var(--line-strong);
+  --kachel-schatten: 0 0 0 0 transparent;
+}

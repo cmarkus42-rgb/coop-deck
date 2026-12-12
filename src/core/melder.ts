@@ -16,16 +16,28 @@ import path from 'path'
 import { spawn } from 'child_process'
 import { HOME, ensureDir, enhancedPath, writeFileAtomic, writeJson } from './basis'
 
-/** Was eine CLI melden kann. `wartet` ist die mehrdeutige Meldung von Claude Code, `freigabe` die eindeutige. */
-export type Ereignis = 'arbeitet' | 'ruhig' | 'wartet' | 'freigabe' | 'unterbrochen'
+/** Was eine CLI melden kann. `beginn` sagt nur, welches Gespräch läuft (Start, `/resume`, `/clear`), nichts über den Zustand. `freigabe` kommt je Frage einmal, `wartet` erinnert nur daran. */
+export type Ereignis = 'beginn' | 'arbeitet' | 'ruhig' | 'wartet' | 'freigabe' | 'unterbrochen'
 
 const befehl = (coop: string, was: Ereignis) => `"${coop}" _ereignis ${was}`
 
 // --- Claude Code ----------------------------------------------------------
 
+/**
+ * `PermissionRequest` kommt mit der Frage, `Notification` erst sechs Sekunden danach (gemessen an 2.1.346).
+ * Bloßes Warten auf die nächste Eingabe (`idle_prompt`) ist keine Frage.
+ */
 export function claudeSettings(coop: string): object {
-  const hook = (was: Ereignis) => [{ hooks: [{ type: 'command', command: befehl(coop, was) }] }]
-  return { hooks: { UserPromptSubmit: hook('arbeitet'), Stop: hook('ruhig'), Notification: hook('wartet') } }
+  const hook = (was: Ereignis, matcher?: string) => ({ ...(matcher && { matcher }), hooks: [{ type: 'command', command: befehl(coop, was) }] })
+  return {
+    hooks: {
+      SessionStart: [hook('beginn')],
+      UserPromptSubmit: [hook('arbeitet')],
+      Stop: [hook('ruhig')],
+      PermissionRequest: [hook('freigabe')],
+      Notification: [hook('wartet', 'permission_prompt|elicitation_dialog'), hook('ruhig', 'idle_prompt')],
+    },
+  }
 }
 
 // --- Codex ----------------------------------------------------------------
@@ -145,14 +157,15 @@ export default {
     const laufend = new Set()
     const offen = new Set()
     let zu = false
-    const weiter = () => { if (!offen.size && laufend.size) melde('arbeitet') }
+    // Solange eine Frage offen ist, meldet nichts anderes „arbeitet“: das Deck hielte sie sonst für beantwortet.
+    const weiter = () => { if (!offen.size) melde(laufend.size ? 'arbeitet' : 'ruhig') }
     ;(async () => {
       try {
         for await (const e of ctx.event.subscribe()) {
           if (zu) break
           const d = e.data ?? {}
           switch (e.type) {
-            case 'session.execution.started': laufend.add(d.sessionID); melde('arbeitet'); break
+            case 'session.execution.started': laufend.add(d.sessionID); weiter(); break
             case 'session.execution.succeeded':
             case 'session.execution.failed': laufend.delete(d.sessionID); if (!laufend.size) { offen.clear(); melde('ruhig') } break
             case 'session.execution.interrupted': laufend.delete(d.sessionID); if (!laufend.size) { offen.clear(); melde('unterbrochen') } break

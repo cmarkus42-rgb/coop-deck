@@ -10,8 +10,40 @@ It needs `whisper-cli` and `ffmpeg` on your path and a Whisper model (a file `gg
 
 - **Dictation** in the header or ⌘⇧D starts and ends the recording.
 - The text goes into the text field the cursor is in, otherwise into the active session. The button names the target.
-- If the sentence begins with “Deck, …”, it is a command to the deck, for example to open a project.
 - The first time, the system asks for permission to use the microphone.
+
+## Listening
+
+**Listen** in the header or ⌘⇧H keeps the microphone open. The deck notices pauses: after a good second of silence, what you said becomes text and appears in the input. It is submitted only with “send” or the Enter key.
+
+- Next to the button you see where the text goes. The target is fixed when a sentence begins: if you switch tabs afterwards, it still ends up in the right session.
+- Switch it off: click again, ⌘⇧H, ⌘⇧D, or say “microphone off”.
+- While the session waits for an approval, listening types nothing into it, not even “send”. The sentence appears as a message. To approve on purpose, say “Deck, send” or use the keyboard. This applies as soon as the CLI has reported its question, usually at the same moment. With pi and in terminals without a CLI there is no such lock.
+- While the deck is reading aloud, only a word that ends it counts, such as “stop” or “enough”. With speakers the microphone hears the voice as well; interrupting works better with headphones.
+- Under **Voice and remote control** you can have every sentence submitted right away.
+
+## Pinning a session
+
+What you say goes to the focused session. To keep one session as the target while you look at other tabs or projects, pin it: click the target next to the microphone, say “pin session”, or use the entry in the command palette. The same way unpins it. The pinned session carries a mark in its tab; when it ends, the focus applies again. Submitting with the remote control goes to it too.
+
+A text field in a dialog always comes first. Other text fields receive what you say when the cursor is in them and no session is pinned.
+
+## Voice commands
+
+Short commands apply to dictation and listening when you say them on their own. Within a sentence they stay text.
+
+| Say | Effect |
+|---|---|
+| “send”, “submit” | submit the input |
+| “clear” | clear the input |
+| “new line” | line break without submitting |
+| “copy”, “paste” | copy the selection, paste the clipboard |
+| “scroll up”, “scroll down”, “scroll to top”, “scroll to bottom” | scroll |
+| “next session”, “previous session”, “next tab”, “previous tab” | switch |
+| “pin session”, “unpin session” | hold or release the target |
+| “microphone off” | stop listening |
+
+All of these also work with “Deck, …” in front, as do “Deck, switch to session …” and “Deck, project …” with a name and “Deck, open the inbox”. If you only want that form, switch the short commands off under **Voice and remote control**. The German words (“senden”, “löschen”, “neue Zeile” …) apply alongside.
 
 ## Reading aloud
 

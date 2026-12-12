@@ -2,16 +2,19 @@
 import { bildAusDataUrl } from '../core/konnektor'
 import { lokaleMethoden } from '@lokal/shell'
 import { app, BrowserWindow, ipcMain, dialog, clipboard, webContents, shell, nativeTheme, session, Notification, systemPreferences } from 'electron'
+import * as th from '../core/thema'
 import { execFile } from 'child_process'
 import fs from 'fs'
 import path from 'path'
 import { HOME, ensureDir, readJson, writeJson, writeFileAtomic, stempel, innerhalb, nutzer, setzeNutzer, setzeSystemsprache } from '../core/basis'
 import { Deck, type BildAuftrag } from '../core/deck'
 import { serverStarten } from '../core/server'
+import { papierkorbSetzen } from '../core/dateien'
 import { Mobil } from '../core/mobil'
 import { coopDir } from '../core/projekte'
 import * as pk from '../core/protokoll'
 import * as sp from '../core/sprache'
+import { Silero, Zuhoerer, type HoerMeldung } from '../core/zuhoeren'
 import type { NeueRueckmeldung } from '../core/protokoll'
 import { t, sprache as anzeigesprache } from '../texte'
 
@@ -28,8 +31,12 @@ let fenster: BrowserWindow | null = null
 const EINSTELLUNGEN = path.join(HOME, 'oberflaeche.json')
 
 interface Oberflaeche {
-  /** Nacht, Dämmerung (gedämpfte zweite Nacht), Glut (warme dritte Nacht) oder Tag: night, dusk, ember, day von NeonCipher. */
-  thema: 'dunkel' | 'daemmer' | 'glut' | 'hell'
+  /** NeonCipher oder BlueCollar, die schlichte Gestaltung mit einem dunklen und einem hellen Thema (R-54). */
+  gestaltung: th.Gestaltung
+  /** Nacht, Dämmerung (gedämpfte zweite Nacht), Glut (warme dritte Nacht) oder Tag: night, dusk, ember, day von NeonCipher. BlueCollar kennt nur dunkel und hell. */
+  thema: th.Thema
+  /** Die 16 Farben des Terminals: wie das Thema sie setzt, oder bei Rot-Grün-Schwäche unterscheidbar. */
+  terminalFarben: th.Palette
   letztesProjekt?: string
   /** In der Projektleiste ist die Liste aller Projekte aufgeklappt. */
   alleProjekteOffen?: boolean
@@ -49,7 +56,15 @@ function schriftGroesse(n: unknown): number {
 
 function einstellungen(): Oberflaeche {
   const e = readJson<Partial<Oberflaeche>>(EINSTELLUNGEN, {})
-  return { thema: e.thema === 'hell' || e.thema === 'daemmer' || e.thema === 'glut' ? e.thema : 'dunkel', letztesProjekt: e.letztesProjekt, alleProjekteOffen: e.alleProjekteOffen !== false, kopfBeschriftet: e.kopfBeschriftet === true, leisteBeschriftet: e.leisteBeschriftet === true, terminalSchrift: schriftGroesse(e.terminalSchrift), layout: e.layout ?? {}, fenster: e.fenster }
+  const gestaltung = th.gestaltungAus(e.gestaltung)
+  return { gestaltung, thema: th.themaAus(gestaltung, e.thema), terminalFarben: th.paletteAus(e.terminalFarben), letztesProjekt: e.letztesProjekt, alleProjekteOffen: e.alleProjekteOffen !== false, kopfBeschriftet: e.kopfBeschriftet === true, leisteBeschriftet: e.leisteBeschriftet === true, terminalSchrift: schriftGroesse(e.terminalSchrift), layout: e.layout ?? {}, fenster: e.fenster }
+}
+
+/** Hell oder dunkel ans System melden; die Seiten des Decks lesen die beiden Kennungen aus /lib/texte.js und wählen danach selbst. */
+function themaAnwenden(e: Oberflaeche): void {
+  nativeTheme.themeSource = e.thema === 'hell' ? 'light' : 'dark'
+  deck.dunkelThema = e.gestaltung === 'bluecollar' ? 'bc-night' : e.thema === 'daemmer' ? 'dusk' : e.thema === 'glut' ? 'ember' : 'night'
+  deck.hellThema = e.gestaltung === 'bluecollar' ? 'bc-day' : 'day'
 }
 
 function melden(name: string, ...args: unknown[]): void {
@@ -112,6 +127,10 @@ function mobilLage() {
   return { an: e.an, port: e.port, adresse: e.adresse, laeuft: mobil.port > 0, fehler: mobil.fehler, link: e.an && e.schluessel ? deck.mobilAdresse(true) : '' }
 }
 
+/** Zuhören (VO-01): die Oberfläche liefert Ton, hier entstehen daraus Sätze und Befehle. */
+const zuhoeren = new Zuhoerer({ modell: () => Silero.laden(), erkennen: (ton) => sp.erkennenSatz(ton, sprache()), liestVor: sp.liestVor })
+zuhoeren.on('meldung', (m: HoerMeldung) => melden('zuhoeren', m.art === 'text' ? { art: m.art, nr: m.nr, ...sp.satzDeuten(m.text, m.gestoert, sprache()) } : m))
+
 const methoden: Methoden = {
   zustand: () => ({
     projekte: deck.projekte.liste(), clis: deck.clis(), typen: deck.projekte.typen(), basis: deck.basis(), token: deck.token,
@@ -129,7 +148,21 @@ const methoden: Methoden = {
   mikrofonFreigabe: async () => (MAC ? systemPreferences.askForMediaAccess('microphone') : true),
   spracheErkennen: async (ton: Uint8Array) => {
     const text = await sp.erkennen(Buffer.from(ton), sprache())
-    return { text, befehl: sp.deckBefehl(text) }
+    return { text, befehl: sp.befehlAus(text, sprache()) }
+  },
+  zuhoerenAn: async () => {
+    const l = sp.lage(sprache())
+    if (!l.erkennung) throw new Error(l.fehlt.join(' '))
+    await zuhoeren.start()
+  },
+  zuhoerenAus: () => zuhoeren.stop(),
+  zuhoerenTon: (ton: Float32Array) => { if (ton instanceof Float32Array) zuhoeren.ton(ton) },
+  sprachEingabe: (sid: string, daten: string, o?: { absenden?: boolean; trotzdem?: boolean }) => deck.sitzungen.sprachEingabe(String(sid), String(daten), { absenden: o?.absenden === true, trotzdem: o?.trotzdem === true }),
+  /** Auswahl kopieren, wo der Mensch gerade ist: im Deck oder in der Ansicht rechts. */
+  kopieren: () => (webContents.getFocusedWebContents() ?? fenster?.webContents)?.copy(),
+  ablageText: async () => {
+    for (const item of await clipboard.read()) if (item.types.includes('text/plain')) return await ((await item.getType('text/plain')) as Blob).text()
+    return ''
   },
   sprechen: (text: string) => (sprache().ausgabe ? sp.sprechen(String(text), sprache()) : false),
   schweigen: () => sp.schweigen(),
@@ -139,7 +172,7 @@ const methoden: Methoden = {
     const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
     const tasten: Record<string, string> = {}
     for (const [k, v] of Object.entries(patch.tasten ?? {})) if (/^[a-z0-9_-]{1,24}$/i.test(k) && v in sp.AKTIONEN) tasten[k.toLowerCase()] = v
-    deck.einstellungen.get().sprache = { modell: text(patch.modell), sprache: text(patch.sprache), ausgabe: !!patch.ausgabe, stimme: text(patch.stimme), piper: text(patch.piper), lautstaerke: Number(patch.lautstaerke) > 0 && Number(patch.lautstaerke) !== 100 ? Math.min(150, Math.max(5, Math.round(Number(patch.lautstaerke)))) : undefined, bruecke: text(patch.bruecke), tasten: Object.keys(tasten).length ? tasten : undefined }
+    deck.einstellungen.get().sprache = { modell: text(patch.modell), sprache: text(patch.sprache), kurzbefehle: patch.kurzbefehle === false ? false : undefined, selbstSenden: patch.selbstSenden === true || undefined, ausgabe: !!patch.ausgabe, stimme: text(patch.stimme), piper: text(patch.piper), lautstaerke: Number(patch.lautstaerke) > 0 && Number(patch.lautstaerke) !== 100 ? Math.min(150, Math.max(5, Math.round(Number(patch.lautstaerke)))) : undefined, bruecke: text(patch.bruecke), tasten: Object.keys(tasten).length ? tasten : undefined }
     deck.einstellungen.save()
     fern.start(sprache().bruecke)
     return kern()
@@ -154,10 +187,11 @@ const methoden: Methoden = {
   einstellen: (patch: Partial<Oberflaeche>) => {
     const e = { ...einstellungen(), ...patch }
     e.terminalSchrift = schriftGroesse(e.terminalSchrift)
+    e.gestaltung = th.gestaltungAus(e.gestaltung)
+    e.thema = th.themaAus(e.gestaltung, e.thema)
+    e.terminalFarben = th.paletteAus(e.terminalFarben)
     writeJson(EINSTELLUNGEN, e)
-    if (patch.thema) nativeTheme.themeSource = patch.thema === 'hell' ? 'light' : 'dark'
-    // Die Seiten des Decks lesen das dunkle Thema aus /lib/texte.js; hell oder dunkel melden sie selbst.
-    deck.dunkelThema = e.thema === 'daemmer' ? 'dusk' : e.thema === 'glut' ? 'ember' : 'night'
+    themaAnwenden(e)
     return e
   },
   layoutSpeichern: (pid: string, layout: unknown) => {
@@ -170,7 +204,7 @@ const methoden: Methoden = {
     const p = deck.oeffnen(pid)
     return {
       projekt: deck.projekt(pid),
-      artefakte: deck.projekte.artefakte(p).map((a) => ({ ...a, adresse: deck.artefaktUrl(p, a) })),
+      artefakte: deck.projekte.artefakteMitEingebauten(p).map((a) => ({ ...a, adresse: deck.artefaktUrl(p, a) })),
       sitzungen: deck.sitzungen.liste(pid).map((s) => ({ ...s, schlange: deck.sitzungen.schlangenlaenge(s.id) })),
       dienste: await deck.dienste(pid),
       hinweise: p.hatCoop ? pk.hinweise(p.pfad).filter((h) => !h.gesehen) : [],
@@ -222,6 +256,19 @@ const methoden: Methoden = {
   designOrdner: () => deck.designOrdner(),
   designOrdnerSetzen: (o: string[]) => { const ordner = deck.designOrdnerSetzen(Array.isArray(o) ? o.map(String) : []); return { ordner, systeme: deck.designsysteme().length } },
   dateiAdresse: (pid: string, rel: string) => deck.dateiUrl(deck.projekt(pid), rel),
+  /** Wohin ein Pfad aus Terminal oder Adresszeile führt: Markdown und HTML als Seite, alles andere in den Dateibrowser (R-47). `datei.ts:12` meint die Zeile. */
+  pfadZiel: (pid: string, pfad: string): { adresse?: string; ref?: string } | null => {
+    const p = deck.projekt(pid)
+    const finde = (x: string) => { const abs = innerhalb(p.pfad, path.isAbsolute(x) ? path.relative(p.pfad, x) : x); return abs && fs.existsSync(abs) ? abs : null }
+    let zeile = ''
+    let abs = finde(pfad)
+    const m = /^(.+?):(\d+)(?::\d+)?$/.exec(pfad)
+    if (!abs && m) { abs = finde(m[1]); zeile = m[2] }
+    if (!abs) return null
+    const rel = path.relative(p.pfad, abs).split(path.sep).join('/')
+    if (fs.statSync(abs).isFile() && /\.(md|markdown|html?)$/i.test(rel) && !zeile) return { adresse: deck.dateiUrl(p, rel) }
+    return { ref: rel ? `datei:${rel}${zeile ? `:${zeile}` : ''}` : '' }
+  },
   pfadZuAdresse: (pid: string, pfad: string) => {
     const p = deck.projekt(pid)
     const abs = innerhalb(p.pfad, path.isAbsolute(pfad) ? path.relative(p.pfad, pfad) : pfad)
@@ -291,13 +338,12 @@ const methoden: Methoden = {
 
 async function fensterOeffnen(): Promise<void> {
   const e = einstellungen()
-  nativeTheme.themeSource = e.thema === 'hell' ? 'light' : 'dark'
-  deck.dunkelThema = e.thema === 'daemmer' ? 'dusk' : e.thema === 'glut' ? 'ember' : 'night'
+  themaAnwenden(e)
   fenster = new BrowserWindow({
     width: e.fenster?.width ?? 1560, height: e.fenster?.height ?? 980, x: e.fenster?.x, y: e.fenster?.y,
     minWidth: 980, minHeight: 600, title: 'Coop Deck',
-    // Grund (ground) von NeonCipher, damit beim Start nichts aufblitzt.
-    backgroundColor: e.thema === 'hell' ? '#e9e7df' : e.thema === 'daemmer' ? '#2a3639' : e.thema === 'glut' ? '#3e2d26' : '#2b2a45',
+    // Grund (ground) des Themas, damit beim Start nichts aufblitzt.
+    backgroundColor: th.GRUND[th.themaId(e.gestaltung, e.thema)],
     // macOS: eigene Kopfzeile mit den Ampelknöpfen darin. Sonst der Rahmen des Systems, die Menüleiste bleibt bis Alt verborgen.
     ...(MAC ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 14, y: 14 } } : { autoHideMenuBar: true, icon: path.join(__dirname, '..', '..', 'build', 'icon.png') }),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, webviewTag: true, spellcheck: false },
@@ -366,12 +412,18 @@ if (!app.requestSingleInstanceLock()) {
     session.defaultSession.setPermissionRequestHandler((wc, erlaubnis, cb) => cb(erlaubnis === 'media' && wc === fenster?.webContents))
     fern.on('taste', (taste: string) => melden('fernbedienung', (sprache().tasten ?? sp.TASTEN_VORGABE)[taste] ?? null, taste))
     fern.start(sprache().bruecke)
-    app.on('before-quit', () => { fern.stop(); sp.schweigen() })
+    app.on('before-quit', () => { fern.stop(); zuhoeren.stop(); sp.schweigen() })
+
+    // Der Dateibrowser löscht nie endgültig: was er entfernt, liegt im Papierkorb des Systems.
+    papierkorbSetzen((pfad) => shell.trashItem(pfad))
 
     // Eigene Seiten dürfen nichts aus dem Netz laden; das sichert zusätzlich zur CSP (SI-04).
+    // Die eingebaute PDF-Anzeige lädt ihre eigenen Teile von zwei festen Adressen im Programm; das ist kein Netz.
+    // Ohne sie bleibt ein PDF im Dateibrowser leer (gemessen am 03.12.2026). Mehr als diese beiden geht nicht durch.
+    const PDF_ANZEIGE = /^(chrome-extension:\/\/mhjfbmdgcfjbbpaeojofohoefgiehjai\/|chrome:\/\/resources\/)/
     session.fromPartition('persist:coop').webRequest.onBeforeRequest((d, cb) => {
       const u = new URL(d.url)
-      const lokal = u.hostname === '127.0.0.1' || u.hostname === 'localhost' || u.protocol === 'data:' || u.protocol === 'blob:' || u.protocol === 'devtools:' || u.protocol === 'about:'
+      const lokal = u.hostname === '127.0.0.1' || u.hostname === 'localhost' || u.protocol === 'data:' || u.protocol === 'blob:' || u.protocol === 'devtools:' || u.protocol === 'about:' || PDF_ANZEIGE.test(d.url)
       cb({ cancel: !lokal })
     })
 

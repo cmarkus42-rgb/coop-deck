@@ -24,11 +24,11 @@ Das Lämpchen am Reiter zeigt, ob die Session arbeitet, fertig ist oder auf dich
 - Die Session benennt ihren Reiter selbst nach dem, woran ihr gerade arbeitet (`coop sitzung thema`).
 - Ein Doppelklick auf den Reiter benennt ihn von Hand. Dein Name bleibt; die Session überschreibt ihn nicht.
 - Leerst du das Feld, darf die Session den Namen wieder setzen.
-- Claude Code führt je Session einen eigenen Namen, den es in der Eingabezeile und in der Liste von `/resume` zeigt. Das Deck gleicht ihn an den Reiter an: mit deiner nächsten Eingabe und beim Fortsetzen. Bis dahin steht dort der Name vom Start. Benennst du die Session in der CLI mit `/rename` um, bleibt das stehen, bis sich der Reiter wieder ändert. Die anderen CLIs kennen keinen solchen Namen.
+- Claude Code führt je Session einen eigenen Namen, den es in der Eingabezeile und in der Liste von `/resume` zeigt. Das Deck gleicht ihn an den Reiter an: mit deiner nächsten Eingabe und beim Fortsetzen. Bis dahin steht dort der Name vom Start. Es gilt auch umgekehrt: Benennst du die Session in der CLI mit `/rename` um oder holst du mit `/resume` ein älteres Gespräch herein, übernimmt der Reiter diesen Namen, solange er seit dem letzten Abgleich keinen neuen bekommen hat: nach `/resume` sofort, nach `/rename` mit der nächsten Eingabe. Heißt das ältere Gespräch selbst nur „Claude Code 3“, gilt der Name, unter dem das Deck es früher geführt hat. Nach `/resume` und `/clear` nimmt das Fortsetzen über „Abgelegt — fortsetzen“ genau das Gespräch wieder auf, das zuletzt lief. Die anderen CLIs kennen keinen solchen Namen.
 
 ## Aufträge und die Schlange
 
-Was du aus dem Deck an eine Session schickst (eine Rückmeldung, eine Antwort), wird getippt, wenn sie Eingabe annimmt. Arbeitet sie gerade, wartet es in der Schlange; die Zahl steht am Reiter. In der Fußzeile kannst du die Schlange sofort senden.
+Was du aus dem Deck an eine Session schickst (eine Rückmeldung, eine Antwort), wird getippt, wenn sie Eingabe annimmt. Arbeitet sie gerade, wartet es in der Schlange; die Zahl steht am Reiter. In der Fußzeile kannst du die Schlange sofort senden. Wartet die Session auf eine Freigabe, bleibt der Auftrag in der Schlange, bis du geantwortet hast: Seine Eingabetaste würde die Frage sonst bestätigen. Meldet das Deck eine Freigabe, obwohl im Terminal nichts offen ist, genügt dort die Eingabetaste.
 
 ## Beenden und fortsetzen
 

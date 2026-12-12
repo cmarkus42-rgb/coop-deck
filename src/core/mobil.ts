@@ -110,7 +110,7 @@ export class Mobil {
         return datei(path.join(SEITE, 'index.html'))
       }
       if (url.pathname === '/app.js' || url.pathname === '/stil.css') return datei(path.join(SEITE, url.pathname.slice(1)))
-      if (url.pathname === '/texte.js') return senden(200, `window.COOP_TEXTE = ${JSON.stringify({ sprache: sprache(), texte: mobilTexte(), dunkel: this.deck.dunkelThema }).replace(/</g, '\\u003c')};\n`, MIME['.js'])
+      if (url.pathname === '/texte.js') return senden(200, `window.COOP_TEXTE = ${JSON.stringify({ sprache: sprache(), texte: mobilTexte(), dunkel: this.deck.dunkelThema, hell: this.deck.hellThema }).replace(/</g, '\\u003c')};\n`, MIME['.js'])
       // Farben und Schriften nach NeonCipher (V6): dieselben Dateien wie für die Typseiten des Decks.
       if (url.pathname === '/deck-farben.css' || url.pathname === '/deck-bausteine.css') return datei(path.join(TYPEN, '_lib', url.pathname.slice(1)))
       if (url.pathname.startsWith('/neoncipher/')) return datei(innerhalb(path.join(TYPEN, '_lib', 'neoncipher'), url.pathname.slice('/neoncipher/'.length)))

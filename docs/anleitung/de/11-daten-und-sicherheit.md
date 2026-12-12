@@ -29,6 +29,7 @@ Ein geöffnetes Repository kann HTML enthalten, das du nicht geschrieben hast. D
 - Freie Artefakte, Projektdateien und HTML von Varianten laufen abgeschottet und erreichen die Schnittstelle nicht.
 - Nichts, was eine Seite schickt, wird wörtlich in eine Session getippt. Seiten nennen nur, was geschehen soll; den Text setzt das Deck selbst zusammen.
 - Der Zugang fürs Handy ist eine eigene, engere Stufe mit eigenem Schlüssel.
+- Der Dateibrowser liest und schreibt nur im Projektordner. `.git/` und Dateien, deren Name auf Zugangsdaten deutet, liefert er nie aus; Markdown aus dem Projekt setzt er ohne dessen HTML, SVG zeigt er nur als Bild. Die Prüfung gilt dem Namen: ein Schlüssel in einer Datei mit harmlosem Namen wird gezeigt.
 
 ## Sessions ohne Rückfragen
 

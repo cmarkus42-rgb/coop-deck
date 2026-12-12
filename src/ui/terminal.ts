@@ -4,6 +4,7 @@ import { FitAddon } from '@xterm/addon-fit'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { deck } from './bruecke'
 import { pfadeIn } from './pfade'
+import { terminalFarben, type Palette, type ThemaId } from '../core/thema'
 
 interface Eintrag {
   term: Terminal
@@ -40,21 +41,24 @@ const GROESSE_RUHE_MS = 250
  * ANSI-Farben sind die Schriftfarben des Systems (…-ink). Grün und Gelb fallen in day auf Tinte
  * zurück (NeonCipher setzt Status dort als Tinte); im Terminal braucht ein Diff aber Farbe, daher
  * dort eigene Töne, die auf `well` (Weiß) 4.5:1 halten.
+ *
+ * BlueCollar bringt eigene, ruhige Töne mit (--ansi-…, bluecollar.css). Die Palette „farbsicher“ (R-54) tauscht in
+ * jeder Gestaltung die Töne, die bei Rot-Grün-Schwäche zusammenfallen, gegen --ansi-sicher-… (deck-farben.css).
+ * Welche Farbe aus welchem Token kommt, steht in `terminalFarben` (src/core/thema.ts); test/farben.test.ts rechnet damit die Kontraste nach.
  */
-function themenAusTokens(t: 'dunkel' | 'daemmer' | 'glut' | 'hell'): ITheme {
-  const v = (n: string) => getComputedStyle(document.documentElement).getPropertyValue(n).trim()
-  const tag = t === 'hell'
-  const gruen = tag ? '#1c6b2e' : v('--gruen')
-  const gelb = tag ? '#7a5600' : v('--gelb')
+function themenAusTokens(): ITheme {
+  const stil = getComputedStyle(document.documentElement)
+  const v = (n: string) => stil.getPropertyValue(`--${n}`).trim()
+  const f = terminalFarben((document.documentElement.dataset.theme ?? 'night') as ThemaId, palette, v)
   return {
-    background: v('--wanne'), foreground: v('--text'), cursor: v('--neon'), cursorAccent: v('--wanne'), selectionBackground: v('--wahl'),
-    black: v('--flaeche-ueber'), red: v('--rot'), green: gruen, yellow: gelb, blue: v('--violet-ink'), magenta: v('--akzent'), cyan: v('--mint'), white: v('--leise'),
-    brightBlack: v('--blass'), brightRed: v('--rot'), brightGreen: gruen, brightYellow: gelb, brightBlue: v('--violet-ink'), brightMagenta: v('--akzent'), brightCyan: v('--mint'), brightWhite: v('--text'),
+    background: v('well'), foreground: v('ink'), cursor: v('cyan'), cursorAccent: v('well'), selectionBackground: v('cyan-wash'),
+    black: f.black, red: f.red, green: f.green, yellow: f.yellow, blue: f.blue, magenta: f.magenta, cyan: f.cyan, white: f.white,
+    brightBlack: f['bright-black'], brightRed: f['bright-red'], brightGreen: f['bright-green'], brightYellow: f['bright-yellow'], brightBlue: f['bright-blue'], brightMagenta: f['bright-magenta'], brightCyan: f['bright-cyan'], brightWhite: v('ink'),
   }
 }
 
 const terminals = new Map<string, Eintrag>()
-let thema: 'dunkel' | 'daemmer' | 'glut' | 'hell' = 'dunkel'
+let palette: Palette = 'standard'
 let schrift = SCHRIFT_VORGABE
 let linkOeffnen: (ziel: string) => void = () => undefined
 let projektPfad = ''
@@ -66,11 +70,17 @@ export function beiLink(fn: (ziel: string) => void): void {
   linkOeffnen = fn
 }
 
-export function setzeThema(t: 'dunkel' | 'daemmer' | 'glut' | 'hell'): void {
-  thema = t
-  // Erst nach dem Setzen von data-theme lesen: die Tokens hängen daran.
-  const th = themenAusTokens(t)
+/** Farben neu aus den Tokens lesen. Erst nach dem Setzen von data-theme aufrufen: die Tokens hängen daran. */
+export function setzeThema(): void {
+  const th = themenAusTokens()
   for (const e of terminals.values()) e.term.options.theme = th
+}
+
+/** Palette der 16 Farben wählen; wirkt sofort in allen Terminals. */
+export function setzePalette(p: Palette): void {
+  if (p === palette) return
+  palette = p
+  setzeThema()
 }
 
 export function schriftGroesse(): number {
@@ -102,7 +112,7 @@ export function ausHyperlink(uri: string): string {
 function anlegen(sid: string): Eintrag {
   const term = new Terminal({
     fontFamily: "'JetBrains Mono', ui-monospace, Menlo, monospace", fontSize: schrift, lineHeight: 1.2, cursorBlink: true,
-    scrollback: 8000, allowProposedApi: true, macOptionIsMeta: false, theme: themenAusTokens(thema),
+    scrollback: 8000, allowProposedApi: true, macOptionIsMeta: false, theme: themenAusTokens(),
     // Links, die eine CLI als Hyperlink ausgibt (OSC 8), gehen wie getippte Adressen in den rechten Bereich.
     // Ohne diese Angabe fragt xterm nach und öffnet ein eigenes Fenster.
     linkHandler: { activate: (_e, uri) => linkOeffnen(ausHyperlink(uri)) },
@@ -192,6 +202,18 @@ async function abgleichen(sid: string, e: Eintrag): Promise<void> {
   for (const p of e.puffer) if (p.seq > e.seq) { e.seq = p.seq; e.term.write(p.data) }
   e.puffer = []
   e.zustand = 'verbunden'
+}
+
+/**
+ * Text aus der Zwischenablage in eine Session. Kennt ihr Terminal geklammertes Einfügen, bleiben Umbrüche Umbrüche.
+ * Sonst (Shell, Session eines anderen Projekts) würde jeder Umbruch abschicken: dann wird es eine Zeile.
+ */
+export function einfuegen(sid: string, roh: string): void {
+  // Steuerzeichen raus, auch in der Klammer: ein ESC im Text könnte sie vorzeitig schließen und als Tastendruck gelten.
+  const text = roh.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '')
+  const e = terminals.get(sid)
+  if (e?.zustand === 'verbunden' && e.term.modes.bracketedPasteMode) e.term.paste(text)
+  else deck.eingabe(sid, text.replace(/\s*\n+\s*/g, ' ').replace(/\t/g, ' ').trim())
 }
 
 export function zuruecksetzen(sid: string): void {

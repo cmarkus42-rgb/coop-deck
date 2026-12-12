@@ -48,6 +48,8 @@ test('innerhalb: kein Ausbruch aus dem Projekt, gesperrte Pfade bleiben gesperrt
   assert.equal(basis.innerhalb(root, '../etwas'), null)
   assert.equal(basis.innerhalb(root, '.ssh/id_rsa'), null)
   assert.equal(basis.innerhalb(root, '.env'), null)
+  for (const p of ['.GIT/config', '.Env', 'schluessel/id_ed25519', 'credentials.json', 'cfg/secrets.yaml', 'a.PFX']) assert.equal(basis.innerhalb(root, p), null, p)
+  assert.equal(basis.innerhalb(root, 'docs/secrets-erklaert.md'), path.join(root, 'docs/secrets-erklaert.md'))
   assert.equal(basis.innerhalb(root, 'docs/a.md'), path.join(root, 'docs/a.md'))
   // Ein Symlink aus dem Projekt hinaus: weder eine vorhandene noch eine neue Datei dahinter ist erreichbar.
   const draussen = path.join(tmp, 'draussen')
@@ -348,6 +350,25 @@ test('Melder: Codex bekommt seine Hooks je Start, und vertraut wird nur den Hook
   assert.deepEqual(m.codexVertrauenArgs(coop, [{ ...liste[0], command: 'etwas anderes' }, ...liste.slice(1)]), [])
 })
 
+test('Melder: opencode meldet „arbeitet“ erst, wenn keine Frage mehr offen ist', async () => {
+  const m = await import('../src/core/melder')
+  const spur = path.join(tmp, 'oc-spur')
+  const coop = path.join(tmp, 'oc-coop')
+  fs.writeFileSync(coop, `#!/bin/sh\necho "$2" >> "${spur}"\n`, { mode: 0o755 })
+  const plugin = (await import(path.join(m.opencodePlugin(path.join(tmp, 'oc-strom'), coop, {}), 'index.js'))).default as { setup: (ctx: unknown) => () => void }
+  const strom = [
+    ['session.execution.started', { sessionID: 'a' }], ['permission.asked', { id: 'f1' }], ['permission.asked', { id: 'f2' }],
+    // Eine Unteraufgabe beginnt und eine Frage ist beantwortet: die andere ist noch offen.
+    ['session.execution.started', { sessionID: 'b' }], ['permission.replied', { requestID: 'f1' }],
+    ['permission.replied', { requestID: 'f2' }], ['session.execution.succeeded', { sessionID: 'b' }], ['session.execution.succeeded', { sessionID: 'a' }],
+  ]
+  plugin.setup({ event: { subscribe: () => (async function* () { for (const [type, data] of strom) yield { type, data } })() } })
+  const soll = ['arbeitet', 'freigabe', 'freigabe', 'arbeitet', 'ruhig']
+  const ist = () => (fs.existsSync(spur) ? fs.readFileSync(spur, 'utf-8').trim().split('\n') : [])
+  for (let i = 0; i < 100 && ist().length < soll.length; i++) await new Promise((r) => setTimeout(r, 50))
+  assert.deepEqual(ist(), soll)
+})
+
 test('Melder: Plugin für opencode und Erweiterung für pi sind ladbare Module', async () => {
   const m = await import('../src/core/melder')
   const { execFileSync } = await import('child_process')
@@ -396,6 +417,129 @@ test('Zustand: gemeldete Freigabe steht im Eingang, Eingabe und Abbruch räumen 
     await deck.sitzungen.beenden(s.id)
     deck.stop()
   }
+})
+
+test('Freigabesperre: mehrere Fragen, Neustart und die Regeln je CLI', async () => {
+  const deck = new deckMod.Deck()
+  await deck.start()
+  const dir = path.join(tmp, 'sperre-cli')
+  fs.mkdirSync(dir, { recursive: true })
+  const s = await deck.sitzungen.starten({ projekt: deck.projekte.hinzufuegen(dir)!, art: 'terminal', briefing: () => '' })
+  const S = deck.sitzungen
+  const offen = () => Number(S.get(s.id)!.freigabe ?? 0)
+  const als = (cli: 'claude' | 'codex' | 'opencode') => { S.ereignis(s.id, 'unterbrochen'); S.get(s.id)!.cli = cli; assert.equal(offen(), 0) }
+  try {
+    // Erste Meldung nach einem Neustart des Decks: Stand unbekannt, also gesperrt.
+    S.get(s.id)!.cli = 'claude'
+    S.ereignis(s.id, 'wartet')
+    assert.equal(offen(), 1)
+    als('claude')
+    S.ereignis(s.id, 'freigabe'); S.ereignis(s.id, 'freigabe'); S.ereignis(s.id, 'wartet')
+    assert.equal(offen(), 2)
+    S.eingabe(s.id, 'y'); assert.equal(offen(), 2)
+    S.eingabe(s.id, '1'); assert.equal(offen(), 1)
+    S.eingabe(s.id, '\x1b'); assert.equal(offen(), 0)
+    // Das Gespräch endet, die Unteraufgabe fragt noch.
+    S.ereignis(s.id, 'freigabe'); S.ereignis(s.id, 'ruhig')
+    assert.equal(await S.sprachEingabe(s.id, '\r'), 'freigabe')
+    // Zwei Fragen, eine beantwortet: auch das Ende des Gesprächs löst die zweite nicht.
+    als('claude')
+    S.ereignis(s.id, 'freigabe'); S.ereignis(s.id, 'freigabe'); S.eingabe(s.id, '1'); S.ereignis(s.id, 'ruhig')
+    assert.equal(offen(), 1)
+    als('codex')
+    S.ereignis(s.id, 'freigabe')
+    S.eingabe(s.id, 'x'); assert.equal(offen(), 1)
+    S.eingabe(s.id, 'y'); assert.equal(offen(), 0)
+    als('opencode')
+    S.ereignis(s.id, 'freigabe')
+    S.eingabe(s.id, '\r'); assert.equal(offen(), 1)
+    S.ereignis(s.id, 'arbeitet'); assert.equal(offen(), 0)
+  } finally {
+    await S.beenden(s.id)
+    deck.stop()
+  }
+})
+
+test('Freigabesperre: Aufträge aus der Schlange warten, bis die Frage beantwortet ist', async () => {
+  const deck = new deckMod.Deck()
+  await deck.start()
+  const dir = path.join(tmp, 'sperre-schlange')
+  fs.mkdirSync(dir, { recursive: true })
+  const s = await deck.sitzungen.starten({ projekt: deck.projekte.hinzufuegen(dir)!, art: 'terminal', briefing: () => '' })
+  const S = deck.sitzungen
+  const l = (S as unknown as { lauf: Map<string, { schlange: unknown[]; client: { sendText(t: string): Promise<void>; sendKey(k: string): Promise<void> } }> }).lauf.get(s.id)!
+  const spur: string[] = []
+  l.client.sendText = async (x) => { spur.push(x) }
+  l.client.sendKey = async (x) => { spur.push(x) }
+  const ruhe = () => new Promise((r) => setTimeout(r, 400))
+  try {
+    S.get(s.id)!.cli = 'claude'
+    S.ereignis(s.id, 'freigabe')
+    S.zustellen(s.id, 'Auftrag', undefined, true)
+    assert.throws(() => S.jetztZustellen(s.id), /Freigabe/)
+    // Das Gespräch endet, die Frage bleibt: auch der Takt stellt nicht zu.
+    S.ereignis(s.id, 'ruhig')
+    await ruhe()
+    assert.deepEqual(spur, [])
+    S.eingabe(s.id, '1')
+    spur.length = 0
+    // Die nächste Frage kommt zwischen Text und Eingabetaste.
+    S.jetztZustellen(s.id)
+    S.ereignis(s.id, 'freigabe')
+    await ruhe()
+    assert.deepEqual(spur, ['Auftrag'])
+    assert.equal(l.schlange.length, 1)
+    S.eingabe(s.id, '1')
+    spur.length = 0
+    S.jetztZustellen(s.id)
+    await ruhe()
+    assert.deepEqual(spur, ['Enter'])
+    assert.equal(l.schlange.length, 0)
+  } finally {
+    await S.beenden(s.id)
+    deck.stop()
+  }
+})
+
+test('Zuhören: die Freigabesperre überlebt Ansehen und Blättern, unbekannte Sessions bekommen nichts', async () => {
+  const deck = new deckMod.Deck()
+  await deck.start()
+  const dir = path.join(tmp, 'sperre-projekt')
+  fs.mkdirSync(dir, { recursive: true })
+  const p = deck.projekte.hinzufuegen(dir)!
+  const s = await deck.sitzungen.starten({ projekt: p, art: 'terminal', briefing: () => '' })
+  const S = deck.sitzungen
+  const getippt: string[] = []
+  const echt = S.eingabe.bind(S)
+  S.eingabe = (sid: string, d: string) => { getippt.push(d); echt(sid, d) }
+  try {
+    assert.equal(await S.sprachEingabe('gibt-es-nicht', 'x'), 'beendet')
+    assert.equal(await S.sprachEingabe(s.id, '\n'), 'shell')
+    S.ereignis(s.id, 'freigabe')
+    // Ansehen räumt den Vermerk im Eingang ab, die Sperre nicht; ebenso Blättern, Pfeile und Mausmeldungen.
+    S.aendern(s.id, { achtung: undefined })
+    for (const d of ['\x1b[5~', '\x1b[A', '\x1b[<0;3;4M']) S.eingabe(s.id, d)
+    getippt.length = 0
+    assert.equal(await S.sprachEingabe(s.id, 'ja ', { absenden: true }), 'freigabe')
+    assert.equal(await S.sprachEingabe(s.id, '\r'), 'freigabe')
+    assert.deepEqual(getippt, [])
+    // Mit Rufwort geht es, und danach ist die Frage beantwortet.
+    assert.equal(await S.sprachEingabe(s.id, '\r', { trotzdem: true }), 'ok')
+    assert.equal(S.get(s.id)!.freigabe, undefined)
+    // Kommt die Frage zwischen Text und Eingabetaste, bleibt die Eingabetaste weg.
+    S.ereignis(s.id, 'arbeitet')
+    getippt.length = 0
+    const lauf = S.sprachEingabe(s.id, '# text', { absenden: true })
+    S.ereignis(s.id, 'freigabe')
+    assert.equal(await lauf, 'freigabe')
+    assert.deepEqual(getippt, ['# text'])
+    S.ereignis(s.id, 'arbeitet')
+    assert.equal(await S.sprachEingabe(s.id, '', {}), 'ok')
+  } finally {
+    await S.beenden(s.id)
+    deck.stop()
+  }
+  assert.equal(await S.sprachEingabe(s.id, 'x'), 'beendet')
 })
 
 test('Roadmap: Änderungen aus dem Betrachter werden gesammelt und auf Knopfdruck der Session gemeldet', async () => {
@@ -625,6 +769,100 @@ test('Review und Übergabe: Daten werden geprüft, Befund und Übergabe starten 
     assert.ok(!deck.briefing(p, { id: 'x', titel: 'T' }).includes('## Letzte Übergabe'))
   } finally {
     deck.stop()
+  }
+})
+
+test('Sprache: Kurzbefehle gelten nur als ganze Äußerung, das Rufwort geht immer, Geräusche sind kein Text', async () => {
+  const sp = await import('../src/core/sprache')
+  const aktion = (text: string, e = {}) => sp.befehlAus(text, e)?.aktion ?? null
+  for (const [text, soll] of [
+    ['Senden.', 'senden'], ['Bitte abschicken!', 'senden'], ['Löschen.', 'abbrechen'], ['Neue Zeile', 'neue-zeile'], ['Einfügen', 'einfuegen'],
+    ['Session an Heften.', 'haft-an'], ['Session lösen.', 'haft-aus'], ['Mikrofon aus.', 'zuhoeren-aus'], ['Ganz nach unten', 'ganz-runter'], ['Next session.', 'session-vor'],
+    // Ein Satz, in dem ein Befehlswort steckt, bleibt ein Satz; ebenso, womit man einer Session antwortet.
+    ['Den Knopf zum Löschen prüfen.', null], ['Bitte die Mail senden und dann weiter.', null], ['Weiter.', null], ['Okay.', null], ['Stopp.', null], ['', null],
+  ] as const) assert.equal(aktion(text), soll, text)
+  assert.equal(aktion('Senden', { kurzbefehle: false }), null)
+  assert.deepEqual(sp.befehlAus('Deck, senden', { kurzbefehle: false }), { aktion: 'senden', rufwort: true })
+  assert.equal(sp.befehlAus('Senden', {})!.rufwort, undefined)
+  assert.deepEqual(sp.deckBefehl('Deck, Session Suche im Archiv.'), { aktion: 'session', name: 'suche im archiv' })
+  assert.deepEqual(sp.deckBefehl('Deck, anheften'), { aktion: 'haft-an' })
+  // Jeder Kurzbefehl und jede Aktion ist in der Oberfläche bekannt.
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'src', 'ui', 'app.tsx'), 'utf-8')
+  for (const k of [...Object.keys(sp.AKTIONEN), ...Object.keys(sp.KURZ)]) assert.ok(ui.includes(`case '${k}'`), k)
+  assert.deepEqual(sp.deckBefehl('Deck, neue Zeile'), { aktion: 'neue-zeile' })
+  assert.deepEqual(sp.deckBefehl('Deck, stopp'), { aktion: 'stille' })
+  // Während das Deck vorliest, hört das Mikrofon dessen Stimme: nur das Beenden zählt.
+  assert.deepEqual(sp.satzDeuten('Stopp.', true, {}), { text: '', befehl: { aktion: 'stille' } })
+  assert.deepEqual(sp.satzDeuten('Senden.', true, {}), { text: '', befehl: null })
+  assert.deepEqual(sp.satzDeuten('Stopp.', false, {}), { text: 'Stopp.', befehl: null })
+  for (const x of ['Vielen Dank.', 'Untertitel im Auftrag des ZDF', '[Musik]', '...', 'verwendet, verwendet, verwendet', '♪']) assert.equal(sp.ohneGeraeusch(x), '', x)
+  for (const x of ['Untertitel für das Video ergänzen.', 'Vielen Dank, das passt so.', 'Ja.', 'Nein, nein, lass das.']) assert.equal(sp.ohneGeraeusch(x), x)
+  assert.equal(sp.saeubern('Hallo\u001b[31m \u200eWelt'), 'Hallo [31m Welt')
+})
+
+test('Zuhören: Sätze aus Sprechpausen, Reihenfolge, eigenes Vorlesen und Ausschalten', async () => {
+  const z = await import('../src/core/zuhoeren')
+  const st = (wert = 0) => new Float32Array(z.STUECK).fill(wert)
+  const a = new z.Abschnitte()
+  const spiele = (...p: number[]) => p.flatMap((x) => a.stueck(st(x), x)).map((x) => x.art)
+  const pause = Array(14).fill(0)
+  // Ein einzelnes Knacken ist kein Satz; ein kurzes Wort ist einer, und der Vorlauf geht mit.
+  assert.deepEqual(spiele(0, 0, 0.9, ...pause), ['beginn', 'verworfen'])
+  a.leeren()
+  for (let i = 0; i < 20; i++) a.stueck(st(), 0)
+  const [, ende] = [0.9, 0.9, ...pause].flatMap((x) => a.stueck(st(x), x))
+  assert.ok(ende.art === 'ende' && !ende.gestoert)
+  assert.equal(ende.art === 'ende' && ende.ton.length, (8 + 2 + 14) * z.STUECK)
+  // Eine kurze Denkpause trennt nicht.
+  assert.deepEqual(spiele(0.9, 0.9, ...Array(13).fill(0), 0.9, 0.9), ['beginn'])
+  a.leeren()
+  // Wer ohne Pause redet, wird nach einer Minute geschnitten.
+  assert.equal(spiele(...Array(625).fill(0.9)).filter((x) => x === 'ende').length, 1)
+
+  let liest = false
+  let langsam = 30
+  const modell = { wahrscheinlichkeit: async (t: Float32Array) => t[0], zuruecksetzen: () => undefined }
+  const h = new z.Zuhoerer({ modell: async () => modell, liestVor: () => liest, erkennen: async (t) => { const ms = langsam; langsam = 0; await warte(ms); return `Satz ${Math.max(...t).toFixed(1)}` } })
+  const m: string[] = []
+  h.on('meldung', (x) => m.push(`${x.art} ${x.nr}${x.art === 'text' ? ` ${x.text}${x.gestoert ? ' gestört' : ''}` : ''}`))
+  const sage = (p: number) => { for (const x of [p, p, p, ...pause]) h.ton(st(x)) }
+  sage(0.9)
+  await h.ruhe()
+  assert.equal(m.length, 0, 'vor dem Einschalten kommt nichts an')
+  await h.start()
+  sage(0.9); sage(0.8)
+  await h.ruhe()
+  assert.deepEqual(m.splice(0).filter((x) => x.startsWith('text')), ['text 1 Satz 0.9', 'text 2 Satz 0.8'], 'der zweite Satz überholt den ersten nicht')
+  liest = true
+  sage(0.7)
+  await h.ruhe()
+  assert.ok(m.splice(0).includes('text 3 Satz 0.7 gestört'))
+  // Endet das Vorlesen mitten im Mitgehörten, beginnt der nächste Satz frisch.
+  h.ton(st(0.9)); h.ton(st(0.9))
+  liest = false
+  sage(0.6)
+  await h.ruhe()
+  assert.deepEqual(m.splice(0), ['beginn 4', 'verworfen 4', 'beginn 5', 'erkennt 5', 'text 5 Satz 0.6'])
+  // Nach dem Ausschalten tippt kein verspäteter Text mehr.
+  langsam = 60
+  sage(0.9)
+  for (let i = 0; i < 50 && !m.includes('erkennt 6'); i++) await warte(2)
+  h.stop()
+  await h.ruhe()
+  assert.ok(!m.some((x) => x.startsWith('text')))
+  const wav = z.alsWav(new Float32Array([0, 1, -1, 2]))
+  assert.equal(wav.length, 52)
+  assert.deepEqual([wav.readInt16LE(46), wav.readInt16LE(48), wav.readInt16LE(50)], [32767, -32767, 32767])
+})
+
+test('Zuhören: Silero lädt ohne natives Modul und hält Stille und Rauschen nicht für Sprache', async () => {
+  const z = await import('../src/core/zuhoeren')
+  const s = await z.Silero.laden()
+  for (const laut of [0, 0.05]) {
+    s.zuruecksetzen()
+    let hoch = 0
+    for (let i = 0; i < 20; i++) hoch = Math.max(hoch, await s.wahrscheinlichkeit(Float32Array.from({ length: z.STUECK }, () => (Math.random() * 2 - 1) * laut)))
+    assert.ok(hoch < z.SCHWELLEN.sprache, `${laut}: ${hoch}`)
   }
 })
 
@@ -883,6 +1121,44 @@ test('Reiter: die Session nennt ihr Thema, ein Name von Hand geht vor', async ()
     assert.deepEqual(JSON.parse(hook), { hookSpecificOutput: { hookEventName: 'UserPromptSubmit', sessionTitle: 'Anderes' } })
     assert.equal((await deck.befehl(['_ereignis', 'arbeitet'], { sitzung: s.id })).aus, '')
     assert.equal((await deck.befehl(['_ereignis', 'ruhig'], { sitzung: s.id })).aus, '')
+    // Mit /resume holt die CLI ein altes Gespräch in die Session. Der Hook nennt dessen Kennung
+    // und Namen: „Fortsetzen“ nimmt danach dieses Gespräch, und ein Reiter, der seit dem letzten
+    // Abgleich nicht umbenannt wurde, trägt dessen Namen.
+    const ereignis = (...mehr: string[]) => deck.befehl(['_ereignis', 'arbeitet', ...mehr], { sitzung: s.id })
+    assert.equal((await ereignis('--cli-session=00000000-0000-4000-8000-000000000001', '--cli-titel=Modellbibliothek Update')).aus, '')
+    assert.equal(deck.sitzungen.get(s.id)!.cliSessionId, '00000000-0000-4000-8000-000000000001')
+    // Was keine UUID ist, nimmt das Deck nicht an: es stünde beim Fortsetzen als Option in der Befehlszeile.
+    await ereignis('--cli-session=--dangerously-skip-permissions', '--cli-titel=Modellbibliothek Update')
+    assert.equal(deck.sitzungen.get(s.id)!.cliSessionId, '00000000-0000-4000-8000-000000000001')
+    assert.equal(titel(), 'Modellbibliothek Update')
+    // Ein langer Name wird für den Reiter gekürzt und bleibt in der CLI, ohne dass das Deck ihn bei jeder Eingabe neu setzt.
+    assert.equal((await ereignis('--cli-session=00000000-0000-4000-8000-000000000001', `--cli-titel=${'Lang '.repeat(12)}`)).aus, '')
+    assert.equal(titel().length, 40)
+    assert.equal((await ereignis('--cli-session=00000000-0000-4000-8000-000000000001', `--cli-titel=${'Lang '.repeat(12)}`)).aus, '')
+    // Hat der Reiter inzwischen ein Thema, gilt es auch in einem fortgesetzten Gespräch.
+    await deck.befehl(['sitzung', 'thema', 'Neues Thema'], { sitzung: s.id })
+    const zurueck = (await ereignis('--cli-session=00000000-0000-4000-8000-000000000002', '--cli-titel=Ganz alt')).aus
+    assert.equal(JSON.parse(zurueck).hookSpecificOutput.sessionTitle, 'Neues Thema')
+    assert.equal(titel(), 'Neues Thema')
+    // Nach /clear nennt die CLI keinen Namen mehr: sie bekommt den des Reiters.
+    assert.equal(JSON.parse((await ereignis('--cli-session=00000000-0000-4000-8000-000000000003', '--cli-titel=')).aus).hookSpecificOutput.sessionTitle, 'Neues Thema')
+    assert.equal((await ereignis('--cli-session=00000000-0000-4000-8000-000000000003', '--cli-titel=Neues Thema')).aus, '')
+    // Schon beim Öffnen eines Gesprächs (SessionStart) wird abgeglichen, nicht erst bei der nächsten Eingabe.
+    const beginn = async (kennung: string, name: string) => (await deck.befehl(['_ereignis', 'beginn', `--cli-session=${kennung}`, `--cli-titel=${name}`], { sitzung: s.id })).aus
+    const alt4 = '00000000-0000-4000-8000-000000000004'
+    Object.assign(deck.sitzungen.get(s.id)!, { titel: 'Claude Code 15', cliTitel: 'Claude Code 15' })
+    const vorher = deck.sitzungen.get(s.id)!.zustand
+    assert.equal(await beginn(alt4, 'Linux-Lücke'), '')
+    assert.equal(titel(), 'Linux-Lücke')
+    assert.equal(deck.sitzungen.get(s.id)!.zustand, vorher)
+    // Heißt auch das Gespräch nur nach der Nummer, zählt der Name, unter dem das Deck es früher führte.
+    const frueher = await deck.sitzungen.starten({ projekt: p, art: 'terminal', zweck: 'Akzent prüfen', briefing: () => '' })
+    const alt5 = '00000000-0000-4000-8000-000000000005'
+    Object.assign(deck.sitzungen.get(frueher.id)!, { cli: 'claude', cliSessionId: alt5 })
+    Object.assign(deck.sitzungen.get(s.id)!, { titel: 'Claude Code 3', cliTitel: 'Claude Code 3' })
+    assert.deepEqual(JSON.parse(await beginn(alt5, 'Claude Code 3')), { hookSpecificOutput: { hookEventName: 'SessionStart', sessionTitle: 'Akzent prüfen' } })
+    assert.equal(titel(), 'Akzent prüfen')
+    await deck.sitzungen.beenden(frueher.id)
     // Beim Fortsetzen reist der Name mit, beim Start wie bisher.
     const angaben = { briefing: 'b', cliSessionId: 'id', settings: 's', titel: 'Anderes', frei: false, mcp: { befehl: 'coop', env: {}, claudeDatei: 'm' }, melder: { codex: [], pi: '' }, ordner: [] }
     const sm = await import('../src/core/sitzungen')

@@ -22,11 +22,11 @@ The light on the tab shows whether the session is working, done or waiting for y
 - The session names its own tab after what you are working on right now (`coop sitzung thema`).
 - A double-click on the tab renames it by hand. Your name stays; the session does not overwrite it.
 - If you clear the field, the session may set the name again.
-- Claude Code keeps a name of its own for each session and shows it in the prompt box and in the `/resume` list. The deck keeps it in step with the tab: with your next prompt and when you resume. Until then it shows the name from the start. If you rename the session in the CLI with `/rename`, that stays until the tab changes again. The other CLIs have no such name.
+- Claude Code keeps a name of its own for each session and shows it in the prompt box and in the `/resume` list. The deck keeps it in step with the tab: with your next prompt and when you resume. Until then it shows the name from the start. It works the other way round too: if you rename the session in the CLI with `/rename` or bring in an older conversation with `/resume`, the tab takes that name, as long as it has not been given a new one since the last match: at once after `/resume`, with your next prompt after `/rename`. If the older conversation itself is only called “Claude Code 3”, the name the deck used for it earlier applies. After `/resume` and `/clear`, resuming via “{{ui.menue.abgelegt}}” picks up exactly the conversation that ran last. The other CLIs have no such name.
 
 ## Tasks and the queue
 
-What you send from the deck to a session (feedback, an answer) is typed when the session accepts input. While it is working, it waits in the queue; the number is shown on the tab. In the footer you can send the queue at once.
+What you send from the deck to a session (feedback, an answer) is typed when the session accepts input. While it is working, it waits in the queue; the number is shown on the tab. In the footer you can send the queue at once. While the session waits for an approval, the task stays in the queue until you have answered: its Enter key would otherwise confirm the question. If the deck reports an approval although nothing is open in the terminal, pressing Enter there is enough.
 
 ## Ending and resuming
 

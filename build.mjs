@@ -17,4 +17,9 @@ await build({
   loader: { '.css': 'css', '.woff2': 'file', '.ttf': 'file', '.svg': 'file' }, assetNames: 'dateien/[name]',
 })
 fs.copyFileSync('src/ui/index.html', 'dist/ui/index.html')
+fs.copyFileSync('src/ui/ton-worklet.js', 'dist/ui/ton-worklet.js')
+// Zuhören: Silero und seine Laufzeit (WebAssembly) liegen neben dem Programm, geladen wird nichts aus dem Netz.
+fs.mkdirSync('dist/vad', { recursive: true })
+for (const n of ['silero_vad_legacy.onnx', 'LICENSE-silero-vad.txt']) fs.copyFileSync(`modelle/${n}`, `dist/vad/${n}`)
+for (const n of ['ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']) fs.copyFileSync(`node_modules/onnxruntime-web/dist/${n}`, `dist/vad/${n}`)
 console.log('gebaut:', fs.readdirSync('dist').join(', '))

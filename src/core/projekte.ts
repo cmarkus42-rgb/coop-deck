@@ -69,7 +69,7 @@ export interface ProjektDatei {
   [feld: string]: unknown
 }
 
-export type ArtefaktTyp = 'roadmap' | 'projektblatt' | 'fragebogen' | 'variantenwahl' | 'dokument' | 'web' | 'frei' | 'review' | 'uebergabe' | 'designsystem'
+export type ArtefaktTyp = 'roadmap' | 'projektblatt' | 'fragebogen' | 'variantenwahl' | 'dokument' | 'web' | 'frei' | 'review' | 'uebergabe' | 'designsystem' | 'dateien'
 
 export interface Artefakt {
   format: 1
@@ -88,6 +88,8 @@ export interface Artefakt {
   /** Einstiegsdatei im Artefaktordner (freies HTML). */
   einstieg?: string
   erstellt: string
+  /** Gehört zu jedem Projekt, ohne Ordner unter `.coop/artefakte/` (der Dateibrowser). */
+  eingebaut?: true
 }
 
 /** Startsatz für ein neues Projekt (PS-09, AF-12): welche Artefakte es von Anfang an hat. */
@@ -363,8 +365,23 @@ export class Projekte {
     return out.sort((a, b) => a.titel.localeCompare(b.titel, gebiet()))
   }
 
+  /**
+   * Was jedes Projekt ohne Einrichtung hat: der Dateibrowser (R-47). Kein Ordner, keine Datei im Projekt;
+   * die Kennung ist vergeben, ein gleichnamiges Artefakt im Projekt tritt dahinter zurück.
+   */
+  eingebaute(_p: Projekt): Artefakt[] {
+    return [{ format: 1, id: 'dateien', titel: t('artefakt.dateien'), typ: 'dateien', typVersion: 1, erstellt: '', eingebaut: true }]
+  }
+
+  artefakteMitEingebauten(p: Projekt): Artefakt[] {
+    const fest = this.eingebaute(p)
+    return [...this.artefakte(p).filter((a) => !fest.some((e) => e.id === a.id)), ...fest]
+  }
+
   artefakt(p: Projekt, aid: string): Artefakt | null {
     if (!/^[a-z0-9][a-z0-9-]*$/i.test(aid)) return null
+    const fest = this.eingebaute(p).find((e) => e.id === aid)
+    if (fest) return fest
     const a = readJson<Artefakt | null>(path.join(coopDir(p), 'artefakte', aid, 'artefakt.json'), null)
     return a ? { ...a, id: aid } : null
   }
@@ -383,7 +400,7 @@ export class Projekte {
   neuesArtefakt(p: Projekt, o: { typ: ArtefaktTyp; titel: string; quelle?: string; url?: string; id?: string; system?: string }): Artefakt {
     const basis = (o.id || o.titel).toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || o.typ
     let aid = basis
-    for (let i = 2; fs.existsSync(this.artefaktDir(p, aid)); i++) aid = `${basis}-${i}`
+    for (let i = 2; fs.existsSync(this.artefaktDir(p, aid)) || this.eingebaute(p).some((e) => e.id === aid); i++) aid = `${basis}-${i}`
     const dir = this.artefaktDir(p, aid)
     ensureDir(dir)
     const a: Artefakt = { format: 1, id: aid, titel: o.titel, typ: o.typ, typVersion: 1, erstellt: new Date().toISOString() }
@@ -413,7 +430,7 @@ export class Projekte {
   /** Entfernt ein Artefakt mit seinem Ordner. Quelldateien im Projekt bleiben stehen. */
   artefaktEntfernen(p: Projekt, aid: string): boolean {
     const a = this.artefakt(p, aid)
-    if (!a) return false
+    if (!a || a.eingebaut) return false
     fs.rmSync(this.artefaktDir(p, a.id), { recursive: true, force: true })
     return true
   }

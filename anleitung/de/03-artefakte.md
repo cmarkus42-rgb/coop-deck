@@ -28,6 +28,30 @@ Typisierte Artefakte trennen Daten und Darstellung. Die Session ändert die Date
 
 Hast du im Fragebogen oder in der Variantenwahl gesendet, ist der Knopf gesperrt und daneben steht, wann abgeschickt wurde. Die Session liest es, sobald ihr laufender Schritt endet; so lange passiert sichtbar nichts. Änderst du eine Antwort oder die Wahl, kannst du erneut senden. Derselbe Auftrag wartet in einer Session nie zweimal.
 
+## Dateien
+
+Der Knopf mit dem Ordner in der Reiterleiste rechts ({{ui.reiter.dateienTitel}}) öffnet den Dateibrowser des Projekts. Er gehört zu jedem Projekt und braucht kein Anlegen.
+
+- Links steht der Baum des Projektordners. Pfeiltasten bewegen, rechts und links klappen auf und zu, Eingabe öffnet. Das Feld darüber sucht nach Dateinamen. Was git ignoriert, ist verborgen; der Knopf mit dem Auge blendet es ein.
+- Rechts steht die Datei: Markdown gesetzt, Quelltext mit Zeilennummern und Farben, JSON, CSV als Tabelle, Bilder, Ton, Video und PDF. Bei Markdown und Tabellen wechselst du mit **{{typ.dateien.quelltext}}** zur Datei, wie sie ist.
+- **{{typ.dateien.umbruch}}** bricht lange Zeilen um, statt zur Seite zu rollen, im Quelltext wie beim Bearbeiten. Der Schalter ist an, bis du ihn ausschaltest; die Wahl bleibt gemerkt. Beim Bearbeiten mit Umbruch stehen keine Zeilennummern daneben.
+- **{{typ.dateien.bearbeiten}}** macht aus Text ein Feld zum Tippen, ⌘S speichert. Zeilenenden und Rechte der Datei bleiben. Hat inzwischen jemand anderes die Datei geändert, etwa die Session, wird nichts überschrieben: du wählst zwischen neu laden und deiner Fassung.
+- Ändert sich eine offene Datei auf der Platte, lädt die Ansicht von selbst nach. Neue Dateien erscheinen im Baum.
+- Markieren geht wie in jedem Artefakt. Ein Rahmen über mehrere Zeilen Quelltext ergibt einen Bezug wie `src/app.ts:13-16`; die Session bekommt Pfad und Zeilen, nicht den Inhalt.
+- Eine Session zeigt dir eine Stelle mit `coop zeigen src/app.ts --ref 12`. Ein Pfad mit Zeile im Terminal (`src/app.ts:12`) öffnet dieselbe Stelle per Klick.
+
+Nicht geöffnet werden `.git/` und Dateien, deren Name auf Zugangsdaten deutet (`.env`, `*.pem`, `*.key`, `id_rsa` …); sie stehen durchgestrichen im Baum. Dateien unter `.coop/` sind lesbar, geändert werden sie über ihre Artefakte. Text über 512 KB wird in Ausschnitten gezeigt und lässt sich nicht bearbeiten.
+
+Im Baum arbeitest du wie im Finder:
+
+- Das Plus über dem Baum und die rechte Maustaste bieten **{{typ.dateien.neueDatei}}**, **{{typ.dateien.neuerOrdner}}** und **{{typ.dateien.hinzufuegen}}**; auf einem Eintrag dazu **{{typ.dateien.umbenennen}}** (auch F2) und **{{typ.dateien.loeschen}}** (auch Entf oder ⌘⌫). Neues entsteht im gewählten Ordner.
+- Ziehst du einen Eintrag auf einen Ordner, wird er verschoben; ohne Maus geht dasselbe über **{{typ.dateien.verschiebenNach}}** mit dem Zielpfad; auf die freie Fläche gezogen landet er im Projektordner.
+- Dateien und Ordner aus dem Finder legst du durch Ziehen in den Baum ab. ⌘V fügt Dateien oder ein Bild aus der Zwischenablage in den gewählten Ordner ein; ein Bildschirmfoto heißt dann „Bild“ mit Datum und Uhrzeit.
+- Überschrieben wird dabei nie: gibt es den Namen schon, entsteht „name 2“, und Umbenennen auf einen vergebenen Namen wird abgelehnt.
+- Gelöscht wird nach einer Rückfrage in den Papierkorb des Systems, nie endgültig. Ein Ordner, in dem `.git` oder eine Datei mit dem Namen von Zugangsdaten liegt, lässt sich als Ganzes weder verschieben noch löschen.
+
+Abgelegt werden Dateien bis 100 MB, höchstens 500 auf einmal. Kopieren im Baum, Mehrfachauswahl und Rückgängig gibt es nicht.
+
 ## Die Roadmap
 
 Den Zustand eines Punktes änderst du in der Ansicht, die Session mit `coop roadmap status`. „Erledigt“ setzt nur du: Meldet die Session einen Punkt als erledigt, ist das ein Vorschlag, den du bestätigst. Änderst du etwas in der Ansicht, erfährt es die Session, die an der Roadmap arbeitet.
@@ -45,6 +69,8 @@ Ein Designsystem ist ein eigener Ordner außerhalb der Projekte: `tokens.json`, 
 
 Das Deck selbst folgt dem Designsystem NeonCipher: Oberfläche, Ansichten der Typen und die Seite fürs Handy nehmen Farben und Schriften aus seinen Tokens. **{{ui.thema.nacht}}**, **{{ui.thema.daemmer}}**, **{{ui.thema.glut}}** und **{{ui.thema.tag}}** in den Einstellungen sind die Themes night, dusk, ember und day des Systems; die Dämmerung ist eine gedämpfte zweite Nacht in Grau-Blau-Grün, die Glut eine warme dritte in Umbra und Sand, auf der das Cyan als Gegenfarbe steht. Der Schalter in der Kopfzeile zeigt das aktuelle Thema und geht reihum durch alle vier.
 
+Wer es schlichter mag, wählt in den Einstellungen unter **{{ui.einst.gestaltung}}** statt NeonCipher **BlueCollar**: neutrale Flächen, dünne Linien, eine Akzentfarbe, keine Versalien und keine Schrägen, mit den Themen **{{ui.thema.dunkel}}** und **{{ui.thema.hell}}** (Kennungen `bc-night` und `bc-day`). Text hält dort auf jeder Fläche 7:1 Kontrast. Oberfläche, Ansichten der Typen, Terminal und die Seite fürs Handy wechseln gemeinsam. **{{ui.einst.terminalFarben}}** stellt die Palette des Terminals auf **{{ui.einst.terminalFarben.farbsicher}}**: Rot rückt Richtung Orange, Grün Richtung Blaugrün, beide sind verschieden hell und bleiben bei Rot-Grün-Schwäche auseinanderzuhalten. Das gilt in jeder Gestaltung und jedem Thema.
+
 ## Eigene Dienste anbinden (Konnektor)
 
 Ein Artefakt vom Typ **{{typ.web}}** zeigt eine Seite, die ein eigener Dienst ausliefert, zum Beispiel ein CAD-Cockpit auf `http://127.0.0.1:8740`. Normalerweise kann die Seite nur markiert werden. Meldet das Artefakt sich an, spricht sie mit dem Deck:
@@ -59,7 +85,7 @@ Ein Artefakt vom Typ **{{typ.web}}** zeigt eine Seite, die ein eigener Dienst au
 
 | Aufruf | Wirkung |
 |---|---|
-| `await coopDeck.bereit()` | `{ version, projekt, artefakt, sitzung: {id, titel, verknuepft} \| null, thema: night\|dusk\|ember\|day, sichtbar }`, oder `null`, wenn die Seite nicht angemeldet ist |
+| `await coopDeck.bereit()` | `{ version, projekt, artefakt, sitzung: {id, titel, verknuepft} \| null, thema: night\|dusk\|ember\|day\|bc-night\|bc-day, sichtbar }`, oder `null`, wenn die Seite nicht angemeldet ist |
 | `coopDeck.on(name, fn)` | Ereignisse: `springe` `{ref}`, `sitzung` `{id, titel, verknuepft}` (bei jedem Wechsel der vorderen Session), `thema` `{thema}`, `sichtbar` `{sichtbar}`. Ein Sprung, der vor dem `on('springe')` kommt, wird nachgereicht |
 | `coopDeck.bezug(ref, label)` | „Das zeige ich gerade.“ Aufrufen, wenn sich der Stand ändert. Der Bezug ist ein undurchsichtiger Text bis 4000 Zeichen |
 | `coopDeck.verknuepfen()` | wie der Knopf **{{ui.verkn.knopf}}** |

@@ -22,8 +22,8 @@ coop — connects a session to the Coop Deck
   coop inhalt [neu]                            Tables of contents of the project folders: paths, or regenerate
   coop anfordern "<title>" [--text "…"] [--art foto|ton|beides] [--warten]     photos or audio from the phone
   coop anfrage liste | zeige <id> | erledigt <id>
-  coop bild <artifact|file|url> [--breite 1280] [--hoehe 900] [--thema night|dusk|ember]
-  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|ember|day]   the deck itself
+  coop bild <artifact|file|url> [--breite 1280] [--hoehe 900] [--thema night|dusk|ember|bc-night]
+  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|ember|day|bc-night|bc-day]   the deck itself
   coop roadmap liste | zeige <R-n> | status <R-n> <offen|in-arbeit|pruefen|erledigt|verworfen> [--notiz "…"]
   coop roadmap neu "<title>" [--meilenstein <id>] [--beschreibung "…"] [--abnahme "…"]…
   coop roadmap notiz <R-n> "<text>"            (all roadmap commands: [--artefakt <id>])
@@ -45,7 +45,7 @@ Everything is a file in the project under .coop/ and can also be read and writte
 
 | Command | What happens on your side |
 |---|---|
-| `coop zeigen` | A tab opens on the right and jumps to the place named. |
+| `coop zeigen` | A tab opens on the right and jumps to the place named. With a file of the project the file browser opens, `--ref 12` jumps to the line. |
 | `coop hinweis` | A band appears above the view; the note is in the inbox. |
 | `coop frage` | A question with options is in the inbox. With `--warten` the session waits for your answer. |
 | `coop bild` | The session sees a view as a picture before showing it to you. |

@@ -26,8 +26,8 @@
   // Thema nach NeonCipher (V6): night oder day, wie das System des Rechners es meldet. Das Deck setzt
   // dieses für seine Ansichten passend zu seiner Einstellung, also folgen die Seiten dem Deck.
   const thema = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null
-  // Dunkel heißt night, dusk oder ember, je nachdem, was das Deck eingestellt hat.
-  const themaSetzen = () => { document.documentElement.dataset.theme = thema && thema.matches ? 'day' : ['dusk', 'ember'].includes(TEXTE.dunkel) ? TEXTE.dunkel : 'night' }
+  // Dunkel heißt night, dusk, ember oder bc-night, hell day oder bc-day, je nachdem, was das Deck eingestellt hat.
+  const themaSetzen = () => { document.documentElement.dataset.theme = thema && thema.matches ? (TEXTE.hell === 'bc-day' ? 'bc-day' : 'day') : ['dusk', 'ember', 'bc-night'].includes(TEXTE.dunkel) ? TEXTE.dunkel : 'night' }
   themaSetzen()
   if (thema && thema.addEventListener) thema.addEventListener('change', themaSetzen)
 

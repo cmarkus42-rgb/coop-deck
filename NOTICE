@@ -8,6 +8,10 @@ Parts taken from other projects
 - src/core/tmux/parser.ts: tmux control-mode parser from cipher-mux-electron
   (MIT, Copyright (c) 2026 Christian Markus and cipher-mux contributors).
 
+- src/core/zuhoeren.ts (cutting speech into sentences) and the filter and command
+  words in src/core/sprache.ts: after cipher-mux-electron and another project by the same author
+  (MIT, Copyright (c) 2026 Christian Markus and cipher-mux contributors).
+
 Third-party software shipped with the app
 
 - electron 45.4.1 (MIT)
@@ -16,6 +20,9 @@ Third-party software shipped with the app
 - @xterm/addon-fit 0.11.0 (MIT)
 - @xterm/addon-web-links 0.12.0 (MIT)
 - marked 18.2.1 (MIT)
+- onnxruntime-web 1.31.1 (MIT, Copyright (c) Microsoft Corporation)
+- Silero VAD, model silero_vad_legacy.onnx (MIT, Copyright (c) 2020-present Silero Team;
+  license text in modelle/LICENSE-silero-vad.txt)
 - @fontsource/pixelify-sans 5.3.0 (OFL-1.1)
 - @fontsource/atkinson-hyperlegible-next 5.3.0 (OFL-1.1)
 - @fontsource/jetbrains-mono 5.3.0 (OFL-1.1)

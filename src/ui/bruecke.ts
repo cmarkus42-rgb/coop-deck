@@ -11,8 +11,10 @@ export interface Bezug { ref?: string; label?: string; selektor?: string; inhalt
 export interface Marke { nr: number; art: string; text: string; bezug: Bezug; rect?: { x: number; y: number; w: number; h: number } }
 export interface Hinweis { id: string; von: string; artefakt?: string; ref?: string; text: string }
 export interface Frage { id: string; titel: string; text?: string; optionen: { id: string; titel: string; beschreibung?: string }[] }
-export interface Sprache { modell?: string; sprache?: string; ausgabe?: boolean; stimme?: string; piper?: string; lautstaerke?: number; bruecke?: string; tasten?: Record<string, string> }
+export interface Sprache { modell?: string; sprache?: string; ausgabe?: boolean; stimme?: string; piper?: string; lautstaerke?: number; bruecke?: string; tasten?: Record<string, string>; kurzbefehle?: boolean; selbstSenden?: boolean }
 export interface SprachLage { erkennung: boolean; ausgabe: boolean; vorleser: 'piper' | 'system' | null; vorleserFehlt: string | null; stimmen: string[]; fehlt: string[]; modell: string | null; fernbedienung: boolean; aktionen: Record<string, string>; tastenVorgabe: Record<string, string>; fernFehler: string | null }
+export interface Befehl { aktion: string; name?: string; rufwort?: true }
+export interface HoerMeldung { art: 'beginn' | 'erkennt' | 'verworfen' | 'text' | 'fehler'; nr: number; text?: string; befehl?: Befehl | null }
 export interface Treffer { art: 'projekt' | 'sitzung' | 'artefakt' | 'punkt' | 'rueckmeldung'; projektId: string; projekt: string; kennung: string; titel: string; text?: string; artefakt?: string; ref?: string }
 export interface Posten { art: 'frage' | 'sitzung' | 'hinweis' | 'schlange' | 'anfrage' | 'lieferung' | 'dienst'; projektId: string; projekt: string; kennung: string; titel: string; text?: string; zeit: string; frage?: Frage; sitzung?: string; artefakt?: string; ref?: string }
 export interface MobilLage { an: boolean; port: number; adresse: string; laeuft: boolean; fehler: string | null; link: string }
@@ -22,7 +24,7 @@ export interface Typ { id: string; name: string; zweck: string }
 export interface Raum { projekt: Projekt; artefakte: Artefakt[]; sitzungen: Sitzung[]; dienste: Dienst[]; hinweise: Hinweis[]; layout: Layout | null }
 export interface Layout { reiter: { art: string; id?: string; adresse?: string; titel?: string }[]; aktiv?: string; teilung?: number; sicht?: Sicht; leisteZu?: boolean; verknuepfungen?: Record<string, Verknuepfung> }
 export type Sicht = 'beide' | 'links' | 'rechts'
-export interface Zustand { projekte: Projekt[]; clis: Cli[]; typen: Typ[]; basis: string; token: string; startfehler: string[]; einstellungen: { thema: 'dunkel' | 'daemmer' | 'glut' | 'hell'; letztesProjekt?: string; alleProjekteOffen?: boolean; kopfBeschriftet?: boolean; leisteBeschriftet?: boolean; terminalSchrift?: number }; kern: { ohneRueckfragen: boolean; name: string; sprache?: Sprache; anzeigesprache: 'de' | 'en' }; wurzeln: string[] }
+export interface Zustand { projekte: Projekt[]; clis: Cli[]; typen: Typ[]; basis: string; token: string; startfehler: string[]; einstellungen: { gestaltung: 'neoncipher' | 'bluecollar'; thema: 'dunkel' | 'daemmer' | 'glut' | 'hell'; terminalFarben: 'standard' | 'farbsicher'; letztesProjekt?: string; alleProjekteOffen?: boolean; kopfBeschriftet?: boolean; leisteBeschriftet?: boolean; terminalSchrift?: number }; kern: { ohneRueckfragen: boolean; name: string; sprache?: Sprache; anzeigesprache: 'de' | 'en' }; wurzeln: string[] }
 
 interface Bruecke {
   ruf(name: string, ...args: unknown[]): Promise<unknown>

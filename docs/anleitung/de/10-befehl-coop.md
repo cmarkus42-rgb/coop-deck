@@ -22,8 +22,8 @@ coop — Verbindung einer Session zum Coop Deck
   coop inhalt [neu]                            Inhaltsverzeichnisse der Projektordner: Pfade, oder frisch erzeugen
   coop anfordern "<titel>" [--text "…"] [--art foto|ton|beides] [--warten]     Fotos oder Ton vom Handy
   coop anfrage liste | zeige <kennung> | erledigt <kennung>
-  coop bild <artefakt|datei|adresse> [--breite 1280] [--hoehe 900] [--thema night|dusk|ember]
-  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|ember|day]   das Deck selbst
+  coop bild <artefakt|datei|adresse> [--breite 1280] [--hoehe 900] [--thema night|dusk|ember|bc-night]
+  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|ember|day|bc-night|bc-day]   das Deck selbst
   coop roadmap liste | zeige <R-n> | status <R-n> <offen|in-arbeit|pruefen|erledigt|verworfen> [--notiz "…"]
   coop roadmap neu "<titel>" [--meilenstein <id>] [--beschreibung "…"] [--abnahme "…"]…
   coop roadmap notiz <R-n> "<text>"            (alle roadmap-Befehle: [--artefakt <id>])
@@ -40,7 +40,7 @@ Alles liegt als Datei im Projekt unter .coop/ und lässt sich auch direkt lesen 
 
 | Befehl | Was geschieht bei dir |
 |---|---|
-| `coop zeigen` | Rechts öffnet sich ein Reiter und springt an die genannte Stelle. |
+| `coop zeigen` | Rechts öffnet sich ein Reiter und springt an die genannte Stelle. Mit einer Datei des Projekts öffnet sich der Dateibrowser, `--ref 12` springt an die Zeile. |
 | `coop hinweis` | Ein Band erscheint über der Ansicht, der Hinweis steht im Eingang. |
 | `coop frage` | Eine Frage mit Optionen steht im Eingang. Mit `--warten` wartet die Session auf deine Antwort. |
 | `coop bild` | Die Session sieht eine Ansicht als Bild, bevor sie sie dir zeigt. |

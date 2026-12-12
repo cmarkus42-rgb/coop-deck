@@ -101,8 +101,10 @@ export class Deck extends EventEmitter {
   bildgeber: ((a: BildAuftrag) => Promise<Buffer>) | null = null
   /** Von der Oberfläche gesetzt: nimmt das Fenster des Decks selbst auf (`coop bild --fenster`). */
   fensterbild: ((o: { zeige?: string; thema?: string }) => Promise<Buffer>) | null = null
-  /** Dunkles Thema der Oberfläche (NeonCipher night, dusk oder ember); die Seiten des Decks folgen ihm. */
-  dunkelThema: 'night' | 'dusk' | 'ember' = 'night'
+  /** Dunkles Thema der Oberfläche (NeonCipher night, dusk oder ember, BlueCollar bc-night); die Seiten des Decks folgen ihm. */
+  dunkelThema: 'night' | 'dusk' | 'ember' | 'bc-night' = 'night'
+  /** Helles Thema der Gestaltung (day oder bc-day); gilt für die Seiten, wenn das System hell meldet. */
+  hellThema: 'day' | 'bc-day' = 'day'
   private waechter = new Map<string, fs.FSWatcher[]>()
   private dienstProzesse = new Map<string, ChildProcess>()
   private entprellt = new Map<string, ReturnType<typeof setTimeout>>()
@@ -1184,12 +1186,14 @@ export class Deck extends EventEmitter {
     if (was === '_ereignis') {
       let antwort = ''
       if (s) {
-        this.sitzungen.ereignis(s.id, rest[0] ?? '')
-        if (rest[0] === 'arbeitet') {
-          this.fragenImGespraechGeklaert(s)
+        const beginn = rest[0] === 'beginn'
+        if (!beginn) this.sitzungen.ereignis(s.id, rest[0] ?? '')
+        if (rest[0] === 'arbeitet') this.fragenImGespraechGeklaert(s)
+        if (beginn || rest[0] === 'arbeitet') {
+          this.sitzungen.cliAbgleich(s.id, { sessionId: flag('cli-session'), titel: flag('cli-titel') })
           // Die Ausgabe des Hooks ist der Rückweg zur CLI: hier nennt das Deck ihr den Namen des Reiters.
           const titel = this.sitzungen.titelFuerCli(s.id)
-          if (titel) antwort = JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', sessionTitle: titel } })
+          if (titel) antwort = JSON.stringify({ hookSpecificOutput: { hookEventName: beginn ? 'SessionStart' : 'UserPromptSubmit', sessionTitle: titel } })
         }
         if (rest[0] === 'ruhig') { const q = this.projekte.get(s.projektId); if (q) this.inhaltNachZugPlanen(q) }
       }
@@ -1227,7 +1231,9 @@ export class Deck extends EventEmitter {
       case 'zeigen': {
         if (!rest[0]) throw new Error(t('befehl.zeigenWas'))
         const z = this.zielAufloesen(p, rest[0])
-        this.emit('zeigen', { ...z, ref: flag('ref') } satisfies Zeigen)
+        // Im Dateibrowser genügt die Zeile als Bezug: `--ref 12` meint die Datei, die gezeigt wird.
+        const ref = flag('ref')
+        this.emit('zeigen', { ...z, ref: ref && /^\d+$/.test(ref) && z.ref ? `${z.ref}:${ref}` : ref ?? z.ref } satisfies Zeigen)
         return ok(t('befehl.geoeffnet', { ziel: rest[0] }))
       }
       case 'hinweis': {
@@ -1334,21 +1340,25 @@ export class Deck extends EventEmitter {
           const zeige = flag('zeige')
           const thema = flag('thema')
           if (zeige && !FENSTER_ZEIGE.includes(zeige)) throw new Error(t('befehl.bildZeige', { liste: FENSTER_ZEIGE.join(', ') }))
-          if (thema && !['night', 'dusk', 'ember', 'day'].includes(thema)) throw new Error(t('befehl.bildThema'))
+          if (thema && !['night', 'dusk', 'ember', 'day', 'bc-night', 'bc-day'].includes(thema)) throw new Error(t('befehl.bildThema'))
           writeFileAtomic(ziel, await this.fensterbild({ zeige, thema }))
           return ok(ziel)
         }
         if (!rest[0]) throw new Error(t('befehl.bildWovon'))
         const z = this.zielAufloesen(p, rest[0])
         const a = z.artefakt ? this.projekte.artefakt(p, z.artefakt) : null
-        const url = a ? this.artefaktUrl(p, a) : z.url ?? this.dateiUrl(p, z.datei!)
+        // Mit Bezug rendert die Seite an der Stelle: sie liest ihn aus dem Anker (der Dateibrowser öffnet so Datei und Zeile).
+        const bref = flag('ref')
+        const bezug = bref && /^\d+$/.test(bref) && z.ref ? `${z.ref}:${bref}` : bref ?? z.ref
+        const url = a ? this.artefaktUrl(p, a) + (bezug ? `#${encodeURIComponent(bezug)}` : '') : z.url ?? this.dateiUrl(p, z.datei!)
         // Ein dunkles Thema für dieses eine Bild: die Seite liest es beim Laden aus /lib/texte.js. Hell oder dunkel meldet das System.
         const dunkel = flag('thema')
-        if (dunkel && !['night', 'dusk', 'ember'].includes(dunkel)) throw new Error(t('befehl.bildThemaSeite'))
-        const vorher = this.dunkelThema
-        if (dunkel) this.dunkelThema = dunkel as typeof vorher
+        if (dunkel && !['night', 'dusk', 'ember', 'bc-night'].includes(dunkel)) throw new Error(t('befehl.bildThemaSeite'))
+        const vorher = { dunkel: this.dunkelThema, hell: this.hellThema }
+        // Mit dem dunklen Thema wechselt auch das helle der Gestaltung, falls das System gerade hell meldet.
+        if (dunkel) { this.dunkelThema = dunkel as typeof vorher.dunkel; this.hellThema = dunkel === 'bc-night' ? 'bc-day' : 'day' }
         let png: Buffer
-        try { png = await this.bildgeber({ url: this.mitToken(url), breite: Number(flag('breite')) || 1280, hoehe: Number(flag('hoehe')) || 900 }) } finally { this.dunkelThema = vorher }
+        try { png = await this.bildgeber({ url: this.mitToken(url), breite: Number(flag('breite')) || 1280, hoehe: Number(flag('hoehe')) || 900 }) } finally { this.dunkelThema = vorher.dunkel; this.hellThema = vorher.hell }
         const ziel = path.join(coopDir(p), 'ansichten', `${(a?.id ?? 'ansicht').replace(/[^a-z0-9-]/gi, '-')}-${Date.now()}.png`)
         writeFileAtomic(ziel, png)
         return ok(ziel)
@@ -1436,7 +1446,12 @@ export class Deck extends EventEmitter {
     const a = this.projekte.artefakt(p, ziel)
     if (a) return { projektId: p.id, artefakt: a.id }
     const abs = innerhalb(p.pfad, path.isAbsolute(ziel) ? path.relative(p.pfad, ziel) : ziel)
-    if (abs && fs.existsSync(abs)) return { projektId: p.id, datei: path.relative(p.pfad, abs) }
+    if (abs && fs.existsSync(abs)) {
+      const rel = path.relative(p.pfad, abs).split(path.sep).join('/')
+      // Markdown bleibt das lesbare Dokument, HTML die Seite selbst; alles andere und jeder Ordner öffnet der Dateibrowser (R-47).
+      if (/\.(md|markdown|html?)$/i.test(rel) && fs.statSync(abs).isFile()) return { projektId: p.id, datei: rel }
+      return { projektId: p.id, artefakt: 'dateien', ref: rel ? `datei:${rel}` : undefined }
+    }
     throw new Error(t('befehl.zielUnbekannt', { ziel }))
   }
 
@@ -1450,7 +1465,9 @@ export class Deck extends EventEmitter {
   mitToken(url: string): string {
     // Fremder Inhalt unter /u/ bekommt das Token nie zu sehen, auch nicht in der Adresse.
     if (!url.startsWith(this.basis()) || url.startsWith(`${this.basis()}/u/`)) return url
-    return url + (url.includes('?') ? '&' : '?') + `t=${this.token}`
+    // Der Anker bleibt am Ende: er trägt, wohin eine Ansicht springen soll.
+    const [vorn, anker] = url.split(/#(.*)/s)
+    return vorn + (vorn.includes('?') ? '&' : '?') + `t=${this.token}` + (anker !== undefined ? `#${anker}` : '')
   }
 
   clis(): { id: CliId; name: string; da: boolean; fortsetzenGenau: boolean }[] {

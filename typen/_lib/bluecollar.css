@@ -1,0 +1,120 @@
+/*
+ * BlueCollar: die schlichte Gestaltung des Decks, hell und dunkel (R-54). Neutrale Flächen, dünne Linien, eine
+ * Akzentfarbe, zwei Textstufen; Text hält auf jeder Fläche 7:1. Die Farbwerte stammen aus dem Local Deck
+ * (cipher-mux-local, MIT, derselbe Urheber).
+ *
+ * Die Datei füllt die Token-Namen von NeonCipher mit schlichten Werten: Oberfläche, Typseiten und Handyseite
+ * bleiben bei einem Stylesheet. Was bei NeonCipher Neon ist (cyan, magenta), ist hier die eine Akzentfarbe;
+ * Schnitte, Glanz, Glühen und Versatz sind auf null gestellt. Die Formen dazu (Radius, keine Versalien) stehen
+ * am Ende von deck-bausteine.css. test/farben.test.ts rechnet die Kontraste nach.
+ */
+[data-theme="bc-night"] {
+  --ground: #1b1d22;
+  --surface: #22252b;
+  --surface-raised: #2a2d35;
+  --surface-overlay: #31353e;
+  --well: #15171b;
+  --line: #3a3e48;
+  --line-strong: #787f8f;
+  --ink: #eceef2;
+  --ink-muted: #c2c5cf;
+  --cyan: #a1c7ff;
+  --cyan-ink: #a1c7ff;
+  --cyan-wash: #24344d;
+  --on-neon: #10131a;
+  --success: #8fd6a0;
+  --success-ink: #8fd6a0;
+  --warning: #e8c36a;
+  --warning-ink: #e8c36a;
+  --danger: #ffb1b1;
+  --danger-ink: #ffb1b1;
+  --success-wash: #1f3527;
+  --warning-wash: #3a3018;
+  --danger-wash: #45242a;
+  --violet: #d3a8e8;
+  --violet-ink: #d3a8e8;
+  --ansi-black: #7d8494;
+  --ansi-red: #ffb1b1;
+  --ansi-green: #6fbf84;
+  --ansi-yellow: #e8c36a;
+  --ansi-blue: #a1c7ff;
+  --ansi-magenta: #d3a8e8;
+  --ansi-cyan: #7fd0d6;
+  --ansi-white: #c2c5cf;
+  --ansi-bright-black: #9aa0ae;
+  --scrim: rgba(10, 11, 14, 0.6);
+  --shade: rgba(0, 0, 0, 0.45);
+  --lift: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+[data-theme="bc-day"] {
+  --ground: #f4f5f7;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --surface-overlay: #eceef1;
+  --well: #eceef1;
+  --line: #d3d6dc;
+  --line-strong: #7b808c;
+  --ink: #16181d;
+  --ink-muted: #454a55;
+  --cyan: #0a47a0;
+  --cyan-ink: #0a47a0;
+  --cyan-wash: #dfeafb;
+  --on-neon: #ffffff;
+  --success: #0e5626;
+  --success-ink: #0e5626;
+  --warning: #664600;
+  --warning-ink: #664600;
+  --danger: #961222;
+  --danger-ink: #961222;
+  --success-wash: #e0f2e4;
+  --warning-wash: #f8ecc8;
+  --danger-wash: #fbe3e5;
+  --violet: #7a2e96;
+  --violet-ink: #7a2e96;
+  --ansi-black: #5c616c;
+  --ansi-red: #961222;
+  --ansi-green: #1f7a3a;
+  --ansi-yellow: #664600;
+  --ansi-blue: #0a47a0;
+  --ansi-magenta: #7a2e96;
+  --ansi-cyan: #0b5f6b;
+  --ansi-white: #454a55;
+  --ansi-bright-black: #454a55;
+  --scrim: rgba(22, 24, 29, 0.35);
+  --shade: rgba(22, 24, 29, 0.14);
+  --lift: 0 8px 24px rgba(22, 24, 29, 0.14);
+}
+/* Was beide Themes teilen: Verweise auf die Werte oben und alles, was die Zierde von NeonCipher abstellt. */
+[data-theme^="bc-"] {
+  --track: var(--well);
+  --edge-hi: var(--line);
+  --edge-lo: var(--line);
+  --shine: transparent;
+  --ink-faint: var(--ink-muted);
+  --cyan-glow: transparent;
+  --cyan-deep: var(--cyan);
+  --magenta: var(--cyan);
+  --magenta-ink: var(--cyan-ink);
+  --magenta-wash: var(--cyan-wash);
+  --magenta-glow: transparent;
+  --magenta-deep: var(--cyan);
+  --violet-wash: var(--cyan-wash);
+  --danger-deep: var(--danger);
+  --focus: var(--cyan-ink);
+  --misprint: transparent;
+  --title-ink: var(--ink);
+  --signal: 0 0 0 0 transparent;
+  --signal-accent: 0 0 0 0 transparent;
+  --sunk: 0 0 0 0 transparent;
+  --cut-sm: 0px;
+  --cut-md: 0px;
+  --cut-lg: 0px;
+  --depth: 0px;
+  --stroke-md: 1px;
+  --stroke-lg: 1px;
+  --stroke-xl: 3px;
+  --radius-xs: 4px;
+  --radius-md: 6px;
+  --control-md: 36px;
+  --font-display: var(--font-text);
+}

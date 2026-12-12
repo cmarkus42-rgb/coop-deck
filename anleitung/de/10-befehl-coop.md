@@ -10,7 +10,7 @@ Mit `coop` bedient eine Session das Deck. Der Befehl liegt in jeder Session des 
 
 | Befehl | Was geschieht bei dir |
 |---|---|
-| `coop zeigen` | Rechts öffnet sich ein Reiter und springt an die genannte Stelle. |
+| `coop zeigen` | Rechts öffnet sich ein Reiter und springt an die genannte Stelle. Mit einer Datei des Projekts öffnet sich der Dateibrowser, `--ref 12` springt an die Zeile. |
 | `coop hinweis` | Ein Band erscheint über der Ansicht, der Hinweis steht im Eingang. |
 | `coop frage` | Eine Frage mit Optionen steht im Eingang. Mit `--warten` wartet die Session auf deine Antwort. |
 | `coop bild` | Die Session sieht eine Ansicht als Bild, bevor sie sie dir zeigt. |

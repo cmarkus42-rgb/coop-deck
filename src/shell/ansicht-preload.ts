@@ -93,13 +93,15 @@ function bezugVon(el: Element | null): Bezug {
   const traeger = el.closest('[data-coop-ref]')
   if (traeger) {
     const zeile = Number(traeger.getAttribute('data-coop-zeile'))
+    // `data-coop-ohne-inhalt`: die Seite will, dass nur der Bezug hinausgeht (Dateibrowser: Pfad und Zeile, nie der Text der Zeile).
+    const ohneInhalt = traeger.hasAttribute('data-coop-ohne-inhalt')
     return {
       ref: traeger.getAttribute('data-coop-ref') ?? undefined,
-      label: traeger.getAttribute('data-coop-label') || sichtbarerText(traeger).slice(0, 120),
+      label: traeger.getAttribute('data-coop-label') || (ohneInhalt ? traeger.getAttribute('data-coop-ref') ?? '' : sichtbarerText(traeger).slice(0, 120)),
       datei: traeger.getAttribute('data-coop-datei') ?? undefined,
       zeile: Number.isFinite(zeile) && zeile > 0 ? zeile : undefined,
       // Wurde ein Teil innerhalb des Trägers getroffen, hilft dessen Text beim Verstehen.
-      inhalt: traeger !== el ? sichtbarerText(el) || undefined : undefined,
+      inhalt: traeger !== el && !ohneInhalt ? sichtbarerText(el) || undefined : undefined,
       unsicher: false,
     }
   }
@@ -112,10 +114,22 @@ function bezugVonRahmen(r: Rechteck): { bezug: Bezug; el: Element | null } {
     const b = e.getBoundingClientRect()
     const mx = b.left + b.width / 2
     const my = b.top + b.height / 2
-    return b.width > 0 && mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h
+    // Zeilen eines Quelltexts sind so breit wie die längste: ihre Mitte liegt oft neben dem Fenster. Für sie zählt die Höhe.
+    const quer = e.hasAttribute('data-coop-bereich') ? b.left < r.x + r.w && b.right > r.x : mx >= r.x && mx <= r.x + r.w
+    return b.width > 0 && quer && my >= r.y && my <= r.y + r.h
   })
   // Nur die innersten: ein Träger, der einen anderen getroffenen enthält, fällt weg.
-  const innen = drin.filter((e) => !drin.some((o) => o !== e && e.contains(o))).slice(0, 8)
+  const alle = drin.filter((e) => !drin.some((o) => o !== e && e.contains(o)))
+  // Lauter Zeilen derselben Datei, von der Seite als Bereich freigegeben (`data-coop-bereich`, Dateibrowser R-47):
+  // ein Bezug `datei:<pfad>:<von>-<bis>`, so lang er auch ist. Er nennt Pfad und Zeilen, nicht den Inhalt.
+  const datei = alle[0]?.getAttribute('data-coop-datei')
+  const zeilen = alle.map((e) => Number(e.getAttribute('data-coop-zeile')))
+  if (alle.length > 1 && datei && alle.every((e, i) => e.hasAttribute('data-coop-bereich') && e.getAttribute('data-coop-datei') === datei && zeilen[i] > 0)) {
+    const von = Math.min(...zeilen)
+    const bis = Math.max(...zeilen)
+    return { el: null, bezug: { ref: `datei:${datei}:${von}-${bis}`, label: `${datei}:${von}-${bis}`, datei, zeile: von, unsicher: false } }
+  }
+  const innen = alle.slice(0, 8)
   if (innen.length === 1) return { bezug: bezugVon(innen[0]), el: innen[0] }
   if (innen.length > 1) {
     return {

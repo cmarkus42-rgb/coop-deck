@@ -4,14 +4,21 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import '@xterm/xterm/css/xterm.css'
 import './stil.css'
 import { I } from './icon'
-import { deck, ruf, type Artefakt, type Cli, type Dienst, type Hinweis, type Layout, type Marke, type Posten, type Projekt, type Raum, type Sicht, type Sitzung, type SprachLage, type Treffer, type Zustand } from './bruecke'
+import { deck, ruf, type Artefakt, type Befehl, type Cli, type Dienst, type Hinweis, type HoerMeldung, type Layout, type Marke, type Posten, type Projekt, type Raum, type Sicht, type Sitzung, type SprachLage, type Treffer, type Zustand } from './bruecke'
 import * as T from './terminal'
 import { Dialoge, type DialogArt } from './dialoge'
 import { gebiet, setzeSprache, sprache, t, tIn, SPRACHEN, type Schluessel, type Sprache } from '../texte'
 import { befehl, kuerzel } from './plattform'
 import { angemeldet, aufrufPruefen, ruecksprung, type Verknuepfung } from '../core/konnektor'
+import { ausId, themaId, themen, type Gestaltung, type Thema, type ThemaId } from '../core/thema'
 
 interface Reiter { key: string; art: 'artefakt' | 'web' | 'datei'; id?: string; titel: string; adresse: string; partition: string }
+/** Wohin Gesprochenes geht: in ein Textfeld des Decks oder in eine Session. */
+type Ziel = { feld: HTMLInputElement | HTMLTextAreaElement } | { sid: string; titel: string } | null
+/** Offenes Mikrofon beim Zuhören. */
+interface Hoerer { strom?: MediaStream; ctx?: AudioContext }
+/** Text eines Fehlers aus dem Kern ohne den Vorspann der Brücke. */
+const fehlerText = (e: unknown): string => String((e as Error).message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
 interface MenuePunkt { titel?: string; neben?: string; aktion?: () => void; trenner?: boolean; abschnitt?: string }
 interface Menue { x: number; y: number; punkte: MenuePunkt[] }
 // Schlüssel statt Text: übersetzt wird erst beim Rendern, sonst wirkt ein Sprachwechsel nicht.
@@ -271,8 +278,16 @@ function App() {
   const [menue, setMenue] = useState<Menue | null>(null)
   const [palette, setPalette] = useState(false)
   const [diktat, setDiktat] = useState<'aus' | 'nimmt' | 'erkennt'>('aus')
-  const aufnahme = useRef<{ rec: MediaRecorder; strom: MediaStream; feld: HTMLInputElement | HTMLTextAreaElement | null } | null>(null)
-  const aktion = useRef<(a: string | null, name?: string) => void>(() => undefined)
+  const aufnahme = useRef<{ rec: MediaRecorder; strom: MediaStream; feld: Ziel } | null>(null)
+  const aktion = useRef<(a: string | null, name?: string, o?: { ziel?: Ziel; frei?: boolean }) => void>(() => undefined)
+  const [zuhoeren, setZuhoeren] = useState<'aus' | 'laedt' | 'hoert' | 'spricht' | 'erkennt'>('aus')
+  const hoerer = useRef<Hoerer | null>(null)
+  /** Ziel je Satz, festgehalten bei seinem Beginn: ein Reiterwechsel danach lenkt ihn nicht um. */
+  const satzZiele = useRef(new Map<number, Ziel>())
+  const gehoert = useRef<(m: HoerMeldung) => void>(() => undefined)
+  const sitzungsZiel = useRef<() => Ziel>(() => null)
+  /** Für Sprache angeheftete Session: sie bleibt das Ziel, auch wenn ein anderer Reiter oder ein anderes Projekt vorn ist. */
+  const [haft, setHaft] = useState<Sitzung | null>(null)
   const [werkzeug, setWerkzeug] = useState<string | null>(null)
   const [marken, setMarken] = useState<Record<string, Marke[]>>({})
   const [notizen, setNotizen] = useState<Record<string, string>>({})
@@ -283,7 +298,8 @@ function App() {
   const [meldung, setMeldung] = useState<string | null>(null)
   const letztesThema = useRef<string | null>(null)
   const rueckVorBild = useRef<boolean | null>(null)
-  const [thema, setThema] = useState<'dunkel' | 'daemmer' | 'glut' | 'hell'>('dunkel')
+  const [thema, setThema] = useState<Thema>('dunkel')
+  const [gestaltung, setGestaltung] = useState<Gestaltung>('neoncipher')
   const [freiText, setFreiText] = useState<Record<string, string>>({})
   // Konnektor: Verknüpfungen je Session (im Layout gemerkt), letzter Bezug und mitgegebenes Bild je Ansicht.
   const [verkn, setVerkn] = useState<Record<string, Verknuepfung>>({})
@@ -293,8 +309,8 @@ function App() {
   const bildWeg = (key: string) => setSeitenBilder((b) => { if (!(key in b)) return b; const n = { ...b }; delete n[key]; return n })
   const vorigeS = useRef<string | null>(null)
   const vorigesR = useRef<string | null>(null)
-  const stand = useRef({ raum, aktivS, reiter, aktivR, z, werkzeug, rueckOffen, thema, verkn })
-  stand.current = { raum, aktivS, reiter, aktivR, z, werkzeug, rueckOffen, thema, verkn }
+  const stand = useRef({ raum, aktivS, reiter, aktivR, z, werkzeug, rueckOffen, thema, gestaltung, verkn })
+  stand.current = { raum, aktivS, reiter, aktivR, z, werkzeug, rueckOffen, thema, gestaltung, verkn }
   const zaehler = useRef(0)
   const [benenne, setBenenne] = useState<string | null>(null)
   const offenesFeld = useRef<string | null>(null)
@@ -308,7 +324,7 @@ function App() {
 
   const melde = (text: string) => { setMeldung(text); setTimeout(() => setMeldung((m) => (m === text ? null : m)), 6000) }
   const versuche = async <R,>(fn: () => Promise<R>): Promise<R | undefined> => {
-    try { return await fn() } catch (e) { melde(String((e as Error).message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); return undefined }
+    try { return await fn() } catch (e) { melde(fehlerText(e)); return undefined }
   }
 
   // --- Reiter rechts -----------------------------------------------------
@@ -324,7 +340,8 @@ function App() {
     let erster: string
     try { erster = u.pathname.split('/').filter(Boolean).map(decodeURIComponent)[0] ?? '' } catch { return adr }
     if (erster === 'u') return adr
-    return adr + (adr.includes('?') ? '&' : '?') + 't=' + zz.token
+    const [vorn, anker] = adr.split(/#(.*)/s)
+    return vorn + (vorn.includes('?') ? '&' : '?') + 't=' + zz.token + (anker !== undefined ? `#${anker}` : '')
   }
   const lokal = (adr: string) => /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(adr) || adr === 'about:blank'
 
@@ -361,8 +378,10 @@ function App() {
     if (/^https?:\/\//i.test(zt) || zt === 'about:blank') return oeffneAdresse(zt)
     const a = r.artefakte.find((x) => x.id === zt)
     if (a) return oeffneArtefakt(a)
-    const adr = await ruf<string | null>('pfadZuAdresse', r.projekt.id, zt)
-    if (adr) return oeffneAdresse(adr, zt.split('/').pop())
+    const ziel = await ruf<{ adresse?: string; ref?: string } | null>('pfadZiel', r.projekt.id, zt)
+    if (ziel?.adresse) return oeffneAdresse(ziel.adresse, zt.split('/').pop())
+    const db = r.artefakte.find((x) => x.typ === 'dateien')
+    if (ziel && db) return oeffneArtefakt(db, ziel.ref || undefined)
     if (/^[\w.-]+\.[a-z]{2,}(\/|$)/i.test(zt) || /^(localhost|127\.0\.0\.1)(:|\/|$)/.test(zt)) return oeffneAdresse((/^(localhost|127\.)/.test(zt) ? 'http://' : 'https://') + zt)
     melde(t('ui.reiter.zielUnbekannt', { ziel: zt }))
   }
@@ -454,6 +473,8 @@ function App() {
       if (name === 'eingang') { if (eingangTimer) clearTimeout(eingangTimer); eingangTimer = setTimeout(ladeEingang, 250); return }
       if (name === 'sitzung') {
         const s = a[0] as Sitzung
+        // Endet die angeheftete Session, gilt wieder der Fokus.
+        setHaft((h) => (h?.id !== s.id ? h : s.zustand === 'beendet' ? null : { ...h, ...s }))
         if (r && s.projektId === r.projekt.id) {
           const alt = r.sitzungen.find((x) => x.id === s.id)
           setRaum((rr) => rr && { ...rr, sitzungen: rr.sitzungen.some((x) => x.id === s.id) ? rr.sitzungen.map((x) => (x.id === s.id ? { ...x, ...s } : x)) : [...rr.sitzungen, s] })
@@ -483,6 +504,7 @@ function App() {
         return
       }
       if (name === 'fernbedienung') return aktion.current(a[0], a[1])
+      if (name === 'zuhoeren') return gehoert.current(a[0] as HoerMeldung)
       // coop bild --fenster --zeige … --thema …: kurz öffnen, aufnehmen lassen, zurückstellen.
       if (name === 'fensterbild') {
         const o = a[0] as { zeige?: string; thema?: string; fertig?: boolean }
@@ -491,12 +513,11 @@ function App() {
           setDialog(null); setEingangOffen(false); setPalette(false); setMenue(null)
           if (rueckVorBild.current !== null) { setRueckOffen(rueckVorBild.current); rueckVorBild.current = null }
           document.querySelector('.schleier .dialog')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-          const th = letztesThema.current ?? 'dunkel'
-          wurzel.dataset.theme = th === 'hell' ? 'day' : th === 'daemmer' ? 'dusk' : th === 'glut' ? 'ember' : 'night'
-          T.setzeThema(th as 'dunkel')
+          wurzel.dataset.theme = letztesThema.current ?? 'night'
+          T.setzeThema()
           return
         }
-        if (o.thema) { wurzel.dataset.theme = o.thema; T.setzeThema(o.thema === 'day' ? 'hell' : o.thema === 'dusk' ? 'daemmer' : o.thema === 'ember' ? 'glut' : 'dunkel') }
+        if (o.thema) { wurzel.dataset.theme = o.thema; T.setzeThema() }
         const r = stand.current.raum
         if (o.zeige === 'eingang') setEingangOffen(true)
         else if (o.zeige === 'palette') setPalette(true)
@@ -544,7 +565,9 @@ function App() {
       document.documentElement.lang = sprache()
       setZ(zz)
       stand.current.z = zz
+      setGestaltung(zz.einstellungen.gestaltung)
       setThema(zz.einstellungen.thema)
+      T.setzePalette(zz.einstellungen.terminalFarben)
       T.setzeSchrift(zz.einstellungen.terminalSchrift ?? T.SCHRIFT_VORGABE)
       setAlleOffen(zz.einstellungen.alleProjekteOffen !== false)
       setKopfBeschriftet(zz.einstellungen.kopfBeschriftet === true)
@@ -558,6 +581,7 @@ function App() {
       if (befehl(e, 'alt') && ['1', '2', '3'].includes(e.key)) { e.preventDefault(); setSicht(['links', 'beide', 'rechts'][Number(e.key) - 1] as Sicht) }
       if (befehl(e) && e.key.toLowerCase() === 'k') { e.preventDefault(); e.stopPropagation(); setPalette((p) => !p) }
       if (befehl(e, 'umschalt') && e.key.toLowerCase() === 'd') { e.preventDefault(); e.stopPropagation(); aktion.current('diktat') }
+      if (befehl(e, 'umschalt') && e.key.toLowerCase() === 'h') { e.preventDefault(); e.stopPropagation(); aktion.current('zuhoeren') }
       // Schrift der Terminals: ⌘+ größer, ⌘− kleiner, ⌘0 Vorgabe. Nur mit dem Fokus im Terminal, sonst gehört das Kürzel dem Zoom des Fensters.
       if ((befehl(e) || befehl(e, 'umschalt')) && (document.activeElement as HTMLElement | null)?.closest('.terminal')) {
         const ziel = e.key === '+' || e.key === '=' ? T.schriftGroesse() + 1 : e.key === '-' || e.key === '_' ? T.schriftGroesse() - 1 : e.key === '0' || e.code === 'Digit0' ? T.SCHRIFT_VORGABE : 0
@@ -576,19 +600,21 @@ function App() {
 
   useEffect(() => {
     document.documentElement.dataset.thema = thema
-    // NeonCipher kennt night und day (V6); die Einstellung des Decks heißt dunkel und hell.
-    document.documentElement.dataset.theme = thema === 'hell' ? 'day' : thema === 'daemmer' ? 'dusk' : thema === 'glut' ? 'ember' : 'night'
-    T.setzeThema(thema)
+    // Die Einstellung nennt Gestaltung und Thema (dunkel, hell …); am Wurzelelement steht die Kennung der Tokens (V6, R-54).
+    const id = themaId(gestaltung, thema)
+    document.documentElement.dataset.theme = id
+    T.setzeThema()
     // Nacht, Dämmerung und Glut sind alle „dunkel“: die Seiten des Decks merken den Wechsel nicht am System und laden neu.
-    // Auch von Tag aus: die Seite kennt sonst nur das dunkle Thema, das bei ihrem letzten Laden galt.
-    const vorher = letztesThema.current
-    letztesThema.current = thema
-    if (vorher && vorher !== thema) for (const key of ansichten.keys()) ereignisAn(key, 'thema', { thema: themaName() })
-    if (vorher && vorher !== thema && thema !== 'hell') {
+    // Auch von Tag aus: die Seite kennt sonst nur das dunkle Thema, das bei ihrem letzten Laden galt. Ebenso bei einer
+    // anderen Gestaltung: hell bleibt für das System hell, die Seite braucht aber die andere Kennung.
+    const vorher = letztesThema.current as ThemaId | null
+    letztesThema.current = id
+    if (vorher && vorher !== id) for (const key of ansichten.keys()) ereignisAn(key, 'thema', { thema: id })
+    if (vorher && vorher !== id && (thema !== 'hell' || ausId(vorher).gestaltung !== gestaltung)) {
       const basis = stand.current.z?.basis ?? ''
       for (const w of ansichten.values()) { try { if (basis && w.getURL().startsWith(basis)) w.reload() } catch { /* lädt noch */ } }
     }
-  }, [thema])
+  }, [thema, gestaltung])
 
   // Layout merken (PS-03), entprellt.
   useEffect(() => {
@@ -617,7 +643,7 @@ function App() {
     if (!konnektorDarf(key)) return
     try { ansichten.get(key)?.send('coop-konnektor-ereignis', { name, daten }) } catch { /* lädt noch */ }
   }
-  const themaName = () => (stand.current.thema === 'hell' ? 'day' : stand.current.thema === 'daemmer' ? 'dusk' : stand.current.thema === 'glut' ? 'ember' : 'night')
+  const themaName = () => themaId(stand.current.gestaltung, stand.current.thema)
   const sitzungInfo = (aid: string) => {
     const s = stand.current.raum?.sitzungen.find((x) => x.id === stand.current.aktivS)
     return s ? { id: s.id, titel: s.titel, verknuepft: stand.current.verkn[s.id]?.artefakt === aid } : null
@@ -846,21 +872,68 @@ function App() {
 
   // --- Sprache und Fernbedienung (VO) ------------------------------------
 
-  /** Wohin das Diktat geht: in das Feld, in dem der Cursor steht, sonst in die Session vorn (VO-03). */
   const diktatFeld = (): HTMLInputElement | HTMLTextAreaElement | null => {
     const el = document.activeElement
     return el && (el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && el.type === 'text')) && !el.closest('.xterm') ? el : null
   }
-  const diktatZiel = () => {
-    const f = aufnahme.current ? aufnahme.current.feld : diktatFeld()
-    if (f) return t('ui.diktat.zielFeld')
-    return aktiveSitzung && aktiveSitzung.zustand !== 'beendet' ? t('ui.diktat.zielSitzung', { titel: aktiveSitzung.titel }) : t('ui.diktat.keinZiel')
+  // Die Zielanzeige hängt am Cursor: wandert er in ein Feld oder heraus, muss sie mit.
+  const [, setCursor] = useState(0)
+  useEffect(() => {
+    if (zuhoeren === 'aus') return
+    const neu = () => setTimeout(() => setCursor((n) => n + 1), 0)
+    addEventListener('focusin', neu); addEventListener('focusout', neu)
+    return () => { removeEventListener('focusin', neu); removeEventListener('focusout', neu) }
+  }, [zuhoeren === 'aus'])
+  /** Die Session für Sprache und Fernbedienung: die angeheftete, sonst die im Fokus. */
+  const sprachSitzung = (): Sitzung | null => {
+    const s = haft ?? aktiveSitzung
+    return s && s.zustand !== 'beendet' ? s : null
   }
+  /**
+   * Wohin Gesprochenes geht (VO-03): in das Feld, in dem der Cursor steht, sonst in die Session. Eine angeheftete
+   * Session geht Feldern vor, außer in einem Dialog: wer den offen hat, spricht in ihn hinein.
+   */
+  const sprachZiel = (): Ziel => {
+    const feld = diktatFeld()
+    return feld && (!haft || feld.closest('.dialog, .palette')) ? { feld } : sitzungsZiel.current()
+  }
+  sitzungsZiel.current = () => { const s = sprachSitzung(); return s && { sid: s.id, titel: s.titel } }
+  const zielName = (zl: Ziel) => (!zl ? t('ui.diktat.keinZiel') : 'feld' in zl ? t('ui.diktat.zielFeld') : t('ui.diktat.zielSitzung', { titel: zl.titel }))
+  const sitzungVon = (sid: string) => raum?.sitzungen.find((s) => s.id === sid) ?? (haft?.id === sid ? haft : undefined)
+
+  const insFeld = (feld: HTMLInputElement | HTMLTextAreaElement, text: string) => {
+    feld.setRangeText(text, feld.selectionStart ?? feld.value.length, feld.selectionEnd ?? feld.value.length, 'end')
+    feld.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+  /**
+   * Tippt beim Zuhören in eine Session und meldet, wenn sie nichts annimmt. Ob sie auf eine Freigabe wartet, entscheidet
+   * der Kern (`sprachEingabe`): dort wäre schon ein Buchstabe eine Antwort. Bewusst geht es mit dem Rufwort
+   * („Deck, senden“), mit dem Diktat auf Knopfdruck und mit der Tastatur.
+   */
+  const sprich = async (sid: string, daten: string, was: string, o: { absenden?: boolean; trotzdem?: boolean } = {}): Promise<boolean> => {
+    const r = await versuche(() => ruf<'ok' | 'freigabe' | 'beendet' | 'shell'>('sprachEingabe', sid, daten, o))
+    if (r === 'freigabe') melde(t('ui.zuhoeren.wartet', { titel: sitzungVon(sid)?.titel ?? '', text: was }))
+    if (r === 'beendet') melde(t('ui.diktat.keinZielFuer', { text: was }))
+    if (r === 'shell') melde(t('ui.befehl.keineZeile'))
+    return r === 'ok'
+  }
+  const tippe = (zl: Ziel, text: string, frei: boolean) => {
+    if (zl && 'feld' in zl && zl.feld.isConnected) {
+      const vor = zl.feld.value.slice(0, zl.feld.selectionStart ?? zl.feld.value.length)
+      insFeld(zl.feld, (vor && !/\s$/.test(vor) ? ' ' : '') + text)
+    } else if (zl && 'sid' in zl) {
+      if (!frei) return deck.eingabe(zl.sid, text)
+      const absenden = !!z?.kern.sprache?.selbstSenden
+      void sprich(zl.sid, absenden ? text : text + ' ', text, { absenden })
+    } else melde(t('ui.diktat.keinZielFuer', { text }))
+  }
+
   const diktatStart = async () => {
     const l = await versuche(() => ruf<SprachLage>('spracheLage'))
     if (!l) return
     if (!l.erkennung) return melde(t('ui.diktat.gehtNicht', { grund: l.fehlt.join(' ') }))
-    const feld = diktatFeld()
+    const anfang = sprachZiel()
+    const feld = anfang && 'feld' in anfang ? anfang : null
     try {
       if (!(await ruf<boolean>('mikrofonFreigabe'))) return melde(t('ui.diktat.keinMikrofon'))
       const strom = await navigator.mediaDevices.getUserMedia({ audio: true })
@@ -873,15 +946,13 @@ function App() {
         setDiktat('erkennt')
         try {
           const ton = new Uint8Array(await new Blob(teile).arrayBuffer())
-          const r = await ruf<{ text: string; befehl: { aktion: string; name?: string } | null }>('spracheErkennen', ton)
-          if (r.befehl) aktion.current(r.befehl.aktion, r.befehl.name)
+          const r = await ruf<{ text: string; befehl: Befehl | null }>('spracheErkennen', ton)
+          // Das Feld vom Beginn gilt, solange es noch da ist; sonst die Session, die jetzt angeheftet oder vorn ist.
+          const zl = feld && feld.feld.isConnected ? feld : sitzungsZiel.current()
+          if (r.befehl) aktion.current(r.befehl.aktion, r.befehl.name, { ziel: zl })
           else if (!r.text) melde(t('ui.diktat.nichts'))
-          else if (feld?.isConnected) {
-            feld.setRangeText((feld.value && !/\s$/.test(feld.value.slice(0, feld.selectionStart ?? feld.value.length)) ? ' ' : '') + r.text, feld.selectionStart ?? feld.value.length, feld.selectionEnd ?? feld.value.length, 'end')
-            feld.dispatchEvent(new Event('input', { bubbles: true }))
-          } else if (stand.current.aktivS) deck.eingabe(stand.current.aktivS, r.text)
-          else melde(t('ui.diktat.keinZielFuer', { text: r.text }))
-        } catch (e) { melde(String((e as Error).message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')) }
+          else tippe(zl, r.text, false)
+        } catch (e) { melde(fehlerText(e)) }
         setDiktat('aus')
       }
       aufnahme.current = { rec, strom, feld }
@@ -889,24 +960,129 @@ function App() {
       setDiktat('nimmt')
     } catch (e) { melde(t('ui.diktat.mikrofon', { grund: String((e as Error).message ?? e) })) }
   }
-  /** Aktion aus Fernbedienung, Sprachbefehl oder Tastatur. Der Name ist eine Kennung aus der festen Liste. */
-  aktion.current = (a, name) => {
+
+  // Zuhören: das Mikrofon bleibt offen, der Kern schneidet an Sprechpausen in Sätze.
+  const zuhoerenAus = () => {
+    const h = hoerer.current
+    hoerer.current = null
+    h?.strom?.getTracks().forEach((spur) => spur.stop())
+    void h?.ctx?.close().catch(() => undefined)
+    satzZiele.current.clear()
+    setZuhoeren('aus')
+    void ruf('zuhoerenAus')
+  }
+  const zuhoerenAn = async () => {
+    if (hoerer.current) return
+    const h: Hoerer = {}
+    hoerer.current = h
+    setZuhoeren('laedt')
+    const weg = () => hoerer.current !== h
+    // Bleibt ein Schritt stehen, etwa weil macOS auf eine Antwort wartet, soll dastehen, welcher.
+    let schritt: 'freigabe' | 'erkennung' | 'mikrofon' = 'freigabe'
+    const mahnung = setTimeout(() => { if (!weg()) melde(t(`ui.zuhoeren.haengt.${schritt}`)) }, 6000)
+    try {
+      if (!(await ruf<boolean>('mikrofonFreigabe'))) throw new Error(t('ui.diktat.keinMikrofon'))
+      schritt = 'erkennung'
+      await ruf('zuhoerenAn')
+      if (weg()) return
+      schritt = 'mikrofon'
+      const strom = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } })
+      if (weg()) return strom.getTracks().forEach((spur) => spur.stop())
+      h.strom = strom
+      const ctx = new AudioContext({ sampleRate: 16000 })
+      h.ctx = ctx
+      await ctx.audioWorklet.addModule('ton-worklet.js')
+      if (weg()) return
+      const knoten = new AudioWorkletNode(ctx, 'stuecke', { numberOfOutputs: 0 })
+      knoten.port.onmessage = (e: MessageEvent<Float32Array>) => { if (!weg()) void ruf('zuhoerenTon', e.data) }
+      ctx.createMediaStreamSource(strom).connect(knoten)
+      // Gerät abgezogen: lieber aus als scheinbar an.
+      strom.getAudioTracks()[0]?.addEventListener('ended', () => { if (!weg()) { zuhoerenAus(); melde(t('ui.zuhoeren.mikrofonWeg')) } })
+      setZuhoeren('hoert')
+    } catch (e) {
+      if (weg()) return
+      zuhoerenAus()
+      melde(t('ui.diktat.gehtNicht', { grund: fehlerText(e) }))
+    } finally {
+      clearTimeout(mahnung)
+    }
+  }
+  gehoert.current = (m) => {
+    if (!hoerer.current) return
+    const ziele = satzZiele.current
+    if (m.art === 'beginn') { ziele.set(m.nr, sprachZiel()); return setZuhoeren('spricht') }
+    if (m.art === 'erkennt') return setZuhoeren('erkennt')
+    const zl = ziele.get(m.nr) ?? null
+    ziele.delete(m.nr)
+    if (m.art === 'fehler') { if (!m.nr) zuhoerenAus(); melde(m.text ?? '') }
+    else if (m.befehl) aktion.current(m.befehl.aktion, m.befehl.name, { ziel: zl, frei: !m.befehl.rufwort })
+    else if (m.text) tippe(zl, m.text, true)
+    // Solange schon der nächste Satz läuft, bleibt dessen Anzeige stehen.
+    if (!ziele.size && hoerer.current) setZuhoeren('hoert')
+  }
+
+  const anheften = () => {
+    if (aktiveSitzung && aktiveSitzung.zustand !== 'beendet') setHaft(aktiveSitzung)
+    else melde(t('ui.diktat.keinZiel'))
+  }
+
+  /**
+   * Aktion aus Fernbedienung, Sprachbefehl oder Tastatur. Der Name ist eine Kennung aus der festen Liste. Ein
+   * gesprochener Befehl bringt sein Ziel mit; `frei` heißt: beim Zuhören und ohne Rufwort gesprochen.
+   */
+  aktion.current = (a, name, o = {}) => {
     const sid = stand.current.aktivS
     const kreis = <T,>(liste: T[], i: number, d: number): T | undefined => (liste.length ? liste[(i + d + liste.length) % liste.length] : undefined)
     const sichtbare = laufende.filter((s) => !versteckt.includes(s.id))
+    const norm = (s: string) => s.toLowerCase().replace(/&/g, 'und').replace(/[^a-z0-9äöüß]+/g, '')
+    const feld = o.ziel && 'feld' in o.ziel && o.ziel.feld.isConnected ? o.ziel.feld : null
+    const an = o.ziel ? ('sid' in o.ziel ? o.ziel.sid : null) : sprachSitzung()?.id ?? null
+    /** Tippt in die Session, sofern sie es annimmt. */
+    const in_ = (daten: string, was: string) => { if (an) void sprich(an, daten, was, { trotzdem: !o.frei }); else melde(t('ui.diktat.keinZiel')) }
     switch (a) {
-      case 'diktat': if (aufnahme.current) aufnahme.current.rec.stop(); else if (diktat === 'aus') void diktatStart(); break
-      case 'senden': if (sid) deck.eingabe(sid, '\r'); break
-      case 'abbrechen': if (aufnahme.current) { aufnahme.current.rec.onstop = null; aufnahme.current.rec.stop(); aufnahme.current.strom.getTracks().forEach((spur) => spur.stop()); aufnahme.current = null; setDiktat('aus') } else if (sid) deck.eingabe(sid, '\x15'); break
-      case 'session-vor': case 'session-zurueck': { const n = kreis(sichtbare, sichtbare.findIndex((s) => s.id === sid), a === 'session-vor' ? 1 : -1); if (n) setAktivS(n.id); break }
-      case 'reiter-vor': case 'reiter-zurueck': { const n = kreis(reiter, reiter.findIndex((r) => r.key === aktivR), a === 'reiter-vor' ? 1 : -1); if (n) setAktivR(n.key); break }
-      case 'hoch': case 'runter':
-        if (sicht === 'rechts' && aktivR) { try { void ansichten.get(aktivR)?.executeJavaScript(`scrollBy(0, ${a === 'hoch' ? '-' : ''}innerHeight * 0.8)`) } catch { /* lädt noch */ } }
-        else if (sid) deck.eingabe(sid, a === 'hoch' ? '\x1b[5~' : '\x1b[6~')
+      case 'diktat': if (hoerer.current) zuhoerenAus(); else if (aufnahme.current) aufnahme.current.rec.stop(); else if (diktat === 'aus') void diktatStart(); break
+      case 'zuhoeren': if (hoerer.current) zuhoerenAus(); else { aufnahme.current?.rec.stop(); void zuhoerenAn() } break
+      case 'zuhoeren-an': void zuhoerenAn(); break
+      case 'zuhoeren-aus': if (hoerer.current) zuhoerenAus(); break
+      case 'anheften': if (haft) setHaft(null); else anheften(); break
+      case 'haft-an': anheften(); break
+      case 'haft-aus': setHaft(null); break
+      case 'stille': void ruf('schweigen'); break
+      case 'senden': if (feld) melde(t('ui.befehl.nurSitzung')); else in_('\r', name ?? t('ui.befehl.senden')); break
+      case 'abbrechen':
+        if (aufnahme.current) { aufnahme.current.rec.onstop = null; aufnahme.current.rec.stop(); aufnahme.current.strom.getTracks().forEach((spur) => spur.stop()); aufnahme.current = null; setDiktat('aus') }
+        else if (feld) { feld.select(); insFeld(feld, '') }
+        else in_('\x15', t('ui.befehl.leeren'))
         break
+      case 'neue-zeile':
+        if (feld) { if (feld instanceof HTMLTextAreaElement) insFeld(feld, '\n') }
+        else in_('\n', t('ui.befehl.zeile'))
+        break
+      case 'kopieren': void ruf('kopieren'); break
+      case 'einfuegen':
+        void versuche(() => ruf<string>('ablageText')).then(async (text) => {
+          if (!text) return
+          if (feld) insFeld(feld, text)
+          else if (an && await sprich(an, '', text.slice(0, 80), { trotzdem: !o.frei })) T.einfuegen(an, text)
+        })
+        break
+      case 'session-vor': case 'session-zurueck': { const n = kreis(sichtbare, sichtbare.findIndex((s) => s.id === sid), a === 'session-vor' ? 1 : -1); if (n) setAktivS(n.id); break }
+      case 'session': {
+        const s = norm(name ?? '') ? laufende.find((x) => norm(x.titel).includes(norm(name ?? ''))) : undefined
+        if (s) { setVersteckt((v) => v.filter((x) => x !== s.id)); waehleSitzung(s.id) } else melde(t('ui.befehl.keineSitzung', { name: name ?? '' }))
+        break
+      }
+      case 'reiter-vor': case 'reiter-zurueck': { const n = kreis(reiter, reiter.findIndex((r) => r.key === aktivR), a === 'reiter-vor' ? 1 : -1); if (n) setAktivR(n.key); break }
+      // Geblättert wird, was zu sehen ist, auch wenn eine andere Session angeheftet ist.
+      case 'hoch': case 'runter': case 'ganz-hoch': case 'ganz-runter': {
+        const auf = a.endsWith('hoch')
+        const ganz = a.startsWith('ganz')
+        if (sicht === 'rechts' && aktivR) { try { void ansichten.get(aktivR)?.executeJavaScript(ganz ? `scrollTo(0, ${auf ? 0 : 'document.documentElement.scrollHeight'})` : `scrollBy(0, ${auf ? '-' : ''}innerHeight * 0.8)`) } catch { /* lädt noch */ } }
+        else if (sid) deck.eingabe(sid, ganz ? (auf ? '\x1b[1;5H' : '\x1b[1;5F') : auf ? '\x1b[5~' : '\x1b[6~')
+        break
+      }
       case 'eingang': setEingangOffen(true); break
       case 'projekt': {
-        const norm = (s: string) => s.toLowerCase().replace(/&/g, 'und').replace(/[^a-z0-9äöüß]+/g, '')
         const p = z?.projekte.find((x) => norm(x.name).includes(norm(name ?? '')))
         if (p) void waehleProjekt(p.id); else melde(t('ui.befehl.keinProjekt', { name: name ?? '' }))
         break
@@ -935,6 +1111,8 @@ function App() {
     }
     e.push({ titel: t('ui.projektAusVorlage'), neben: t('ui.palette.befehl'), aktion: () => setDialog({ art: 'projekt-neu' }) })
     e.push({ titel: t('ui.palette.diktat'), neben: t('ui.palette.befehlDiktat'), aktion: () => aktion.current('diktat') })
+    e.push({ titel: t('ui.palette.zuhoeren'), neben: t('ui.palette.befehlZuhoeren'), aktion: () => aktion.current('zuhoeren') })
+    if (haft || aktiveSitzung) e.push({ titel: haft ? t('ui.palette.loesen', { titel: haft.titel }) : t('ui.palette.anheften'), neben: t('ui.palette.befehl'), aktion: () => aktion.current('anheften') })
     e.push({ titel: t('ui.palette.eingang'), neben: t('ui.palette.befehl'), aktion: () => setEingangOffen(true) })
     e.push({ titel: t('ui.hilfe'), neben: t('ui.palette.befehl'), aktion: () => oeffneHilfe() })
     e.push({ titel: t('ui.einstellungen'), neben: t('ui.palette.befehl'), aktion: () => setDialog({ art: 'einstellungen' }) })
@@ -973,10 +1151,15 @@ function App() {
           {(['links', 'beide', 'rechts'] as Sicht[]).map((s) => <button class={`knopf${sicht === s ? ' an' : ''}`} title={t(`ui.sicht.${s}`)} onClick={() => setSicht(s)}><I n={s === 'links' ? 'view-left' : s === 'beide' ? 'view-both' : 'view-right'} /><span class="wort">{t(`ui.sicht.${s}`)}</span></button>)}
         </span>
         <button class={`knopf${eingangOffen ? ' an' : ''}`} title={t('ui.eingang')} onClick={() => setEingangOffen(!eingangOffen)}><I n="bell" /><span class="wort">{t('ui.eingang')}</span>{dringend ? <span class="zaehler">{dringend}</span> : null}</button>
-        <button class="knopf" title={t('ui.thema.wechseln')} onClick={() => { const neu = thema === 'dunkel' ? 'daemmer' : thema === 'daemmer' ? 'glut' : thema === 'glut' ? 'hell' : 'dunkel'; setThema(neu); void ruf('einstellen', { thema: neu }) }}><I n={thema === 'hell' ? 'sun' : 'moon'} /><span class="wort">{t(thema === 'hell' ? 'ui.thema.tag' : thema === 'daemmer' ? 'ui.thema.daemmer' : thema === 'glut' ? 'ui.thema.glut' : 'ui.thema.nacht')}</span></button>
-        <button class={`knopf mikro ${diktat}`} title={t('ui.diktat.titel', { ziel: diktatZiel() })} onMouseDown={(e) => e.preventDefault()} onClick={() => aktion.current('diktat')}>
-          <I n={diktat === 'nimmt' ? 'stop' : diktat === 'erkennt' ? 'clock' : 'mic'} /><span class="wort">{diktat === 'nimmt' ? t('ui.diktat.aufnahme', { ziel: diktatZiel() }) : diktat === 'erkennt' ? t('ui.diktat.erkennt') : t('ui.diktat')}</span>
+        <button class="knopf" title={t(gestaltung === 'bluecollar' ? 'ui.thema.wechselnSchlicht' : 'ui.thema.wechseln')} onClick={() => { const reihe = themen(gestaltung); const neu = reihe[(reihe.indexOf(thema) + 1) % reihe.length]; setThema(neu); void ruf('einstellen', { thema: neu }) }}><I n={thema === 'hell' ? 'sun' : 'moon'} /><span class="wort">{t(thema === 'hell' ? 'ui.thema.tag' : thema === 'daemmer' ? 'ui.thema.daemmer' : thema === 'glut' ? 'ui.thema.glut' : 'ui.thema.nacht')}</span></button>
+        <button class={`knopf mikro ${diktat}`} title={t('ui.diktat.titel', { ziel: zielName(aufnahme.current?.feld ?? sprachZiel()) })} onMouseDown={(e) => e.preventDefault()} onClick={() => aktion.current('diktat')}>
+          <I n={diktat === 'nimmt' ? 'stop' : diktat === 'erkennt' ? 'clock' : 'mic'} /><span class="wort">{diktat === 'nimmt' ? t('ui.diktat.aufnahme', { ziel: zielName(aufnahme.current?.feld ?? sprachZiel()) }) : diktat === 'erkennt' ? t('ui.diktat.erkennt') : t('ui.diktat')}</span>
         </button>
+        <button class={`knopf mikro zuhoeren ${zuhoeren === 'spricht' ? 'nimmt' : zuhoeren === 'erkennt' ? 'erkennt' : zuhoeren === 'aus' ? '' : 'an'}`} aria-pressed={zuhoeren !== 'aus'} title={t(zuhoeren === 'aus' ? 'ui.zuhoeren.titel' : 'ui.zuhoeren.titelAn')} onMouseDown={(e) => e.preventDefault()} onClick={() => aktion.current('zuhoeren')}>
+          <I n={zuhoeren === 'aus' ? 'mic' : zuhoeren === 'erkennt' || zuhoeren === 'laedt' ? 'clock' : 'stop'} /><span>{t(`ui.zuhoeren.${zuhoeren}`)}</span>
+        </button>
+        {/* Solange das Mikrofon offen ist oder eine Session angeheftet, steht das Ziel sichtbar da; ein Klick heftet an oder löst. */}
+        {(zuhoeren !== 'aus' || haft) && <button class={`knopf sprachziel${haft ? ' an' : ''}`} title={haft ? t('ui.haft.loesen', { titel: haft.titel }) : t('ui.haft.anheften')} onMouseDown={(e) => e.preventDefault()} onClick={() => aktion.current('anheften')}><I n={haft ? 'target' : 'arrow-right'} /><span class="name">{(() => { const zl = sprachZiel(); return zl && 'titel' in zl ? zl.titel : zielName(zl) })()}</span></button>}
         <button class="knopf" title={t('ui.suchen.titel')} onClick={() => setPalette(true)}><I n="search" /><span class="wort">{t('ui.suchen')}</span></button>
         <Lokal lage={() => { const st = stand.current; const s = st.raum?.sitzungen.find((y) => y.id === st.aktivS); const r = st.reiter.find((y) => y.key === st.aktivR); return { projekt: st.raum?.projekt.name, pfad: st.raum?.projekt.pfad, sitzung: s ? `${s.titel} (${s.cli ?? s.art}, ${s.zustand})` : undefined, reiter: r ? `${r.titel} (${r.art})` : undefined, sicht } }} diktat={() => aktion.current('diktat')} diktatLaeuft={diktat !== 'aus'} melde={setMeldung} />
         <button class="knopf" title={t('ui.hilfe.titel')} onClick={() => oeffneHilfe()}><I n="help" /><span class="wort">{t('ui.hilfe')}</span></button>
@@ -1048,6 +1231,7 @@ function App() {
                       : <span class="titel">{s.titel}</span>}
                     {/* Das Thema der Session hat Vorrang; CLI und „ohne Rückfragen“ stehen im Tooltip, Letzteres zusätzlich als Zeichen. */}
                     {s.frei ? <span class="frei-zeichen" title={t('ui.sitzung.freiTitel')} aria-label={t('ui.sitzung.frei')}><I n="status-warning" /></span> : null}
+                    {haft?.id === s.id ? <button class="haft-zeichen" title={t('ui.haft.loesen', { titel: s.titel })} aria-label={t('ui.haft.loesen', { titel: s.titel })} onClick={(e) => { e.stopPropagation(); setHaft(null) }}><I n="target" /></button> : null}
                     {s.schlange ? <span class="zaehler" title={t('ui.sitzung.schlangeTitel')}>{s.schlange}</span> : null}
                     <button class="zu" title={s.zustand === 'beendet' ? t('ui.sitzung.ausLeiste') : t('ui.sitzung.beenden')} onClick={(e) => {
                       e.stopPropagation()
@@ -1088,7 +1272,10 @@ function App() {
             <section class="bereich" style={{ flex: 1, display: sicht === 'links' ? 'none' : 'flex' }}>
               <Leiste aktiv={aktivR} menue={menueBei} listeTitel={t('ui.leiste.alleReiter')}
                 liste={() => reiter.map((r) => ({ titel: `${r.key === aktivR ? '▸ ' : ''}${r.titel}`, neben: t(`ui.leiste.art.${r.art}` as Schluessel), aktion: () => setAktivR(r.key) }))}
-                plus={<button class="knopf plus icon" title={t('ui.reiter.plusTitel')} aria-label={t('ui.reiter.plusTitel')} onClick={artefaktMenue}><I n="plus" /></button>}>
+                plus={<>
+                  {(() => { const db = raum.artefakte.find((a) => a.typ === 'dateien'); return db ? <button class={`knopf dateien icon${aktivR === `a:${db.id}` ? ' an' : ''}`} title={t('ui.reiter.dateienTitel')} aria-label={t('ui.reiter.dateienTitel')} onClick={() => oeffneArtefakt(db)}><I n="folder" /></button> : null })()}
+                  <button class="knopf plus icon" title={t('ui.reiter.plusTitel')} aria-label={t('ui.reiter.plusTitel')} onClick={artefaktMenue}><I n="plus" /></button>
+                </>}>
                 {reiter.map((r) => (
                   <div class={`reiter${r.key === aktivR ? ' aktiv' : ''}`} role="tab" tabIndex={0} title={r.titel} onClick={() => setAktivR(r.key)}>
                     <span class="titel">{r.titel}</span>
@@ -1214,7 +1401,7 @@ function App() {
               </button>
             ))}
             <button class="knopf" onClick={() => setDialog({ art: 'dienst' })}><I n="plus" />{t('ui.dienstHinterlegen')}</button>
-            {aktiveSitzung?.schlange ? <button class="knopf" title={t('ui.fuss.schlangeTitel')} onClick={() => void ruf('jetztZustellen', aktiveSitzung.id)}>{t('ui.fuss.schlange', { n: aktiveSitzung.schlange })}</button> : null}
+            {aktiveSitzung?.schlange ? <button class="knopf" title={t('ui.fuss.schlangeTitel')} onClick={() => void versuche(() => ruf('jetztZustellen', aktiveSitzung.id))}>{t('ui.fuss.schlange', { n: aktiveSitzung.schlange })}</button> : null}
             <span class="leise">{t('ui.fuss.beimOeffnen')}</span>
             <select class="feld" value={raum.projekt.autostart} onChange={(e) => { const v = (e.target as HTMLSelectElement).value as Projekt['autostart']; void ruf('projektAendern', raum.projekt.id, { autostart: v }); setRaum({ ...raum, projekt: { ...raum.projekt, autostart: v } }) }}>
               <option value="nein">{t('ui.fuss.autostart.nein')}</option><option value="neu">{t('ui.fuss.autostart.neu')}</option><option value="fortsetzen">{t('ui.fuss.autostart.fortsetzen')}</option>
@@ -1267,7 +1454,7 @@ function App() {
                       if (p.sitzung && p.art !== 'hinweis') waehleSitzung(p.sitzung)
                       // Eine Lieferung ohne Empfänger: die Datei mit Notiz und Pfaden rechts öffnen.
                       if (p.art === 'lieferung' && p.text) void ruf('zeigeDatei', p.projektId, p.text).catch(() => undefined)
-                      if (p.art === 'schlange' && p.sitzung) void ruf('jetztZustellen', p.sitzung)
+                      if (p.art === 'schlange' && p.sitzung) { const sid = p.sitzung; void versuche(() => ruf('jetztZustellen', sid)) }
                       setEingangOffen(false)
                     }}>{p.art === 'schlange' ? t('ui.eingang.jetzt') : p.art === 'dienst' ? t('ui.eingang.pruefen') : t('ui.eingang.hin')}</button>
                     {p.art === 'anfrage' && <button class="knopf flach" title={t('ui.eingang.zurueckziehenTitel')} onClick={() => void versuche(() => ruf('anfrageZurueckziehen', p.projektId, p.kennung)).then(ladeEingang)}>{t('ui.eingang.zurueckziehen')}</button>}
@@ -1293,7 +1480,7 @@ function App() {
       )}
 
       {dialog && (raum || dialog.art === 'einstellungen' || dialog.art === 'projekt-neu') && <Dialoge dialog={dialog}
-        projektNeu={async (np) => { setDialog(null); if (z) setZ({ ...z, projekte: await ruf<Projekt[]>('projekteSuchen') }); await waehleProjekt(np.id) }} raum={raum!} z={z} zu={() => setDialog(null)} melde={melde} setZ={setZ} thema={thema} setThema={setThema}
+        projektNeu={async (np) => { setDialog(null); if (z) setZ({ ...z, projekte: await ruf<Projekt[]>('projekteSuchen') }); await waehleProjekt(np.id) }} raum={raum!} z={z} zu={() => setDialog(null)} melde={melde} setZ={setZ} thema={thema} setThema={setThema} gestaltung={gestaltung} setGestaltung={setGestaltung}
         sprachwechsel={() => {
           document.documentElement.lang = sprache()
           // Reiter, deren Titel das Deck selbst vergeben hat (Verlauf, neuer Reiter), tragen ihn in der neuen Sprache weiter.

@@ -1,0 +1,123 @@
+/*
+ * Dateibrowser. Werte nur über die kurzen Namen, die beide Programme führen (--grund, --flaeche, --kante,
+ * --text, --leise, --akzent, --wahl, --wanne), Abstände und Schriften über die Tokens; was ein Programm nicht
+ * kennt, hat hier einen Rückfall. Maße in em, damit die Seite mit der Textgröße wächst.
+ */
+html, body { height: 100%; }
+body { overflow: hidden; }
+.db {
+  --db-linie: var(--stroke-md, 2px);
+  --f-k: var(--leise);
+  --f-s: var(--success-ink, var(--text));
+  --f-z: var(--warning-ink, var(--text));
+  --f-w: var(--akzent);
+  display: grid; grid-template-columns: minmax(11em, 17em) minmax(0, 1fr); height: 100vh; background: var(--grund); color: var(--text);
+}
+.db.baum-zu { grid-template-columns: minmax(0, 1fr); }
+.db.baum-zu .db-baum { display: none; }
+.db .nc-icon { flex: none; }
+
+/* Baum */
+.db-baum { display: flex; flex-direction: column; min-height: 0; background: var(--flaeche); border-right: var(--db-linie) solid var(--kante-stark); }
+.db-kopf { display: flex; gap: var(--space-1); align-items: center; padding: var(--space-2); border-bottom: var(--db-linie) solid var(--kante); }
+.db-suche { min-width: 0; flex: 1; }
+.db-liste { flex: 1; min-height: 0; overflow: auto; padding: var(--space-1) 0; }
+.db-reihe, .db-treffer {
+  display: flex; align-items: center; gap: 0.4em; width: 100%; min-height: 1.9em; padding: 0.1em var(--space-2) 0.1em calc(var(--space-2) + (var(--tiefe, 1) - 1) * 1.1em);
+  font: inherit; font-size: 0.93em; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; white-space: nowrap;
+}
+.db-reihe:hover, .db-treffer:hover { background: var(--flaeche-hoch); }
+.db-reihe:focus-visible, .db-treffer:focus-visible { outline: var(--db-linie) solid var(--focus); outline-offset: -2px; }
+.db-reihe.gewaehlt { background: var(--wahl); box-shadow: inset 0.25em 0 0 var(--akzent); font-weight: 600; }
+.db-name { overflow: hidden; text-overflow: ellipsis; }
+.db-luecke { width: 1em; flex: none; }
+/* Zustand nie nur über Farbe: Ignoriertes steht kursiv mit Zusatz, Gesperrtes trägt das Schloss. */
+.db-reihe.ignoriert .db-name { font-style: italic; color: var(--leise); }
+.db-zusatz { font-size: 0.8em; color: var(--leise); border: 1px solid var(--kante); padding: 0 0.3em; }
+.db-reihe.gesperrt .db-name, .db-treffer.gesperrt .db-name { color: var(--leise); text-decoration: line-through; }
+.db-wo { overflow: hidden; text-overflow: ellipsis; font-size: 0.85em; margin-left: auto; padding-left: 0.6em; }
+.db-hinweis { padding: 0.2em var(--space-2) 0.2em calc(var(--space-2) + (var(--tiefe, 1) - 1) * 1.1em + 1.4em); font-size: 0.87em; }
+.db-fuss { padding: var(--space-1) var(--space-2); font-size: 0.82em; border-top: var(--db-linie) solid var(--kante); min-height: 1.8em; }
+.db-fuss:empty { display: none; }
+
+/* Namensfeld, Ziel beim Ziehen, Menü */
+.db-eingabe { cursor: default; }
+.db-eingabe:hover { background: none; }
+.db-namensfeld { flex: 1; min-width: 0; min-height: 1.6em; padding: 0 0.3em; font-size: inherit; }
+.db-reihe.ziel { background: var(--wahl); outline: var(--db-linie) dashed var(--akzent); outline-offset: -2px; }
+.db-liste.ziel { outline: var(--db-linie) dashed var(--akzent); outline-offset: -4px; }
+.db-menue { position: fixed; z-index: 20; display: flex; flex-direction: column; min-width: 13em; max-width: 90vw; padding: var(--space-1) 0; background: var(--flaeche-ueber, var(--flaeche-hoch)); border: var(--db-linie) solid var(--kante-stark); }
+.db-punkt { display: flex; align-items: center; gap: 0.6em; padding: 0.35em var(--space-3); font: inherit; font-size: 0.93em; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; white-space: nowrap; }
+.db-punkt:hover:not(:disabled) { background: var(--flaeche-hoch); }
+.db-punkt:focus-visible { background: var(--wahl); outline: var(--db-linie) solid var(--focus); outline-offset: -2px; }
+.db-punkt:disabled { color: var(--leise); text-decoration: line-through; cursor: default; }
+.db-trenner { height: 0; margin: var(--space-1) 0; border-top: 1px solid var(--kante); }
+
+/* Inhalt */
+.db-inhalt { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.db-leiste { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); background: var(--flaeche); border-bottom: var(--db-linie) solid var(--kante-stark); }
+.db-pfad { display: flex; align-items: baseline; min-width: 6em; flex: 1 1 8em; overflow: hidden; font-family: var(--font-mono); font-size: 0.9em; white-space: nowrap; }
+.db-ordner { overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
+.db-dateiname { font-weight: 700; flex: none; }
+.db-marke { flex: none; padding: 0 0.4em; font-family: var(--font-text); font-size: 0.9em; border: var(--db-linie) solid var(--warning-ink, var(--akzent)); }
+.db-angaben { font-size: 0.85em; white-space: nowrap; }
+.db-knoepfe { display: flex; flex-wrap: wrap; gap: var(--space-1); align-items: center; }
+.db-band { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); background: var(--flaeche-hoch); border-bottom: var(--db-linie) solid var(--warning-ink, var(--kante-stark)); }
+.db-bandtext { flex: 1 1 16em; }
+.db-flaeche { flex: 1; min-height: 0; overflow: auto; outline: none; }
+.db-flaeche.fest { overflow: hidden; display: flex; flex-direction: column; }
+.db-rand { padding: var(--space-3) var(--space-4); }
+.db-mehr { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-4) var(--space-6); font-size: 0.9em; }
+.db-leerstand { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-1); min-height: 60%; padding: var(--space-8); text-align: center; }
+.db-leerstand .nc-icon { width: 2.4em; height: 2.4em; color: var(--leise); margin-bottom: var(--space-2); }
+.db-leerstand p { margin: 0; }
+.db-melder { position: fixed; right: var(--space-4); bottom: var(--space-4); max-width: 60%; padding: var(--space-2) var(--space-3); background: var(--flaeche-ueber, var(--flaeche-hoch)); border: var(--db-linie) solid var(--kante-stark); font-size: 0.9em; }
+.db-melder:not(.da) { display: none; }
+
+/* Quelltext */
+.db-code { min-width: max-content; padding: var(--space-2) 0 var(--space-6); font-family: var(--font-mono); font-size: 0.87em; line-height: 1.55; }
+.db-code.umbruch { min-width: 0; }
+.db-code { font-variant-ligatures: none; }
+.db-z { display: flex; padding-right: var(--space-4); white-space: pre; background: var(--grund); }
+.db-code.umbruch .db-z { white-space: pre-wrap; overflow-wrap: anywhere; }
+.db-z:hover { background: var(--flaeche); }
+.db-z.coop-blick { background: var(--wahl); outline-offset: -2px; }
+/* Die Nummer bleibt beim Rollen zur Seite stehen. */
+.db-nr { position: sticky; left: 0; background: inherit; flex: none; width: 4.2em; padding-right: 1em; text-align: right; color: var(--blass, var(--leise)); user-select: none; }
+.db-t { flex: 1; min-width: 0; }
+/* Die Stücke fangen keinen Klick: wer markiert, trifft die Zeile, und die Rückmeldung nennt Pfad und Zeile, nicht das Wort. */
+.db-t span { pointer-events: none; }
+.f-k { color: var(--f-k); font-style: italic; }
+.f-s { color: var(--f-s); }
+.f-z { color: var(--f-z); }
+.f-w { color: var(--f-w); font-weight: 600; }
+
+/* Lesen, Tabelle */
+.db-lesen { padding-top: var(--space-6); }
+.db-tabelle { padding: 0 var(--space-3) var(--space-4); }
+.db-tabelle table { font-size: 0.9em; margin-top: 0; }
+.db-tabelle thead th { position: sticky; top: 0; z-index: 1; }
+
+/* Medien */
+.db-bild { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 70%; padding: var(--space-4); background: var(--wanne); border: 0; cursor: zoom-in; }
+.db-bild img { max-width: 100%; max-height: 80vh; object-fit: contain; }
+.db-bild.voll { display: block; overflow: auto; cursor: zoom-out; }
+.db-bild.voll img { max-width: none; max-height: none; }
+.db-bild:focus-visible { outline: var(--db-linie) solid var(--focus); outline-offset: -4px; }
+.db-medium { display: flex; align-items: center; justify-content: center; min-height: 60%; padding: var(--space-6); background: var(--wanne); }
+.db-medium video { max-width: 100%; max-height: 80vh; }
+.db-medium audio { width: min(100%, 36em); }
+.db-pdf { flex: 1; width: 100%; height: 100%; border: 0; background: var(--wanne); }
+
+/* Bearbeiten */
+.db-editor { flex: 1; min-height: 0; display: flex; background: var(--wanne); font-family: var(--font-mono); font-size: 0.87em; line-height: 1.55; }
+.db-nummern { flex: none; width: 4.2em; margin: 0; padding: var(--space-2) 1em var(--space-2) 0; overflow: hidden; text-align: right; color: var(--blass, var(--leise)); background: none; border: 0; box-shadow: none; font: inherit; user-select: none; }
+.db-feld { font-variant-ligatures: none; flex: 1; min-width: 0; margin: 0; padding: var(--space-2) var(--space-4) var(--space-2) 0; resize: none; border: 0; background: none; color: var(--text); font: inherit; white-space: pre; overflow: auto; tab-size: 2; }
+/* Mit Umbruch stimmen Zeilennummern neben einem Textfeld nicht mehr: sie bleiben dann weg. */
+.db-editor.umbruch .db-nummern { display: none; }
+.db-editor.umbruch .db-feld { white-space: pre-wrap; overflow-wrap: anywhere; padding-left: var(--space-4); }
+.db-feld:focus-visible { outline: var(--db-linie) solid var(--focus); outline-offset: -2px; }
+
+@media (forced-colors: active) {
+  .db-reihe.gewaehlt { outline: 2px solid Highlight; outline-offset: -2px; }
+}

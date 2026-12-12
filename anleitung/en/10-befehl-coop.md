@@ -10,7 +10,7 @@ A session operates the deck with `coop`. The command is on the path in every ses
 
 | Command | What happens on your side |
 |---|---|
-| `coop zeigen` | A tab opens on the right and jumps to the place named. |
+| `coop zeigen` | A tab opens on the right and jumps to the place named. With a file of the project the file browser opens, `--ref 12` jumps to the line. |
 | `coop hinweis` | A band appears above the view; the note is in the inbox. |
 | `coop frage` | A question with options is in the inbox. With `--warten` the session waits for your answer. |
 | `coop bild` | The session sees a view as a picture before showing it to you. |

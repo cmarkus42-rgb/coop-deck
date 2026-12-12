@@ -11,6 +11,7 @@ import { execFile, spawn, type ChildProcess } from 'child_process'
 import { HOME, enhancedPath, sprachVorgabe } from './basis'
 import { findeProgramm, vorleser } from './plattform'
 import { t, sprache as anzeigesprache, type Schluessel } from '../texte'
+import { alsWav } from './zuhoeren'
 
 export interface SprachEinstellung {
   /** Whisper-Modell (`ggml-*.bin`). Leer: das erste unter `<Deck-Ordner>/modelle/`. */
@@ -29,11 +30,17 @@ export interface SprachEinstellung {
   bruecke?: string
   /** Taste der Fernbedienung → Aktion des Decks. */
   tasten?: Record<string, string>
+  /** Kurzbefehle ohne Rufwort („senden“, „löschen“ …). Fehlt die Angabe, gelten sie. */
+  kurzbefehle?: boolean
+  /** Zuhören: jeden Satz an eine Session gleich abschicken statt nur eintippen. */
+  selbstSenden?: boolean
 }
 
 /** Was eine Taste der Fernbedienung oder ein Sprachbefehl im Deck auslösen kann: Kennung → Schlüssel der Beschreibung. */
 export const AKTIONEN = {
   diktat: 'aktion.diktat',
+  zuhoeren: 'aktion.zuhoeren',
+  anheften: 'aktion.anheften',
   senden: 'aktion.senden',
   abbrechen: 'aktion.abbrechen',
   'session-vor': 'aktion.session-vor',
@@ -42,6 +49,12 @@ export const AKTIONEN = {
   'reiter-zurueck': 'aktion.reiter-zurueck',
   hoch: 'aktion.hoch',
   runter: 'aktion.runter',
+  'ganz-hoch': 'aktion.ganz-hoch',
+  'ganz-runter': 'aktion.ganz-runter',
+  'neue-zeile': 'aktion.neue-zeile',
+  kopieren: 'aktion.kopieren',
+  einfuegen: 'aktion.einfuegen',
+  stille: 'aktion.stille',
   eingang: 'aktion.eingang',
 } satisfies Record<string, Schluessel>
 
@@ -115,24 +128,49 @@ const lauf = (bin: string, args: string[], eingabe?: Buffer, frist = 120000) => 
 
 /** Was Whisper ausgibt, wenn niemand spricht, ist kein Text. */
 export function saeubern(roh: string): string {
-  return roh.split('\n').map((z) => z.trim()).filter((z) => z && !/^[\[(].*[\])]$/.test(z)).join(' ').replace(/\s+/g, ' ').trim()
+  // Steuerzeichen und unsichtbare Richtungszeichen gehören nicht in eine Eingabe, die in ein Terminal getippt wird.
+  return roh.split('\n').map((z) => z.trim()).filter((z) => z && !/^[\[(].*[\])]$/.test(z)).join(' ').replace(/[\u0000-\u001f\u007f\u200e\u200f]/g, ' ').replace(/\s+/g, ' ').trim()
 }
 
-/** Aufnahme (beliebiges Format, das ffmpeg liest) → Text. Die Dateien dazu liegen kurz im Laufordner und verschwinden wieder. */
-export async function erkennen(audio: Buffer, e: SprachEinstellung): Promise<string> {
+/**
+ * Wörter, die Whisper bei Rauschen und Stille erfindet (Abspänne aus seinen Trainingsdaten) oder endlos wiederholt.
+ * Nur für Zuhören: dort kommt jedes Geräusch an. Wer ein Diktat auslöst, hat etwas gesagt, auch wenn es „Vielen Dank“ ist.
+ * Liste aus einem anderen Projekt desselben Autors.
+ */
+export function ohneGeraeusch(text: string): string {
+  const s = text.replace(/\[.*?\]|\(.*?\)|♪[^♪]*♪?/g, ' ').replace(/\s+/g, ' ').trim()
+  const kern = s.toLowerCase().replace(/[\s.,!?…–—-]+$/u, '')
+  if (kern.length < 2) return ''
+  if (/^(musik|gesang|music|singing|untertitel( (von|im auftrag|der amara).*)?|subtitles( by.*)?|vielen dank|thank you|thanks for watching|danke f(ü|ue)rs zuschauen|mou|swr( 20\d\d)?|zdf|ard|verwendet)$/u.test(kern)) return ''
+  if (/^([\p{L}\p{N}]+)(?:[\s,.;-]+\1){2,}$/iu.test(kern)) return ''
+  return s
+}
+
+/** Ein kurzer Laufordner für eine Tondatei; er verschwindet, sobald der Text da ist. */
+async function mitWav(fuelle: (wav: string) => Promise<void>, e: SprachEinstellung): Promise<string> {
   const l = lage(e)
   if (!l.erkennung) throw new Error(l.fehlt.join(' '))
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'coopdeck-ton-'))
   const wav = path.join(dir, 'ton.wav')
   try {
-    await lauf(finde('ffmpeg')!, ['-hide_banner', '-loglevel', 'error', '-i', 'pipe:0', '-ar', '16000', '-ac', '1', '-c:a', 'pcm_s16le', '-y', wav], audio, 30000)
+    await fuelle(wav)
     // Ohne eigene Angabe wird in der Sprache des Systems erkannt, nicht in der der Oberfläche: wer das Deck englisch
-    // benutzt und deutsch spricht, bekäme sein Diktat sonst übersetzt. Der Hinweis nennt Whisper das Rufwort der Sprachbefehle.
+    // benutzt und deutsch spricht, bekäme sein Diktat sonst übersetzt. Der Hinweis nennt Whisper Rufwort und Befehle.
     const sprache = /^[a-z]{2,3}$/.test(e.sprache ?? '') ? e.sprache! : sprachVorgabe()
     return saeubern(await lauf(finde('whisper-cli')!, ['-m', l.modell!, '-l', sprache, '-nt', '-np', '--prompt', t('voice.rufworte'), '-f', wav]))
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
+}
+
+/** Aufnahme (beliebiges Format, das ffmpeg liest) → Text. */
+export function erkennen(audio: Buffer, e: SprachEinstellung): Promise<string> {
+  return mitWav(async (wav) => { await lauf(finde('ffmpeg')!, ['-hide_banner', '-loglevel', 'error', '-i', 'pipe:0', '-ar', '16000', '-ac', '1', '-c:a', 'pcm_s16le', '-y', wav], audio, 30000) }, e)
+}
+
+/** Ein Satz aus dem Zuhören-Modus (16 kHz, mono) → Text. Geräusche, aus denen Whisper Wörter macht, ergeben nichts. */
+export async function erkennenSatz(ton: Float32Array, e: SprachEinstellung): Promise<string> {
+  return ohneGeraeusch(await mitWav((wav) => fs.promises.writeFile(wav, alsWav(ton)), e))
 }
 
 /**
@@ -156,6 +194,14 @@ export async function erkennenDatei(datei: string, e: SprachEinstellung): Promis
 }
 
 let spricht: ChildProcess | null = null
+let zuletztLaut = 0
+/** So lange nach dem Ende gilt die Stimme noch als hörbar: Lautsprecher und Mikrofon hinken nach. */
+const NACHHALL_MS = 600
+function verstummt(kind: ChildProcess): void {
+  if (spricht !== kind) return
+  spricht = null
+  zuletztLaut = Date.now()
+}
 
 /** Vorlesen (VO-05). Ein neuer Text unterbricht den laufenden. Der Text geht als Argument, nie durch eine Shell. */
 export function sprechen(text: string, e: SprachEinstellung): boolean {
@@ -170,9 +216,11 @@ export function sprechen(text: string, e: SprachEinstellung): boolean {
   // `say` kennt keinen Schalter für die Lautstärke, aber eine Anweisung im Text; espeak nimmt sie als Amplitude.
   const istSay = path.basename(programm.datei) === 'say'
   const argumente = istSay || laut === 1 ? programm.argumente : [...programm.argumente, '-a', String(Math.round(laut * 100))]
-  spricht = spawn(programm.datei, [...argumente, '--', istSay && laut !== 1 ? `[[volm ${laut.toFixed(2)}]] ${sauber}` : sauber], { stdio: 'ignore' })
-  spricht.on('exit', () => { spricht = null })
-  spricht.on('error', () => { spricht = null })
+  const kind = spawn(programm.datei, [...argumente, '--', istSay && laut !== 1 ? `[[volm ${laut.toFixed(2)}]] ${sauber}` : sauber], { stdio: 'ignore' })
+  spricht = kind
+  // Nur die eigene Ansage abmelden: das Ende einer abgebrochenen käme sonst, während die nächste schon spricht.
+  kind.on('exit', () => verstummt(kind))
+  kind.on('error', () => verstummt(kind))
   return true
 }
 
@@ -248,47 +296,116 @@ function sprechenMitPiper(text: string, programm: string, stimme: string, laut =
   spricht = piper
   piper.stdin?.on('error', () => undefined)
   piper.stdin?.end(aussprache(stimme)(text) + '\n')
-  piper.on('error', () => { if (spricht === piper) spricht = null; weg() })
+  piper.on('error', () => { verstummt(piper); weg() })
   piper.on('exit', (code) => {
     // Inzwischen unterbrochen oder gescheitert: nichts abspielen.
-    if (spricht !== piper || code !== 0 || !fs.existsSync(wav)) { if (spricht === piper) spricht = null; return weg() }
+    if (spricht !== piper || code !== 0 || !fs.existsSync(wav)) { verstummt(piper); return weg() }
     const spiel = spawn(abspiel.datei, [...abspiel.argumente, wav], { stdio: 'ignore' })
     spricht = spiel
-    spiel.on('exit', () => { if (spricht === spiel) spricht = null; weg() })
-    spiel.on('error', () => { if (spricht === spiel) spricht = null; weg() })
+    spiel.on('exit', () => { verstummt(spiel); weg() })
+    spiel.on('error', () => { verstummt(spiel); weg() })
   })
   return true
 }
 
+/** Liest das Deck gerade vor (oder bereitet die Stimme dafür vor)? */
+export const liestVor = (): boolean => spricht !== null || Date.now() - zuletztLaut < NACHHALL_MS
+
 export function schweigen(): void {
+  if (spricht) zuletztLaut = Date.now()
   try { spricht?.kill() } catch { /* schon still */ }
   spricht = null
 }
 
+/** Kleingeschrieben, ohne Satzzeichen und doppelte Leerzeichen: so werden Äußerungen verglichen. */
+const schlicht = (s: string) => s.toLowerCase().replace(/[.,!?;:…–—'"„“”‚‘’»«()[\]{}]/g, ' ').replace(/\s+/g, ' ').trim()
+
+/**
+ * Kurzbefehle ohne Rufwort, nach cipher-mux-electron (MIT). Sie gelten nur, wenn sie die ganze Äußerung sind:
+ * „Den Knopf zum Löschen prüfen“ bleibt Text. Deutsche und englische Wörter gelten nebeneinander.
+ * Anders als im Mux fehlen „weiter“, „ende“, „anfang“ und „okay“: so antwortet man einer Session.
+ */
+export const KURZ: Record<string, string[]> = {
+  senden: ['senden', 'abschicken', 'absenden', 'bitte senden', 'bitte abschicken', 'bitte absenden', 'enter', 'send', 'submit'],
+  abbrechen: ['löschen', 'leeren', 'alles weg', 'eingabe löschen', 'eingabe leeren', 'clear', 'clear input'],
+  'neue-zeile': ['neue zeile', 'zeilenumbruch', 'new line', 'newline'],
+  kopieren: ['kopieren', 'copy'],
+  einfuegen: ['einfügen', 'einsetzen', 'paste'],
+  hoch: ['hoch', 'rauf', 'nach oben', 'scroll hoch', 'scroll up'],
+  runter: ['runter', 'nach unten', 'scroll runter', 'scroll down'],
+  'ganz-hoch': ['ganz hoch', 'ganz nach oben', 'scroll to top'],
+  'ganz-runter': ['ganz runter', 'ganz nach unten', 'scroll to bottom'],
+  'session-vor': ['nächste session', 'next session'],
+  'session-zurueck': ['vorige session', 'vorherige session', 'previous session'],
+  'reiter-vor': ['nächster reiter', 'next tab'],
+  'reiter-zurueck': ['voriger reiter', 'vorheriger reiter', 'previous tab'],
+  'haft-an': ['session anheften', 'pin session'],
+  'haft-aus': ['session lösen', 'unpin session'],
+  'zuhoeren-aus': ['mikrofon aus', 'zuhören aus', 'microphone off', 'stop listening'],
+}
+/** Beenden das Vorlesen. Nur während vorgelesen wird: sonst ist „Stopp“ eine Antwort an die Session. */
+const STILLE = ['stopp', 'stop', 'halt', 'still', 'ruhe', 'reicht', 'genug', 'danke reicht', 'okay danke', 'ok danke', 'aufhören', 'quiet', 'enough']
+
+export function kurzBefehl(text: string): { aktion: string } | null {
+  const s = schlicht(text)
+  // Ohne Leerzeichen verglichen: Whisper schreibt „Session an Heften“ und „Neuezeile“.
+  const eng = (x: string) => x.replace(/ /g, '')
+  const aktion = Object.keys(KURZ).find((k) => KURZ[k].some((x) => eng(x) === eng(s)))
+  return aktion ? { aktion } : null
+}
+
+export const istStille = (text: string): boolean => STILLE.includes(schlicht(text))
+
+/** `rufwort`: mit „Deck“ gesprochen, also bewusst an das Deck gerichtet. */
+export type Befehl = { aktion: string; name?: string; rufwort?: true }
+
+/** Was eine Äußerung bedeutet: ein Befehl mit Rufwort, ein Kurzbefehl (sofern eingeschaltet) oder null für Diktat. */
+export function befehlAus(text: string, e: SprachEinstellung): Befehl | null {
+  const mit = deckBefehl(text)
+  if (mit) return { ...mit, rufwort: true }
+  return e.kurzbefehle === false ? null : kurzBefehl(text)
+}
+
+/**
+ * Was ein beim Zuhören gesprochener Satz bedeutet. Las das Deck währenddessen vor, hat das Mikrofon die eigene
+ * Stimme mitgehört: dann zählt nur ein Wort, das das Vorlesen beendet, alles andere fällt weg.
+ */
+export function satzDeuten(text: string, gestoert: boolean, e: SprachEinstellung): { text: string; befehl: Befehl | null } {
+  if (gestoert) return { text: '', befehl: istStille(text) || deckBefehl(text)?.aktion === 'stille' ? { aktion: 'stille' } : null }
+  return { text, befehl: befehlAus(text, e) }
+}
+
 /**
  * Sprachbefehl für das Deck (VO-06). Er beginnt mit „Deck“, damit ein diktierter Satz
- * nicht versehentlich etwas auslöst. Alles andere ist Diktat.
+ * nicht versehentlich etwas auslöst. Alles andere ist Diktat oder ein Kurzbefehl.
  */
-export function deckBefehl(text: string): { aktion: string; name?: string } | null {
+export function deckBefehl(text: string): Befehl | null {
   // Whisper schreibt das Rufwort gelegentlich anders und setzt den Satz in Anführungszeichen.
   const m = /^[\s"„“»«']*(?:hey\s+)?(?:deck|dek|däck|dick)\b[\s,.:!]*(.*?)[\s"“”»«']*$/i.exec(text)
   if (!m) return null
   const t = m[1].toLowerCase().replace(/[.!?,]/g, ' ').replace(/\s+/g, ' ').trim()
   // Deutsche und englische Wörter gelten nebeneinander, gleich welche Sprache gewählt ist.
-  const projekt = /^(?:projekt|wechsle? zu(?:m projekt)?|öffne(?: das)? projekt|project|switch to(?: (?:the )?project)?|open(?: the)? project) (.+)$/.exec(t)
-  if (projekt) return { aktion: 'projekt', name: projekt[1].trim() }
   const vor = /nächste|weiter|vor\b|next|forward/
   const zurueck = /vorige|vorherige|zurück|previous|back\b/
   const reiter = /reiter|artefakt|artifact|tab/
+  const kurz = kurzBefehl(t)
+  if (kurz) return kurz
+  if (istStille(t)) return { aktion: 'stille' }
+  if (/^(zuhören|hör zu|hands.?free|listen)( an| ein| on)?$/.test(t)) return { aktion: 'zuhoeren-an' }
+  if (/^(hör auf( zuzuhören)?|zuhören aus|hands.?free off)$/.test(t)) return { aktion: 'zuhoeren-aus' }
+  if (/^(anheften|pin)$/.test(t)) return { aktion: 'haft-an' }
+  if (/^(lösen|loslösen|unpin)$/.test(t)) return { aktion: 'haft-aus' }
   if (/eingang|inbox/.test(t)) return { aktion: 'eingang' }
-  if (/^(senden|abschicken|schick(e)? (das )?ab|los|send( it)?|submit|go)$/.test(t)) return { aktion: 'senden' }
-  if (/^(abbrechen|verwerfen|lösch(e|en)?( das)?|cancel|discard|clear( that)?)$/.test(t)) return { aktion: 'abbrechen' }
+  if (/^(schick(e)? (das )?ab|los|send it|go)$/.test(t)) return { aktion: 'senden' }
+  if (/^(abbrechen|verwerfen|lösch(e|en)? das|lösche|cancel|discard|clear that)$/.test(t)) return { aktion: 'abbrechen' }
   if (t.includes('session') && vor.test(t)) return { aktion: 'session-vor' }
   if (t.includes('session') && zurueck.test(t)) return { aktion: 'session-zurueck' }
   if (reiter.test(t) && vor.test(t)) return { aktion: 'reiter-vor' }
   if (reiter.test(t) && zurueck.test(t)) return { aktion: 'reiter-zurueck' }
-  if (/^(hoch|nach oben|rauf|up|scroll up)$/.test(t)) return { aktion: 'hoch' }
-  if (/^(runter|nach unten|down|scroll down)$/.test(t)) return { aktion: 'runter' }
+  const session = /^(?:(?:wechsle? )?(?:zur )?session|switch to (?:the )?session|fokus(?: auf)?|focus(?: on)?) (.+)$/.exec(t)
+  if (session) return { aktion: 'session', name: session[1].trim() }
+  const projekt = /^(?:projekt|wechsle? zu(?:m projekt)?|öffne(?: das)? projekt|project|switch to(?: (?:the )?project)?|open(?: the)? project) (.+)$/.exec(t)
+  if (projekt) return { aktion: 'projekt', name: projekt[1].trim() }
   return { aktion: 'unbekannt', name: t }
 }
 

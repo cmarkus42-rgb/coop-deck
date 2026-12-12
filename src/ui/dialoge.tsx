@@ -4,6 +4,7 @@ import { ruf, type Artefakt, type Dienst, type ProjektMeta, type WeitererOrdner,
 import { SPRACHEN, setzeSprache, t, type Sprache } from '../texte'
 import { I } from './icon'
 import * as T from './terminal'
+import { themaAus, themen, type Gestaltung, type Palette, type Thema } from '../core/thema'
 
 interface HelferLage { an: boolean; jeLauf: number; lokal: { url: string; modell: string; schluesselDa: boolean }; gateway: { url: string; modell: string; schluesselDa: boolean }; zuletzt: { zeit: string; art?: 'lokal' | 'gateway'; modell?: string; saetze: number; ms: number } | null }
 interface Vorlage { id: string; name: string; zweck: string; git: boolean; artefakte: { typ: string; titel: string }[] }
@@ -27,8 +28,10 @@ interface Props {
   starte: (o: Record<string, unknown>) => Promise<void>
   fertig: (a?: Artefakt) => Promise<void>
   setZ: (z: Zustand) => void
-  thema: 'dunkel' | 'daemmer' | 'glut' | 'hell'
-  setThema: (t: 'dunkel' | 'daemmer' | 'glut' | 'hell') => void
+  thema: Thema
+  setThema: (t: Thema) => void
+  gestaltung: Gestaltung
+  setGestaltung: (g: Gestaltung) => void
   projektNeu: (p: Projekt) => Promise<void>
   /** Nach dem Wechsel der Anzeigesprache: offene Ansichten neu laden. */
   sprachwechsel: () => void
@@ -395,7 +398,7 @@ function Einstellungen(p: Props) {
   }
   const spracheSpeichern = async () => {
     const paare = Object.fromEntries(tasten.split('\n').map((z) => z.split('=').map((x) => x.trim())).filter((x) => x.length === 2 && x[0] && x[1]))
-    p.setZ({ ...p.z, kern: await ruf<Zustand['kern']>('spracheEinstellen', { modell, ausgabe, stimme, piper, lautstaerke: laut, bruecke, tasten: paare }) })
+    p.setZ({ ...p.z, kern: await ruf<Zustand['kern']>('spracheEinstellen', { ...(p.z.kern.sprache ?? {}), modell, ausgabe, stimme, piper, lautstaerke: laut, bruecke, tasten: paare }) })
     setLage(await ruf<SprachLage>('spracheLage'))
   }
   return (
@@ -421,16 +424,39 @@ function Einstellungen(p: Props) {
         <label>{t('ui.einst.name')}
           <input class="feld" value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} onChange={async () => p.setZ({ ...p.z, kern: await ruf<Zustand['kern']>('kernEinstellen', { name }) })} />
         </label>
-        <label>{t('ui.einst.thema')}
-          <select class="feld" value={p.thema} onChange={async (e) => {
-            const neu = (e.target as HTMLSelectElement).value as 'dunkel' | 'daemmer' | 'glut' | 'hell'
-            p.setThema(neu)
-            const einstellungen = await ruf<Zustand['einstellungen']>('einstellen', { thema: neu })
-            p.setZ({ ...p.z, einstellungen })
+        <div class="zeile">
+          <label>{t('ui.einst.gestaltung')}
+            <select class="feld" value={p.gestaltung} onChange={async (e) => {
+              const neu = (e.target as HTMLSelectElement).value as Gestaltung
+              // Ein Thema, das die neue Gestaltung nicht kennt (Dämmerung, Glut), wird ihr dunkles.
+              const thema = themaAus(neu, p.thema)
+              p.setGestaltung(neu); p.setThema(thema)
+              p.setZ({ ...p.z, einstellungen: await ruf<Zustand['einstellungen']>('einstellen', { gestaltung: neu, thema }) })
+            }}>
+              <option value="neoncipher">NeonCipher</option><option value="bluecollar">BlueCollar</option>
+            </select>
+          </label>
+          <label>{t('ui.einst.thema')}
+            <select class="feld" value={p.thema} onChange={async (e) => {
+              const neu = (e.target as HTMLSelectElement).value as Thema
+              p.setThema(neu)
+              p.setZ({ ...p.z, einstellungen: await ruf<Zustand['einstellungen']>('einstellen', { thema: neu }) })
+            }}>
+              {themen(p.gestaltung).map((th) => <option value={th}>{t(p.gestaltung === 'bluecollar' ? (th === 'hell' ? 'ui.thema.hell' : 'ui.thema.dunkel') : th === 'hell' ? 'ui.thema.tag' : th === 'daemmer' ? 'ui.thema.daemmer' : th === 'glut' ? 'ui.thema.glut' : 'ui.thema.nacht')}</option>)}
+            </select>
+          </label>
+        </div>
+        <span class="leise">{t('ui.einst.gestaltungHinweis')}</span>
+        <label>{t('ui.einst.terminalFarben')}
+          <select class="feld" value={p.z.einstellungen.terminalFarben} onChange={async (e) => {
+            const neu = (e.target as HTMLSelectElement).value as Palette
+            T.setzePalette(neu)
+            p.setZ({ ...p.z, einstellungen: await ruf<Zustand['einstellungen']>('einstellen', { terminalFarben: neu }) })
           }}>
-            <option value="dunkel">{t('ui.thema.nacht')}</option><option value="daemmer">{t('ui.thema.daemmer')}</option><option value="glut">{t('ui.thema.glut')}</option><option value="hell">{t('ui.thema.tag')}</option>
+            <option value="standard">{t('ui.einst.terminalFarben.standard')}</option><option value="farbsicher">{t('ui.einst.terminalFarben.farbsicher')}</option>
           </select>
         </label>
+        <span class="leise">{t('ui.einst.terminalFarbenHinweis')}</span>
         <label>{t('ui.einst.terminalSchrift', { n: schrift })}
           <input type="range" min={T.SCHRIFT_MIN} max={T.SCHRIFT_MAX} step={1} value={schrift} onInput={(e) => setSchrift(T.setzeSchrift(Number((e.target as HTMLInputElement).value)))}
             onChange={async () => p.setZ({ ...p.z, einstellungen: await ruf<Zustand['einstellungen']>('einstellen', { terminalSchrift: T.schriftGroesse() }) })} />
@@ -464,6 +490,9 @@ function Einstellungen(p: Props) {
         <label>{t('ui.einst.modell')}
           <input class="feld mono" value={modell} spellcheck={false} placeholder="~/…/ggml-small.bin" onInput={(e) => setModell((e.target as HTMLInputElement).value)} />
         </label>
+        {([['kurzbefehle', s0.kurzbefehle !== false, 'ui.einst.kurzbefehle'], ['selbstSenden', !!s0.selbstSenden, 'ui.einst.selbstSenden']] as const).map(([feld, an, text]) => (
+          <label class="haken"><input type="checkbox" checked={an} onChange={async (e) => p.setZ({ ...p.z, kern: await ruf<Zustand['kern']>('spracheEinstellen', { ...s0, [feld]: (e.target as HTMLInputElement).checked }) })} /><span>{t(text)}</span></label>
+        ))}
         <label class="haken"><input type="checkbox" checked={ausgabe} onChange={async (e) => {
           // Wirkt sofort wie die anderen Haken; übernimmt nur diesen Wert, nicht halb bearbeitete Felder darunter.
           const v = (e.target as HTMLInputElement).checked

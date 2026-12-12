@@ -87,7 +87,8 @@ export class Ablage<T extends object> {
 }
 
 /** Pfade, die nie ausgeliefert oder zitiert werden (SI-05). */
-const GESPERRT = [/(^|\/)\.ssh(\/|$)/, /(^|\/)\.[^/]*\.env$/, /(^|\/)\.env(\.[^/]*)?$/, /(^|\/)\.[^/]*(armed|secret|token|credential)[^/]*$/i, /(^|\/)\.(netrc|npmrc|pypirc)$/, /\.(pem|key|p12)$/i, /(^|\/)\.git(\/|$)/, /(^|\/)\.aws(\/|$)/, /(^|\/)\.gnupg(\/|$)/]
+// Dieselben Namen sperrt der Dateibrowser (src/core/dateien.ts); `.GIT` ist auf macOS `.git`.
+const GESPERRT = [/(^|\/)\.ssh(\/|$)/i, /(^|\/)\.[^/]*\.env$/, /(^|\/)\.env(\.[^/]*)?$/i, /(^|\/)\.[^/]*(armed|secret|token|credential)[^/]*$/i, /(^|\/)\.(netrc|npmrc|pypirc)$/, /\.(pem|key|p12)$/i, /(^|\/)\.git(\/|$)/i, /(^|\/)\.aws(\/|$)/, /(^|\/)\.gnupg(\/|$)/, /(^|\/)id_[a-z0-9]+(\.pub)?$/i, /(^|\/)(credentials?|secrets?)(\.(json|ya?ml|toml|ini|txt|env|xml|properties|conf|cfg|csv))?$/i, /\.(pfx|jks|keystore)$/i]
 
 export function istGesperrt(p: string): boolean {
   return GESPERRT.some((re) => re.test(p))

@@ -1,12 +1,14 @@
 /*
  * Coop Deck nach NeonCipher (V6, R-37). Die Oberfläche, die Typseiten und die Seite fürs Handy
  * benutzen eigene, kurze Namen; hier zeigen sie auf die Tokens von NeonCipher und auf nichts sonst.
- * Das Thema setzt `data-theme` (night | day) am Wurzelelement.
+ * Das Thema setzt `data-theme` am Wurzelelement: night, dusk, ember, day von NeonCipher, oder bc-night, bc-day
+ * der schlichten Gestaltung BlueCollar (bluecollar.css), die dieselben Token-Namen füllt.
  *
  * NeonCipher trennt Füllung und Schrift: `--akzent`, `--signal`, `--gelb`, `--rot` sind Schrift- und
  * Linienfarben (…-ink), `--neon…` die Füllungen, auf denen immer `--auf-neon` steht.
  */
 @import 'neoncipher/tokens.css';
+@import 'bluecollar.css';
 
 :root {
   --grund: var(--ground);
@@ -37,3 +39,27 @@
 /* Day: Neon hält auf Papier keinen Kontrast; jede Füllung steht in einer Tintenkante (NeonCipher, Farbe). */
 [data-theme='day'] { color-scheme: light; --neon-kante: var(--line-strong); }
 [data-theme='dusk'], [data-theme='ember'] { color-scheme: dark; --neon-kante: var(--cyan); }
+[data-theme='bc-night'] { color-scheme: dark; --neon-kante: var(--line-strong); }
+[data-theme='bc-day'] { color-scheme: light; --neon-kante: var(--line-strong); }
+
+/*
+ * Terminalfarben „farbsicher“ (R-54, aus dem Local Deck): Rot Richtung Orange, Grün Richtung Blaugrün, deutlich
+ * verschieden hell, damit beide bei Rot-Grün-Schwäche auseinanderzuhalten sind. Gilt in jeder Gestaltung; was hier
+ * nicht steht, bleibt aus der Standardpalette. test/farben.test.ts rechnet Kontrast und Unterscheidbarkeit nach.
+ */
+:root, [data-theme='night'], [data-theme='dusk'], [data-theme='ember'], [data-theme='bc-night'] {
+  --ansi-sicher-red: #f0764a;
+  --ansi-sicher-green: #7ee0d2;
+  --ansi-sicher-yellow: #f2dc78;
+  --ansi-sicher-cyan: #8fc3f0;
+  --ansi-sicher-bright-red: #ff9f7a;
+  --ansi-sicher-bright-green: #b4f2e9;
+}
+[data-theme='day'], [data-theme='bc-day'] {
+  --ansi-sicher-red: #7a1d00;
+  --ansi-sicher-green: #00735f;
+  --ansi-sicher-yellow: #7a6100;
+  --ansi-sicher-cyan: #005a87;
+  --ansi-sicher-bright-red: #962b00;
+  --ansi-sicher-bright-green: #007866;
+}

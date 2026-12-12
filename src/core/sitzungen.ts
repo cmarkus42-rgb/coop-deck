@@ -10,7 +10,21 @@ import { claudeSettings, codexHookArgs, codexVertrauen, opencodePlugin, piErweit
 import { anmeldeShell, findeProgramm } from './plattform'
 import { t, sprache } from '../texte'
 
+/**
+ * Tasten, mit denen ein Mensch eine Freigabefrage beantwortet. Pfeile, Maus und getippter Text zählen nicht.
+ * opencode sagt selbst, wann eine Frage beantwortet ist: dort zählt keine Taste.
+ */
+const antwortet = (cli: CliId | null | undefined, data: string): boolean =>
+  cli === 'opencode' ? false : (cli === 'codex' ? /^[\r\x1b\x03yapnd1-9]$/ : /^[\r\x1b\x031-9]$/).test(data)
+/** Bild auf, Bild ab, ganz nach oben, ganz nach unten. */
+const BLAETTERN = /^\x1b\[(5~|6~|1;5H|1;5F)$/
+
 export type Zustand = 'arbeitet' | 'ruhig' | 'wartet' | 'beendet'
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** Der Name, den ein Reiter von Claude Code beim Start bekommt, solange niemand einen besseren nennt. */
+const STARTNAME = /^Claude Code \d+$/
 
 export interface Sitzung {
   id: string
@@ -36,6 +50,11 @@ export interface Sitzung {
   zustand: Zustand
   /** Etwas wartet auf den Menschen am Deck: die Session ist fertig oder braucht Eingabe (CP-05). */
   achtung?: 'fertig' | 'wartet'
+  /**
+   * Auf so viele Freigaben wartet die CLI. Anders als `achtung` verschwindet das nicht, weil jemand den Reiter ansieht oder
+   * blättert, sondern erst mit einer Antwort an der Tastatur oder wenn die CLI weitermacht. Daran hängt die Sperre für Sprache.
+   */
+  freigabe?: number
   ergebnis?: string
   /** Ohne Rückfragen gestartet: die CLI führt Werkzeuge aus, ohne um Freigabe zu bitten. */
   frei?: boolean
@@ -50,7 +69,7 @@ interface Laufzeit {
   hookArbeitet: boolean
   hookBekannt: boolean
   arbeitetSeit: number
-  schlange: { text: string; kennung?: string }[]
+  schlange: { text: string; kennung?: string; getippt?: boolean }[]
   stelltZu: boolean
 }
 
@@ -243,6 +262,7 @@ export class Sitzungen extends EventEmitter {
         l.client = null
         s.zustand = 'beendet'
         s.achtung = undefined
+        s.freigabe = undefined
         this.speichern(s)
       },
     })
@@ -350,8 +370,34 @@ export class Sitzungen extends EventEmitter {
     if (!l?.client?.alive) return
     l.letzteEingabe = Date.now()
     const s = this.get(sid)
-    if (s?.achtung) { s.achtung = undefined; this.speichern(s) }
+    // Blättern ist keine Antwort: die Session wartet danach immer noch.
+    if (s?.achtung && !BLAETTERN.test(data)) { s.achtung = undefined; this.speichern(s) }
+    if (s?.freigabe && antwortet(s.cli, data)) { s.freigabe = s.freigabe - 1 || undefined; this.speichern(s) }
     void l.client.sendText(data)
+  }
+
+  /**
+   * Eingabe aus dem Zuhören. Das Mikrofon ist dabei dauernd offen, deshalb entscheidet der Kern, der jede Session kennt:
+   * unbekannte, beendete und auf eine Freigabe wartende Sessions bekommen nichts (`trotzdem` für Befehle mit Rufwort).
+   * Leere Daten fragen nur, ob die Session gerade annimmt. `absenden` schickt nach, sofern sie dann immer noch annimmt.
+   */
+  async sprachEingabe(sid: string, data: string, o: { absenden?: boolean; trotzdem?: boolean } = {}): Promise<'ok' | 'freigabe' | 'beendet' | 'shell'> {
+    const lage = () => {
+      const s = this.get(sid)
+      if (!s || s.zustand === 'beendet' || !this.lauf.get(sid)?.client?.alive) return 'beendet' as const
+      return s.freigabe && !o.trotzdem ? 'freigabe' as const : 'ok' as const
+    }
+    const vorher = lage()
+    if (vorher !== 'ok') return vorher
+    // In einer Shell wäre der Umbruch ein Abschicken.
+    if (data === '\n' && this.get(sid)!.art === 'terminal') return 'shell'
+    if (data) this.eingabe(sid, data)
+    if (!o.absenden) return 'ok'
+    // Getrennt vom Text: in einem Zug gilt beides der CLI als eingefügt, und die Eingabe bleibt stehen.
+    await new Promise((r) => setTimeout(r, 250))
+    const nachher = lage()
+    if (nachher === 'ok') this.eingabe(sid, '\r')
+    return nachher
   }
 
   async beenden(sid: string): Promise<void> {
@@ -360,6 +406,7 @@ export class Sitzungen extends EventEmitter {
     await killSession(s.tmux)
     s.zustand = 'beendet'
     s.achtung = undefined
+    s.freigabe = undefined
     this.speichern(s)
   }
 
@@ -380,10 +427,51 @@ export class Sitzungen extends EventEmitter {
   }
 
   /**
+   * Was Claude Code dem Hook über sich mitgibt: welches Gespräch läuft und wie es heißt
+   * (`session_id`, `session_title` auf stdin, gemessen an 2.1.337). Mit `/resume` oder `/clear`
+   * wechselt die CLI das Gespräch, ohne dass das Deck es sonst erführe: dann gilt die neue
+   * Kennung, damit „Fortsetzen“ dieses Gespräch aufnimmt und nicht das leere vom Start.
+   * Heißt die CLI anders, als das Deck ihr zuletzt gesagt hat (fortgesetztes Gespräch,
+   * `/rename` von Hand), und hat sich der Reiter seither nicht geändert, übernimmt der
+   * Reiter den Namen der CLI. Sonst nennt `titelFuerCli` ihr den des Reiters.
+   */
+  cliAbgleich(sid: string, cli: { sessionId?: string; titel?: string }): void {
+    const s = this.get(sid)
+    if (!s || s.cli !== 'claude') return
+    let geaendert = false
+    // Die Kennung landet beim Fortsetzen hinter `--resume` in der Befehlszeile: nur eine UUID, nie etwas, das als Option gelesen würde.
+    if (cli.sessionId && UUID.test(cli.sessionId) && cli.sessionId !== s.cliSessionId) {
+      s.cliSessionId = cli.sessionId
+      // Nennt die CLI keinen Namen, ist der alte Abgleich hinfällig: der Reiter wird ihr neu genannt.
+      if (cli.titel === undefined) s.cliTitel = undefined
+      geaendert = true
+    }
+    if (cli.titel !== undefined && cli.titel !== s.cliTitel) {
+      const ist = kurz(cli.titel, 40)
+      // Übernommen gilt der Name als abgeglichen, auch wenn die CLI ihn ungekürzt führt.
+      const [titel, cliTitel] = ist && !s.titelFest && s.titel === s.cliTitel ? [ist, ist] : [s.titel, cli.titel]
+      if (titel !== s.titel || cliTitel !== s.cliTitel) {
+        Object.assign(s, { titel, cliTitel })
+        geaendert = true
+      }
+    }
+    // Auch das Gespräch trägt nur eine Nummer (älter als dieser Abgleich): dann gilt der Name,
+    // unter dem das Deck es früher geführt hat. `titelFuerCli` nennt ihn danach der CLI.
+    if (!s.titelFest && STARTNAME.test(s.titel)) {
+      const frueher = Object.values(this.reg.get().sitzungen)
+        .filter((x) => x.id !== s.id && x.cli === 'claude' && x.cliSessionId === s.cliSessionId && !STARTNAME.test(x.titel))
+        .sort((a, b) => b.aktiv - a.aktiv)[0]
+      if (frueher) { s.titel = frueher.titel; geaendert = true }
+    }
+    if (geaendert) this.speichern(s)
+  }
+
+  /**
    * Der Name des Reiters, wenn die CLI ihn noch nicht kennt, sonst null. Claude Code führt
    * einen eigenen Namen je Session (Eingabezeile, Liste von `/resume`); ohne Abgleich bliebe
    * dort der Name vom Start stehen, während der Reiter längst das Thema trägt. Gemessen an
-   * 2.1.334: der Hook `UserPromptSubmit` darf ihn mit `sessionTitle` setzen. Nur bei
+   * 2.1.334: der Hook `UserPromptSubmit` darf ihn mit `sessionTitle` setzen,
+   * an 2.1.346 auch `SessionStart`. Nur bei
    * Änderung, damit ein `/rename` von Hand in der CLI stehen bleibt.
    */
   titelFuerCli(sid: string): string | null {
@@ -400,28 +488,33 @@ export class Sitzungen extends EventEmitter {
     const l = this.lauf.get(sid)
     if (!s || !l || s.zustand === 'beendet') return
     const vorher = s.achtung
+    const freigabe = s.freigabe
+    const bekannt = l.hookBekannt
     l.hookBekannt = true
+    // Bei Claude Code kann das Gespräch enden, während eine Unteraufgabe noch fragt: dort zählen nur Antworten.
+    if (was === 'unterbrochen' || ((was === 'arbeitet' || was === 'ruhig') && s.cli !== 'claude')) s.freigabe = undefined
     if (was === 'arbeitet') { l.hookArbeitet = true; s.achtung = undefined }
     // Der Mensch hat selbst abgebrochen: Ruhe, aber nichts, was auf ihn wartet.
     if (was === 'unterbrochen') { l.hookArbeitet = false; s.achtung = undefined }
     // Eindeutig „braucht Freigabe“ (Codex, opencode): gilt auch, wenn das Deck den Anfang des Zugs nicht gesehen hat.
-    if (was === 'freigabe') { l.hookArbeitet = true; s.achtung = 'wartet' }
+    if (was === 'freigabe') { l.hookArbeitet = true; s.achtung = 'wartet'; s.freigabe = Number(s.freigabe ?? 0) + 1 }
     if (was === 'ruhig') {
       l.hookArbeitet = false
       if (s.zustand === 'arbeitet' || s.zustand === 'wartet') s.achtung = 'fertig'
     }
-    // Claude Code meldet auch bloßes Warten nach einer Minute. Nur mitten in der Arbeit
-    // heißt die Meldung „braucht Freigabe“; danach bleibt es bei „fertig“.
-    if (was === 'wartet' && l.hookArbeitet) s.achtung = 'wartet'
+    // Erinnerung an eine offene Frage. Sessions mit Einstellungen von früher melden so auch bloßes Warten, deshalb gilt es
+    // nur mitten in der Arbeit oder wenn das Deck neu gestartet ist und den Stand nicht kennt: dann lieber gesperrt.
+    if (was === 'wartet' && (l.hookArbeitet || !bekannt)) { s.achtung = 'wartet'; s.freigabe ||= 1 }
     const zustand = s.zustand
     this.neuBewerten(s, l)
     // Ändert sich nur, was auf den Menschen wartet, erfährt es der Eingang trotzdem.
-    if (s.achtung !== vorher && s.zustand === zustand) this.speichern(s)
+    if ((s.achtung !== vorher || s.freigabe !== freigabe) && s.zustand === zustand) this.speichern(s)
   }
 
   /**
    * Auftrag in die Schlange legen (E6). Zugestellt wird, wenn die Session auf
-   * Eingabe wartet; `sofort` umgeht das.
+   * Eingabe wartet; `sofort` umgeht das. Eine offene Freigabefrage umgeht nichts:
+   * die Eingabetaste nach dem Text würde sie bestätigen.
    */
   zustellen(sid: string, text: string, kennung?: string, sofort = false): void {
     const s = this.get(sid)
@@ -437,6 +530,7 @@ export class Sitzungen extends EventEmitter {
   jetztZustellen(sid: string): void {
     const s = this.get(sid)
     const l = this.lauf.get(sid)
+    if (s?.freigabe) throw new Error(t('fehler.freigabeOffen', { titel: s.titel }))
     if (s && l) void this.pumpen(s, l, true)
   }
 
@@ -446,13 +540,17 @@ export class Sitzungen extends EventEmitter {
   }
 
   private async pumpen(s: Sitzung, l: Laufzeit, erzwingen = false): Promise<void> {
-    if (l.stelltZu || !l.schlange.length || !l.client?.alive) return
+    if (l.stelltZu || s.freigabe || !l.schlange.length || !l.client?.alive) return
     if (!erzwingen && !this.bereit(l)) return
     l.stelltZu = true
     try {
-      const n = l.schlange.shift()!
-      await l.client.sendText(n.text)
+      const n = l.schlange[0]
+      if (!n.getippt) await l.client.sendText(n.text)
+      n.getippt = true
       await new Promise((r) => setTimeout(r, 250))
+      // Kam die Frage zwischen Text und Eingabetaste, bleibt der Auftrag vorn stehen; nach der Antwort fehlt nur noch die Taste.
+      if (s.freigabe || !l.client?.alive) return
+      l.schlange.shift()
       await l.client.sendKey('Enter')
       l.letzteAusgabe = Date.now()
       if (l.hookBekannt) l.hookArbeitet = true

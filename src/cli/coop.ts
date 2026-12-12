@@ -34,8 +34,36 @@ async function anKern(argv: string[]): Promise<{ code: number; aus: string; wart
   }
 }
 
+/**
+ * Ein Hook bekommt von der CLI auf stdin, wer sie gerade ist. Claude Code nennt Gespräch und
+ * Namen (`session_id`, `session_title`); das Deck gleicht damit ab (siehe `cliAbgleich`).
+ * Nicht jede CLI schließt stdin: nach kurzer Zeit geht es ohne weiter.
+ */
+async function hookAngaben(): Promise<string[]> {
+  if (process.stdin.isTTY) return []
+  const text = await new Promise<string>((fertig) => {
+    let roh = ''
+    const ende = () => { clearTimeout(uhr); process.stdin.pause(); fertig(roh) }
+    const uhr = setTimeout(ende, 300)
+    process.stdin.setEncoding('utf8')
+    process.stdin.on('data', (d: string) => { roh += d; if (roh.length > 1e6) ende() })
+    process.stdin.on('end', ende)
+    process.stdin.on('error', ende)
+  })
+  try {
+    const d = JSON.parse(text) as { session_id?: unknown; session_title?: unknown }
+    return [
+      ...(typeof d.session_id === 'string' && d.session_id ? [`--cli-session=${d.session_id}`] : []),
+      ...(typeof d.session_title === 'string' ? [`--cli-titel=${d.session_title}`] : []),
+    ]
+  } catch {
+    return []
+  }
+}
+
 async function main(): Promise<number> {
   const argv = process.argv.slice(2)
+  if (argv[0] === '_ereignis') argv.push(...await hookAngaben())
   // Dieselbe Sprache wie das Deck: es schreibt sie in die Verbindungsdatei.
   setzeSprache(readJson<{ sprache?: string } | null>(VERBINDUNG, null)?.sprache ?? sprachVorgabe())
   if (argv[0] === 'mcp') {

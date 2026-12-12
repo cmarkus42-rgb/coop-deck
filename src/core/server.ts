@@ -12,6 +12,7 @@ import type { Deck } from './deck'
 import * as rm from './roadmap'
 import * as wt from './weitere'
 import * as ds from './design'
+import * as dt from './dateien'
 import { metaRegeln } from './projekte'
 import { readJson, nutzer } from './basis'
 import { t, sprache, typTexte, gebiet } from '../texte'
@@ -144,7 +145,7 @@ async function handle(deck: Deck, sse: Map<string, Set<http.ServerResponse>>, re
     res.setHeader('access-control-allow-origin', '*')
     const rest = teile.slice(1).join('/')
     // Texte der Typseiten in der gewählten Sprache (UI-09); `coop.t` in `/lib/coop.js` liest sie.
-    if (rest === 'texte.js') return senden(res, 200, `window.COOP_TEXTE = ${JSON.stringify({ sprache: sprache(), gebiet: gebiet(), texte: typTexte(), dunkel: deck.dunkelThema }).replace(/</g, '\\u003c')};\n`, MIME['.js'])
+    if (rest === 'texte.js') return senden(res, 200, `window.COOP_TEXTE = ${JSON.stringify({ sprache: sprache(), gebiet: gebiet(), texte: typTexte(), dunkel: deck.dunkelThema, hell: deck.hellThema }).replace(/</g, '\\u003c')};\n`, MIME['.js'])
     if (rest === 'marked.js') return datei(res, path.join(APP_ROOT, 'node_modules', 'marked', 'lib', 'marked.umd.js'), '')
     if (teile[1] === 'fonts') {
       const name = path.basename(teile[2] ?? '')
@@ -235,6 +236,9 @@ async function handle(deck: Deck, sse: Map<string, Set<http.ServerResponse>>, re
     req.on('close', () => set.delete(res))
     return
   }
+
+  // Dateibrowser (R-47): eigener Baustein, hier nur eingehängt. Zugang und Herkunft sind oben geprüft.
+  if (art === 'dateien') return dt.anfrage(req, res, p.pfad, rest.join('/'), url)
 
   if (art === 'md' && methode === 'GET') {
     const rel = rest.join('/')

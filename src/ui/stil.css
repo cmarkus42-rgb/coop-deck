@@ -145,7 +145,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .reiter .art { font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.75; }
 .reiter .name { font: inherit; color: var(--ink); padding: 0 4px; min-width: 0; height: 22px; min-height: 0; }
 .reiter.aktiv .led { filter: none; }
-.reiterleiste .plus { margin: 0 0 var(--space-1) var(--space-1); flex: none; }
+.reiterleiste .plus, .reiterleiste .dateien { margin: 0 0 var(--space-1) var(--space-1); flex: none; }
 
 /* Inhalt: die Mulde, in der Terminal und Ansichten liegen. */
 .inhalt { flex: 1; min-height: 0; position: relative; background: var(--well); box-shadow: var(--sunk); }
@@ -383,3 +383,44 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* Eingang: das Antwortfeld bekommt eine eigene Zeile, die Tasten stehen darunter. */
 .posten .reihe { flex-wrap: wrap; }
 .posten .reihe .feld { flex: 1 1 100%; }
+
+/* --- BlueCollar: die schlichte Gestaltung im Fenster (R-54) -----------------------------
+   Flache Flächen statt Verläufe, Linien statt Lichtkanten, die Auswahl als Tönung mit Balken statt als Füllung.
+   Farben und Maße stehen in typen/_lib/bluecollar.css, die Bausteine am Ende von deck-bausteine.css. */
+html[data-theme^='bc-'] .kopf { background: var(--surface); box-shadow: none; }
+html[data-theme^='bc-'] .leiste { background: var(--surface); box-shadow: none; }
+html[data-theme^='bc-'] .projekt:hover { box-shadow: none; }
+html[data-theme^='bc-'] .projekt.aktiv { background: var(--cyan-wash); box-shadow: inset var(--stroke-xl) 0 0 var(--cyan); }
+html[data-theme^='bc-'] .projekt .sessions { border-color: var(--line-strong); color: var(--ink); border-radius: var(--radius-sm); }
+html[data-theme^='bc-'] .teiler, html[data-theme^='bc-'] .teiler:hover { background: var(--ground); border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
+html[data-theme^='bc-'] .teiler:hover { background: var(--cyan-wash); }
+html[data-theme^='bc-'] .reiterleiste { border-bottom-color: var(--line); }
+html[data-theme^='bc-'] .reiter { background: transparent; font-weight: 600; border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
+html[data-theme^='bc-'] .reiter:hover { background: var(--surface-overlay); color: var(--ink); }
+html[data-theme^='bc-'] .reiter.aktiv { background: var(--cyan-wash); color: var(--ink); box-shadow: inset 0 calc(-1 * var(--stroke-xl)) 0 var(--cyan); }
+html[data-theme^='bc-'] .reiter.aktiv .zu:hover { color: var(--danger-ink); }
+html[data-theme^='bc-'] .reiter.aktiv .frei-zeichen { color: var(--warning-ink); }
+html[data-theme^='bc-'] .werkzeugleiste { background: var(--surface); }
+html[data-theme^='bc-'] .band { background: var(--cyan-wash); border-bottom-color: var(--line); }
+html[data-theme^='bc-'] .band .wer { transform: none; border-radius: var(--radius-sm); }
+html[data-theme^='bc-'] .rueck { background: var(--surface); border-top-color: var(--line); box-shadow: none; }
+html[data-theme^='bc-'] .marke-zeile .nr { border-radius: var(--radius-sm); }
+html[data-theme^='bc-'] .fuss { box-shadow: none; }
+html[data-theme^='bc-'] :is(.dialog, .menue, .eingang, .palette) { --nc-face: var(--surface-raised); filter: drop-shadow(var(--lift)); }
+html[data-theme^='bc-'] :is(.dialog, .menue, .eingang, .palette)::before, html[data-theme^='bc-'] :is(.dialog, .menue, .eingang, .palette)::after { border-radius: var(--radius-md); }
+html[data-theme^='bc-'] .menue .punkt:hover { box-shadow: none; }
+html[data-theme^='bc-'] :is(.posten, .vorlage) { background: var(--surface); box-shadow: none; border: 1px solid var(--line); border-left: var(--stroke-xl) solid var(--line-strong); border-radius: var(--radius-sm); }
+html[data-theme^='bc-'] .vorlage:hover { transform: none; border-left-color: var(--cyan); }
+html[data-theme^='bc-'] .vorlage.an { background: var(--cyan-wash); border-left-color: var(--cyan); }
+html[data-theme^='bc-'] .posten .option.gewaehlt b { color: inherit; }
+html[data-theme^='bc-'] .meldung { box-shadow: var(--lift); border-radius: var(--radius-sm); }
+html[data-theme^='bc-'] .palette .punkt.gewaehlt { background: var(--cyan-wash); }
+html[data-theme^='bc-'] :where(.kopf, .werkzeugleiste, .fuss) .knopf:where(:not(.haupt, .mikro)):hover { --nc-side: transparent; }
+html[data-theme^='bc-'] :where(.dialog footer) .knopf:where(:not(.haupt, .gefahr)):hover { --nc-side: transparent; }
+
+/* Sprache: das Ziel steht neben dem Mikrofon, solange zugehört wird oder eine Session angeheftet ist. */
+.kopf .sprachziel .name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reiter .haft-zeichen { display: inline-flex; align-items: center; background: none; border: 0; padding: 0; cursor: pointer; color: var(--cyan-ink); }
+.reiter .haft-zeichen .nc-icon { width: 14px; height: 14px; }
+.reiter.aktiv .haft-zeichen { color: var(--on-neon); }
+html[data-theme^='bc-'] .reiter.aktiv .haft-zeichen { color: var(--cyan-ink); }

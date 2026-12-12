@@ -29,6 +29,7 @@ An opened repository can contain HTML you did not write. That is why there are t
 - Free artifacts, project files and the HTML of variants run sandboxed and cannot reach the interface.
 - Nothing a page sends is typed verbatim into a session. Pages only name what should happen; the deck composes the text itself.
 - The access for the phone is a separate, narrower level with its own key.
+- The file browser reads and writes only inside the project folder. It never serves `.git/` or files whose name suggests credentials; it typesets Markdown from the project without its HTML and shows SVG only as an image. The check looks at the name: a key in a file with a harmless name is shown.
 
 ## Sessions without confirmation prompts
 

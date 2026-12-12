@@ -41,6 +41,7 @@ export const de = {
   'briefing.rolle.schreiben': 'schreiben',
   'fehler.sitzungUnbekannt': 'Session unbekannt.',
   'fehler.sitzungLaeuftNicht': 'Die Session läuft nicht.',
+  'fehler.freigabeOffen': '„{titel}“ wartet auf deine Freigabe. Antworte zuerst im Terminal, der Auftrag geht danach hinaus. Ist dort nichts offen, genügt die Eingabetaste.',
   'fehler.methodeUnbekannt': 'Unbekannte Methode {name}',
   'ablage.unlesbar': '{datei} war nicht lesbar ({grund}); Kopie: {kopie}',
   'ablage.format': 'Format {ist}, erwartet {soll}',
@@ -126,6 +127,7 @@ export const de = {
   'review.befundOhneId': 'Ein Befund hat keine Kennung („id“).',
   'review.schwereFehlt': '{id}: Schwere „{schwere}“ gibt es nicht ({liste}).',
   'uebergabe.titel': 'Übergabe',
+  'artefakt.dateien': 'Dateien',
   'uebergabe.kopf': '{id} vom {datum}, von „{von}“',
   'uebergabe.stand': 'Stand: {stand}',
   'uebergabe.offen': 'Offen:',
@@ -137,7 +139,7 @@ export const de = {
   'briefing.zweck': 'Zweck dieser Session: {zweck}',
   'briefing.zusammenarbeit': '## Zusammenarbeit',
   'briefing.coop': 'Der Befehl `coop` verbindet dich mit dem Deck (`coop hilfe` zeigt alles):',
-  'briefing.zeigen': '- `coop zeigen <artefakt|datei|adresse> [--ref <bezug>]` — öffnet rechts einen Reiter und springt an die Stelle. Zeige Ergebnisse dort, statt sie im Terminal zu beschreiben.',
+  'briefing.zeigen': '- `coop zeigen <artefakt|datei|adresse> [--ref <bezug>]` — öffnet rechts einen Reiter und springt an die Stelle. Zeige Ergebnisse dort, statt sie im Terminal zu beschreiben. Dateien und Ordner öffnet der Dateibrowser; `--ref <zeile>` springt an die Zeile.',
   'briefing.hinweis': '- `coop hinweis "<text>" [--artefakt <id>] [--ref <bezug>]` — Meldung als Band im Artefaktfenster.',
   'briefing.frage': '- `coop frage "<titel>" --option "A::Kurztitel::Erläuterung" --option "B::…" [--warten]` — Entscheidung mit Optionen. Nutze das für echte Entscheidungen; mit `--warten` kommt die Antwort als Ausgabe zurück.',
   'briefing.bild': '- `coop bild <artefakt|adresse>` — rendert die Ansicht als PNG und nennt den Pfad. Sieh dir dein Ergebnis an, bevor du es zeigst.',
@@ -308,8 +310,8 @@ export const de = {
   'befehl.bildOhneFenster': 'Bilder gibt es nur, solange das Deck-Fenster läuft.',
   'befehl.bildWovon': 'Wovon? coop bild <artefakt|adresse>',
   'befehl.bildZeige': '--zeige kennt: {liste}',
-  'befehl.bildThema': '--thema kennt: night, dusk, ember, day',
-  'befehl.bildThemaSeite': '--thema kennt für eine Seite: night, dusk, ember (hell oder dunkel gibt das System vor)',
+  'befehl.bildThema': '--thema kennt: night, dusk, ember, day, bc-night, bc-day',
+  'befehl.bildThemaSeite': '--thema kennt für eine Seite: night, dusk, ember, bc-night (hell oder dunkel gibt das System vor)',
   'befehl.datei': 'Datei: {datei}',
   'befehl.vorgeschlagen': '{id}: „erledigt“ ist vorgeschlagen; {name} bestätigt in der Roadmap.',
   'befehl.status': '{id}: Status {status}.',
@@ -346,8 +348,8 @@ export const de = {
   coop inhalt [neu]                            Inhaltsverzeichnisse der Projektordner: Pfade, oder frisch erzeugen
   coop anfordern "<titel>" [--text "…"] [--art foto|ton|beides] [--warten]     Fotos oder Ton vom Handy
   coop anfrage liste | zeige <kennung> | erledigt <kennung>
-  coop bild <artefakt|datei|adresse> [--breite 1280] [--hoehe 900] [--thema night|dusk|ember]
-  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|ember|day]   das Deck selbst
+  coop bild <artefakt|datei|adresse> [--breite 1280] [--hoehe 900] [--thema night|dusk|ember|bc-night]
+  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|ember|day|bc-night|bc-day]   das Deck selbst
   coop roadmap liste | zeige <R-n> | status <R-n> <offen|in-arbeit|pruefen|erledigt|verworfen> [--notiz "…"]
   coop roadmap neu "<titel>" [--meilenstein <id>] [--beschreibung "…"] [--abnahme "…"]…
   coop roadmap notiz <R-n> "<text>"            (alle roadmap-Befehle: [--artefakt <id>])
@@ -438,6 +440,14 @@ Alles liegt als Datei im Projekt unter .coop/ und lässt sich auch direkt lesen 
 
   // --- Sprache und Fernbedienung
   'aktion.diktat': 'Diktat starten und beenden',
+  'aktion.zuhoeren': 'Zuhören an und aus',
+  'aktion.anheften': 'Session für Sprache anheften oder lösen',
+  'aktion.ganz-hoch': 'Ganz nach oben',
+  'aktion.ganz-runter': 'Ganz nach unten',
+  'aktion.neue-zeile': 'Neue Zeile in der Eingabe',
+  'aktion.kopieren': 'Auswahl kopieren',
+  'aktion.einfuegen': 'Zwischenablage einfügen',
+  'aktion.stille': 'Vorlesen beenden',
   'aktion.senden': 'Eingabe abschicken',
   'aktion.abbrechen': 'Eingabe leeren',
   'aktion.session-vor': 'Nächste Session',
@@ -457,7 +467,7 @@ Alles liegt als Datei im Projekt unter .coop/ und lässt sich auch direkt lesen 
   'voice.piperNichtGefunden': 'Das Programm piper ist nicht im Suchpfad. Trag seinen Pfad ein.',
   'voice.abspielerFehlt': 'Es fehlt ein Programm, das Ton abspielt (afplay, paplay, aplay oder ffplay).',
   'voice.probe': 'So klingt das Vorlesen im Coop Deck.',
-  'voice.rufworte': 'Coop Deck. Deck, Eingang öffnen. Deck, nächste Session.',
+  'voice.rufworte': 'Coop Deck. Deck, Eingang öffnen. Deck, nächste Session. Deck, Session anheften. Befehle: abschicken, senden, löschen, neue Zeile, stopp.',
   'voice.fernFehlt': 'Das Programm für die Fernbedienung gibt es nicht: {pfad}',
   'voice.fernFehler': 'Fernbedienung: {text}',
 
@@ -507,6 +517,7 @@ export const en: Record<keyof typeof de, string> = {
   'briefing.rolle.schreiben': 'write',
   'fehler.sitzungUnbekannt': 'Unknown session.',
   'fehler.sitzungLaeuftNicht': 'The session is not running.',
+  'fehler.freigabeOffen': '“{titel}” is waiting for your approval. Answer in the terminal first, the message goes out afterwards. If nothing is open there, pressing Enter is enough.',
   'fehler.methodeUnbekannt': 'Unknown method {name}',
   'ablage.unlesbar': '{datei} could not be read ({grund}); copy: {kopie}',
   'ablage.format': 'format {ist}, expected {soll}',
@@ -592,6 +603,7 @@ export const en: Record<keyof typeof de, string> = {
   'review.befundOhneId': 'A finding has no id (“id”).',
   'review.schwereFehlt': '{id}: there is no severity “{schwere}” ({liste}).',
   'uebergabe.titel': 'Handover',
+  'artefakt.dateien': 'Files',
   'uebergabe.kopf': '{id} of {datum}, from “{von}”',
   'uebergabe.stand': 'State: {stand}',
   'uebergabe.offen': 'Open:',
@@ -603,7 +615,7 @@ export const en: Record<keyof typeof de, string> = {
   'briefing.zweck': 'Purpose of this session: {zweck}',
   'briefing.zusammenarbeit': '## Working together',
   'briefing.coop': 'The command `coop` connects you to the deck (`coop hilfe` lists everything):',
-  'briefing.zeigen': '- `coop zeigen <artifact|file|url> [--ref <reference>]` — opens a tab on the right and jumps to the place. Show results there instead of describing them in the terminal.',
+  'briefing.zeigen': '- `coop zeigen <artifact|file|url> [--ref <reference>]` — opens a tab on the right and jumps to the place. Show results there instead of describing them in the terminal. Files and folders open in the file browser; `--ref <line>` jumps to the line.',
   'briefing.hinweis': '- `coop hinweis "<text>" [--artefakt <id>] [--ref <reference>]` — a note shown as a banner in the artifact pane.',
   'briefing.frage': '- `coop frage "<title>" --option "A::short title::explanation" --option "B::…" [--warten]` — a decision with options. Use it for real decisions; with `--warten` the answer comes back as output.',
   'briefing.bild': '- `coop bild <artifact|url>` — renders the view as a PNG and prints the path. Look at your result before you show it.',
@@ -774,8 +786,8 @@ export const en: Record<keyof typeof de, string> = {
   'befehl.bildOhneFenster': 'Images are only available while the deck window is running.',
   'befehl.bildWovon': 'Of what? coop bild <artifact|url>',
   'befehl.bildZeige': '--zeige knows: {liste}',
-  'befehl.bildThema': '--thema knows: night, dusk, ember, day',
-  'befehl.bildThemaSeite': '--thema knows for a page: night, dusk, ember (light or dark comes from the system)',
+  'befehl.bildThema': '--thema knows: night, dusk, ember, day, bc-night, bc-day',
+  'befehl.bildThemaSeite': '--thema knows for a page: night, dusk, ember, bc-night (light or dark comes from the system)',
   'befehl.datei': 'File: {datei}',
   'befehl.vorgeschlagen': '{id}: “erledigt” is proposed; {name} confirms it in the roadmap.',
   'befehl.status': '{id}: status {status}.',
@@ -812,8 +824,8 @@ export const en: Record<keyof typeof de, string> = {
   coop inhalt [neu]                            Tables of contents of the project folders: paths, or regenerate
   coop anfordern "<title>" [--text "…"] [--art foto|ton|beides] [--warten]     photos or audio from the phone
   coop anfrage liste | zeige <id> | erledigt <id>
-  coop bild <artifact|file|url> [--breite 1280] [--hoehe 900] [--thema night|dusk|ember]
-  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|ember|day]   the deck itself
+  coop bild <artifact|file|url> [--breite 1280] [--hoehe 900] [--thema night|dusk|ember|bc-night]
+  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|ember|day|bc-night|bc-day]   the deck itself
   coop roadmap liste | zeige <R-n> | status <R-n> <offen|in-arbeit|pruefen|erledigt|verworfen> [--notiz "…"]
   coop roadmap neu "<title>" [--meilenstein <id>] [--beschreibung "…"] [--abnahme "…"]…
   coop roadmap notiz <R-n> "<text>"            (all roadmap commands: [--artefakt <id>])
@@ -909,6 +921,14 @@ Everything is a file in the project under .coop/ and can also be read and writte
 
   // --- Voice and remote control
   'aktion.diktat': 'Start and stop dictation',
+  'aktion.zuhoeren': 'Listening on and off',
+  'aktion.anheften': 'Pin or unpin the session for voice',
+  'aktion.ganz-hoch': 'Scroll to the top',
+  'aktion.ganz-runter': 'Scroll to the bottom',
+  'aktion.neue-zeile': 'New line in the input',
+  'aktion.kopieren': 'Copy the selection',
+  'aktion.einfuegen': 'Paste the clipboard',
+  'aktion.stille': 'Stop reading aloud',
   'aktion.senden': 'Submit the input',
   'aktion.abbrechen': 'Clear the input',
   'aktion.session-vor': 'Next session',
@@ -928,7 +948,7 @@ Everything is a file in the project under .coop/ and can also be read and writte
   'voice.piperNichtGefunden': 'The program piper is not on your PATH. Enter its path.',
   'voice.abspielerFehlt': 'A program that plays audio is missing (afplay, paplay, aplay or ffplay).',
   'voice.probe': 'This is what reading aloud sounds like in the Coop Deck.',
-  'voice.rufworte': 'Coop Deck. Deck, open the inbox. Deck, next session.',
+  'voice.rufworte': 'Coop Deck. Deck, open the inbox. Deck, next session. Deck, pin session. Commands: submit, send, clear, new line, stop.',
   'voice.fernFehlt': 'The program for the remote control does not exist: {pfad}',
   'voice.fernFehler': 'Remote control: {text}',
 
