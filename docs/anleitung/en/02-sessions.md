@@ -34,6 +34,8 @@ What you send from the deck to a session (feedback, an answer) is typed when the
 
 The **×** on the tab ends the session after a confirmation. It stays in the register: via the **+** you find it under “Earlier sessions — resume” and resume it. With Claude Code it is exactly that session; the other CLIs pick up their last session in this directory. A terminal cannot be resumed.
 
+If the deck only loses its connection to a session that is still running, it reconnects by itself and fetches the screen afresh. A session counts as ended only when it has ended.
+
 ## What the session knows about the deck
 
 The briefing names the project sheet, the artifacts, the last handover and the `coop` command. The list of all commands is in [The coop command](10-befehl-coop.md). The deck does not write to `CLAUDE.md` or `AGENTS.md` of your project for this.

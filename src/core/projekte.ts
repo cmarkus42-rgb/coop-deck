@@ -3,7 +3,7 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import crypto from 'crypto'
-import { Ablage, HOME, TYPEN, ensureDir, readJson, writeJson, writeFileAtomic, innerhalb, nutzer } from './basis'
+import { Ablage, HOME, TYPEN, ensureDir, readJson, readJsonStreng, writeJson, writeFileAtomic, innerhalb, nutzer } from './basis'
 import { t, sprache, gebiet } from '../texte'
 
 export type CliId = 'claude' | 'codex' | 'opencode' | 'pi'
@@ -293,6 +293,8 @@ export class Projekte {
    */
   kennungFestschreiben(p: Projekt): void {
     if (!p.hatCoop) return
+    // Gerade unlesbar: dann ist offen, ob eine Kennung darin steht. Beim nächsten Öffnen wieder.
+    try { readJsonStreng(path.join(coopDir(p), 'project.json'), {}) } catch { return }
     const d = this.datei(p)
     if (!d.id) return this.dateiSchreiben(p, d)
     // Steht die eigene Kennung schon in der Datei (etwa von einem anderen Werkzeug geschrieben), gilt sie als festgeschrieben.
@@ -331,6 +333,8 @@ export class Projekte {
   /** Schreibt `.coop/project.json`, immer mit der Kennung des Projekts vorn. */
   dateiSchreiben(p: Projekt, d: ProjektDatei): void {
     const { format, id: _alt, ...rest } = d
+    // `d` stammt aus `datei()`; war die Datei dabei unlesbar, fehlen darin Dienste und Angaben. Dann nicht schreiben.
+    readJsonStreng(path.join(coopDir(p), 'project.json'), {})
     writeJson(path.join(coopDir(p), 'project.json'), { format, id: p.id, ...rest })
     const e = this.eintrag(p.id)
     if (e && !e.festgeschrieben) { e.festgeschrieben = true; this.reg.save() }

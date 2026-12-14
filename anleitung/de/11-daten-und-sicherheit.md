@@ -10,6 +10,8 @@
 
 Das Deck kopiert keine Projekte und schreibt nicht in `CLAUDE.md` oder `AGENTS.md`. Es hält die Ausgabe der Sessions nicht fest.
 
+Ist eine Datendatei gerade nicht lesbar, etwa halb abgeglichen, schreibt `coop` nichts hinein und meldet es. Liegt ein Projekt in einem abgeglichenen Ordner und arbeiten zwei Rechner gleichzeitig daran, können Konfliktkopien entstehen. Das Deck zeigt sie nicht an und führt sie nicht zusammen; das bleibt Handarbeit.
+
 ## Was den Rechner verlässt
 
 Von sich aus nichts. Artefakte laden nichts aus dem Netz. Ausnahmen richtest du selbst ein:

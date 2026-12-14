@@ -351,6 +351,17 @@ const methoden: Methoden = {
   externOeffnen: (url: string) => { if (/^https?:\/\//.test(url)) void shell.openExternal(url) },
 }
 
+/** Kopfzeilen einer Anfrage ohne das Cookie des Decks; andere Cookies bleiben. */
+function ohneDeckCookie(kopf: Record<string, string>): Record<string, string> {
+  const aus: Record<string, string> = {}
+  for (const [k, v] of Object.entries(kopf)) {
+    if (k.toLowerCase() !== 'cookie') { aus[k] = v; continue }
+    const rest = v.split(';').map((c) => c.trim()).filter((c) => c && !/^coop_t=/i.test(c)).join('; ')
+    if (rest) aus[k] = rest
+  }
+  return aus
+}
+
 async function fensterOeffnen(): Promise<void> {
   const e = einstellungen()
   themaAnwenden(e)
@@ -442,6 +453,18 @@ if (!app.requestSingleInstanceLock()) {
       cb({ cancel: !lokal })
     })
 
+    // Cookies trennen nicht nach Port: das des Decks trägt den Schlüssel zur Schnittstelle und ginge sonst an jeden Dienst
+    // auf 127.0.0.1, den ein Artefakt zeigt (gemessen am 14.12.2026). Es geht nur an das Deck, und nur das Deck setzt es.
+    for (const name of ['persist:coop', 'persist:web']) {
+      const anfragen = session.fromPartition(name).webRequest
+      const fremd = (url: string) => { try { return new URL(url).host !== `127.0.0.1:${deck.port}` } catch { return true } }
+      anfragen.onBeforeSendHeaders((d, cb) => cb({ requestHeaders: fremd(d.url) ? ohneDeckCookie(d.requestHeaders) : d.requestHeaders }))
+      anfragen.onHeadersReceived((d, cb) => {
+        if (!fremd(d.url) || !d.responseHeaders) return cb({})
+        cb({ responseHeaders: Object.fromEntries(Object.entries(d.responseHeaders).map(([k, v]) => [k, k.toLowerCase() === 'set-cookie' ? v.filter((c) => !/^\s*coop_t\s*=/i.test(c)) : v])) })
+      })
+    }
+
     const eigene = lokaleMethoden({ fenster: () => fenster, deck }) as Record<string, (...args: unknown[]) => unknown>
     ipcMain.handle('deck', async (_e, name: string, ...args: unknown[]) => {
       const m = methoden[name] ?? eigene[name]
@@ -451,7 +474,7 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.on('eingabe', (_e, sid: string, data: string) => deck.sitzungen.eingabe(sid, data))
     ipcMain.on('groesse', (_e, sid: string, cols: number, rows: number) => deck.sitzungen.groesse(sid, cols, rows))
 
-    for (const name of ['ausgabe', 'sitzung', 'schlange', 'eingang', 'dateien', 'zeigen', 'hinweis', 'frage', 'aktion', 'dienste']) {
+    for (const name of ['ausgabe', 'neu-verbunden', 'sitzung', 'schlange', 'eingang', 'dateien', 'zeigen', 'hinweis', 'frage', 'aktion', 'dienste']) {
       deck.on(name, (...args: unknown[]) => melden(name, ...args))
     }
     deck.on('sitzung', (s: { id: string; titel: string; achtung?: 'fertig' | 'wartet' }) => {

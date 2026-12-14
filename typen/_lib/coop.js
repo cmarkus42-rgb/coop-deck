@@ -58,6 +58,8 @@
   /** Lesen, ändern, schreiben in einem Zug: so überschreibt die Seite keine Änderung des Agenten. */
   async function aendern(fn) {
     const stand = await laden()
+    // Nicht lesbar heißt nicht leer: sonst ersetzte die Änderung den ganzen Bestand.
+    if (!stand.daten && (stand.fehler || []).length) return stand.fehler
     const daten = JSON.parse(stand.daten || '{}')
     fn(daten)
     return speichern(daten)

@@ -1,7 +1,7 @@
 /** `coop` — Kommandozeile einer Session zum Deck. Dünn: der Kern entscheidet. */
 import fs from 'fs'
 import path from 'path'
-import { VERBINDUNG, readJson } from '../core/basis'
+import { VERBINDUNG, readJson, verpasstDatei } from '../core/basis'
 import { antwortAlsText, type Frage } from '../core/protokoll'
 import { mcpLaufen } from './mcp'
 import { t, setzeSprache } from '../texte'
@@ -61,6 +61,16 @@ async function hookAngaben(): Promise<string[]> {
   }
 }
 
+/**
+ * Das Deck läuft nicht: die Meldung im Laufordner der Session ablegen, beim nächsten Start holt es sie nach. Sonst wüsste
+ * es nichts von einer Freigabefrage aus dieser Zeit, und ein Auftrag bestätigte sie mit seiner Eingabetaste.
+ */
+function ereignisAblegen(was: string | undefined): void {
+  const sid = process.env.COOP_SITZUNG
+  if (!was || !/^[a-z]+$/.test(was) || !sid || !/^[a-f0-9]+$/.test(sid)) return
+  try { fs.appendFileSync(verpasstDatei(sid), was + '\n') } catch { /* Laufordner weg: die Session gibt es im Deck nicht mehr */ }
+}
+
 async function main(): Promise<number> {
   const argv = process.argv.slice(2)
   if (argv[0] === '_ereignis') argv.push(...await hookAngaben())
@@ -72,6 +82,7 @@ async function main(): Promise<number> {
   }
   const v = readJson<{ port: number; token: string } | null>(VERBINDUNG, null)
   if (!v) {
+    if (argv[0] === '_ereignis') { ereignisAblegen(argv[1]); return 0 }
     console.error(t('cli.laeuftNichtDatei'))
     return 2
   }
@@ -85,7 +96,7 @@ async function main(): Promise<number> {
     antwort = (await res.json()) as typeof antwort
   } catch {
     // Hooks dürfen eine Session nie aufhalten, auch wenn das Deck gerade nicht antwortet.
-    if (argv[0] === '_ereignis') return 0
+    if (argv[0] === '_ereignis') { ereignisAblegen(argv[1]); return 0 }
     // Codex sperrt in seiner Sandbox auch das Netz zum eigenen Rechner (gemessen an 0.162.1).
     // Der MCP-Server des Decks läuft außerhalb davon und erreicht es.
     if (process.env.CODEX_SANDBOX_NETWORK_DISABLED === '1') {

@@ -73,7 +73,7 @@ Wer es schlichter mag, wählt in den Einstellungen unter **{{ui.einst.gestaltung
 
 ## Eigene Dienste anbinden (Konnektor)
 
-Ein Artefakt vom Typ **{{typ.web}}** zeigt eine Seite, die ein eigener Dienst ausliefert, zum Beispiel ein CAD-Cockpit auf `http://127.0.0.1:8740`. Normalerweise kann die Seite nur markiert werden. Meldet das Artefakt sich an, spricht sie mit dem Deck:
+Ein Artefakt vom Typ **{{typ.web}}** zeigt eine Seite, die ein eigener Dienst ausliefert, zum Beispiel ein CAD-Cockpit auf `http://127.0.0.1:8740`. Läuft der Dienst noch nicht, versucht das Deck es in wachsenden Abständen bis 15 Sekunden erneut; du musst nicht neu laden. Normalerweise kann die Seite nur markiert werden. Meldet das Artefakt sich an, spricht sie mit dem Deck:
 
 - **{{ui.verkn.knopf}}** in der Leiste über einem Artefakt merkt sich dessen Stand für die Session, die gerade vorne ist. Kommt diese Session später wieder nach vorn, holt das Deck das Artefakt nach vorn und stellt den Stand wieder her. Hat die Seite einen Bezug gemeldet, springt es zu diesem Bezug; sonst lädt es die gemerkte Adresse. Ein zweiter Klick auf **{{ui.verkn.an}}** löst die Verknüpfung wieder. Das geht bei jedem Artefakt, auch ohne Anmeldung, dann aber nur über die Adresse.
 - Eine Session steuert die Seite mit `coop zeigen <artefakt> --ref "<bezug>"`.

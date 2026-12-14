@@ -12,6 +12,8 @@ import { gesperrterName } from './dateien'
 export const HOME = process.env.COOP_DECK_HOME || zustandsOrdner(process.platform, process.env, os.homedir())
 export const RUNS = path.join(HOME, 'runs')
 export const BIN = path.join(HOME, 'bin')
+/** Zustandsmeldungen einer Session, die das Deck nicht erreicht haben, weil es nicht lief: ein Wort je Zeile. */
+export const verpasstDatei = (sid: string): string => path.join(RUNS, sid, 'verpasst')
 export const VERBINDUNG = path.join(HOME, 'verbindung.json')
 
 /** Wurzel des Programms (dort liegen `typen/` und `dist/`). */
@@ -37,6 +39,26 @@ export function readJson<T>(file: string, fallback: T): T {
     return JSON.parse(fs.readFileSync(file, 'utf-8')) as T
   } catch {
     return fallback
+  }
+}
+
+/**
+ * Wie `readJson`, für Dateien, die danach zurückgeschrieben werden: fehlt die Datei, gilt `fallback`; ist sie da, aber
+ * unlesbar (halb abgeglichen, von Hand beschädigt), wirft es. Sonst schriebe der nächste Befehl eine fast leere Datei
+ * über den ganzen Bestand.
+ */
+export function readJsonStreng<T>(file: string, fallback: T): T {
+  let text: string
+  try {
+    text = fs.readFileSync(file, 'utf-8')
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return fallback
+    throw new Error(t('daten.unlesbar', { pfad: file, grund: (e as Error).message }))
+  }
+  try {
+    return JSON.parse(text) as T
+  } catch (e) {
+    throw new Error(t('daten.unlesbar', { pfad: file, grund: (e as Error).message }))
   }
 }
 

@@ -356,6 +356,9 @@ function lies<T extends { id: string }>(d: string): T[] {
   return namen
     .filter((n) => n.endsWith('.json'))
     .sort()
-    .map((n) => readJson<T | null>(path.join(d, n), null))
-    .filter((x): x is T => !!x && typeof x.id === 'string')
+    .map((n) => ({ n, x: readJson<T | null>(path.join(d, n), null) }))
+    // Der Dateiname ist die Kennung. Eine Konfliktkopie des Abgleichs trägt einen anderen Namen und dieselbe Kennung:
+    // sie stünde doppelt im Eingang, und eine Antwort träfe nie sie, sondern die Urfassung.
+    .filter((e): e is { n: string; x: T } => !!e.x && e.n === `${e.x.id}.json`)
+    .map((e) => e.x)
 }

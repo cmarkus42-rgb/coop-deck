@@ -10,6 +10,8 @@
 
 The deck copies no projects and does not write to `CLAUDE.md` or `AGENTS.md`. It does not keep the output of sessions.
 
+If a data file cannot be read at the moment, for example because it is only half synchronised, `coop` writes nothing to it and says so. If a project lives in a synchronised folder and two machines work on it at the same time, conflict copies can appear. The deck does not show them and does not merge them; that remains manual work.
+
 ## What leaves the machine
 
 Nothing by itself. Artifacts load nothing from the network. You set up the exceptions yourself:

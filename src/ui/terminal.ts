@@ -17,6 +17,8 @@ interface Eintrag {
   rows: number
   offen: boolean
   warte?: ReturnType<typeof setTimeout>
+  /** So oft ist der Schnappschuss hintereinander gescheitert. */
+  fehl?: number
 }
 
 /**
@@ -195,8 +197,25 @@ async function abgleichen(sid: string, e: Eintrag): Promise<void> {
   e.puffer = []
   e.cols = d.cols
   e.rows = d.rows
-  const snap = (await deck.ruf('verbinden', sid, d.cols, d.rows)) as { wiederherstellen: string; seq: number } | null
+  let snap: { wiederherstellen: string; seq: number } | null
+  try {
+    snap = (await deck.ruf('verbinden', sid, d.cols, d.rows)) as typeof snap
+  } catch {
+    // Scheitert der Schnappschuss, blieb das Terminal sonst für immer auf „verbindet“: leer, und jede Ausgabe nur im Puffer.
+    if (terminals.get(sid) !== e) return
+    e.zustand = 'neu'
+    e.puffer = []
+    e.fehl = (e.fehl ?? 0) + 1
+    clearTimeout(e.warte)
+    e.warte = setTimeout(() => void anpassen(sid), Math.min(10000, 500 * 2 ** e.fehl))
+    return
+  }
+  // Projekt gewechselt, während der Schnappschuss unterwegs war: dieses Terminal gibt es nicht mehr.
+  if (terminals.get(sid) !== e) return
   if (!snap) { e.zustand = 'neu'; return }
+  // Anbindung inzwischen erneuert (`zuruecksetzen`): dieser Schnappschuss ist von davor.
+  if (e.zustand !== 'verbindet') return void anpassen(sid)
+  e.fehl = 0
   e.term.write(snap.wiederherstellen)
   e.seq = snap.seq
   for (const p of e.puffer) if (p.seq > e.seq) { e.seq = p.seq; e.term.write(p.data) }

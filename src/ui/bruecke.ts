@@ -22,7 +22,7 @@ export interface TelegramLage { an: boolean; tokenDa: boolean; tokenGueltig: boo
 export interface Cli { id: string; name: string; da: boolean; fortsetzenGenau: boolean }
 export interface Typ { id: string; name: string; zweck: string }
 export interface Raum { projekt: Projekt; artefakte: Artefakt[]; sitzungen: Sitzung[]; dienste: Dienst[]; hinweise: Hinweis[]; layout: Layout | null }
-export interface Layout { reiter: { art: string; id?: string; adresse?: string; titel?: string }[]; aktiv?: string; teilung?: number; sicht?: Sicht; leisteZu?: boolean; verknuepfungen?: Record<string, Verknuepfung> }
+export interface Layout { reiter: { art: string; id?: string; adresse?: string; titel?: string }[]; /** Früher der Schlüssel des vorderen Reiters; gelesen wird er noch, geschrieben `aktivNr`. */ aktiv?: string; aktivNr?: number; teilung?: number; sicht?: Sicht; leisteZu?: boolean; verknuepfungen?: Record<string, Verknuepfung> }
 export type Sicht = 'beide' | 'links' | 'rechts'
 export interface Zustand { projekte: Projekt[]; clis: Cli[]; typen: Typ[]; basis: string; token: string; startfehler: string[]; einstellungen: { gestaltung: 'neoncipher' | 'bluecollar'; thema: 'dunkel' | 'daemmer' | 'glut' | 'hell'; terminalFarben: 'standard' | 'farbsicher'; letztesProjekt?: string; alleProjekteOffen?: boolean; kopfBeschriftet?: boolean; leisteBeschriftet?: boolean; terminalSchrift?: number }; kern: { ohneRueckfragen: boolean; name: string; sprache?: Sprache; anzeigesprache: 'de' | 'en' }; wurzeln: string[] }
 

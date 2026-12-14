@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
+import { execFileSync } from 'child_process'
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'coopdeck-test-'))
 process.env.COOP_DECK_HOME = path.join(tmp, 'home')
@@ -1396,4 +1397,129 @@ test('Hilfsmodell: Zugangsdaten gehen nicht hinaus — Dateien gesperrt, Auszüg
   const gelesen: string[] = []
   await ih.ergaenzen(o, async (e) => { gelesen.push(e.rel); return null }, 't', 50)
   assert.deepEqual(gelesen, ['README.md'])
+})
+
+test('Anbindung an tmux verloren: die Session läuft weiter und wird wieder angebunden; erst ihr Ende beendet sie', async () => {
+  const ordner = path.join(tmp, 'p-anbindung')
+  fs.mkdirSync(ordner)
+  const deck = new deckMod.Deck()
+  await deck.start()
+  try {
+    const p = deck.projekte.hinzufuegen(ordner)!
+    const s = await deck.sitzungStarten({ projektId: p.id, art: 'terminal' })
+    const S = deck.sitzungen
+    const l = (S as unknown as { lauf: Map<string, { client: { proc: { kill(s: string): void } } | null }> }).lauf.get(s.id)!
+    const alt = l.client!
+    let neu = 0
+    deck.on('neu-verbunden', (sid: string) => { if (sid === s.id) neu++ })
+    alt.proc.kill('SIGKILL')
+    for (let i = 0; i < 40 && !neu; i++) await warte(50)
+    assert.equal(neu, 1)
+    assert.notEqual(S.get(s.id)!.zustand, 'beendet')
+    assert.ok(l.client && l.client !== alt)
+    assert.ok(await S.verbinden(s.id, 80, 24))
+    // Steht sie trotzdem als beendet da, startet „Fortsetzen“ keinen zweiten Prozess daneben.
+    const name = S.get(s.id)!.tmux
+    S.get(s.id)!.zustand = 'beendet'
+    await deck.sitzungFortsetzen(s.id)
+    assert.equal(S.get(s.id)!.tmux, name)
+    assert.equal(S.get(s.id)!.freigabe, undefined)
+    // Bei einer CLI ist offen, ob sie inzwischen etwas gefragt hat: gesperrt, bis jemand antwortet.
+    Object.assign(S.get(s.id)!, { art: 'cli', cli: 'claude', zustand: 'beendet', freigabe: undefined, achtung: undefined })
+    await deck.sitzungFortsetzen(s.id)
+    assert.equal(S.get(s.id)!.freigabe, 1)
+    S.zustellen(s.id, 'Auftrag', undefined, true)
+    await warte(400)
+    assert.equal(S.schlangenlaenge(s.id), 1)
+    assert.equal(await S.sprachEingabe(s.id, 'x'), 'freigabe')
+    S.eingabe(s.id, '\x1b')
+    assert.equal(S.get(s.id)!.freigabe, undefined)
+    // Endet die Session wirklich, ist sie beendet.
+    await tm.killSession(name)
+    for (let i = 0; i < 60 && S.get(s.id)!.zustand !== 'beendet'; i++) await warte(50)
+    assert.equal(S.get(s.id)!.zustand, 'beendet')
+  } finally { deck.stop() }
+})
+
+test('Unlesbare Datendatei: ein Befehl schreibt nicht über den Bestand, Öffnen lässt project.json stehen', async () => {
+  const ordner = path.join(tmp, 'p-unlesbar')
+  fs.mkdirSync(ordner)
+  const deck = new deckMod.Deck()
+  await deck.start()
+  try {
+    const p = deck.projekte.hinzufuegen(ordner)!
+    const k = { projektPfad: ordner }
+    await deck.befehl(['uebergabe', 'eins'], k)
+    await deck.befehl(['artefakt', 'neu', 'roadmap', 'Plan'], k)
+    await deck.befehl(['roadmap', 'neu', 'Punkt'], k)
+    deck.dienstSpeichern(p.id, { name: 'Dienst', start: 'true', url: 'http://127.0.0.1:1' })
+    const halb = (f: string) => { const x = fs.readFileSync(f, 'utf-8').slice(0, -12); fs.writeFileSync(f, x); return x }
+    for (const [typ, argv] of [['uebergabe', ['uebergabe', 'zwei']], ['roadmap', ['roadmap', 'neu', 'Noch einer']]] as const) {
+      const f = deck.projekte.datenPfad(p, deck.projekte.artefakte(p).find((a) => a.typ === typ)!)!
+      const vorher = halb(f)
+      const r = await deck.befehl([...argv], k)
+      assert.equal(r.code, 1, typ)
+      assert.match(r.aus, /nichts geschrieben/)
+      assert.equal(fs.readFileSync(f, 'utf-8'), vorher)
+    }
+    const pj = path.join(ordner, '.coop', 'project.json')
+    const vorher = halb(pj)
+    deck.oeffnen(p.id)
+    assert.equal(fs.readFileSync(pj, 'utf-8'), vorher)
+    assert.throws(() => deck.dienstSpeichern(p.id, { name: 'B', start: '', url: 'http://127.0.0.1:2' }), /nichts geschrieben/)
+    assert.equal(fs.readFileSync(pj, 'utf-8'), vorher)
+  } finally { deck.stop() }
+})
+
+test('Konfliktkopie eines Dateiabgleichs steht nicht ein zweites Mal im Eingang', () => {
+  const ordner = path.join(tmp, 'p-konflikt')
+  fs.mkdirSync(ordner)
+  const { frage, datei } = pk.frageAnlegen(ordner, { von: 'extern', titel: 'Weiter?', optionen: [] })
+  fs.copyFileSync(datei, datei.replace(/\.json$/, ' (conflicted copy 2026-12-12 192501).json'))
+  assert.deepEqual(pk.fragen(ordner).map((f) => f.id), [frage.id])
+})
+
+test('Freigabefrage, während das Deck nicht lief: nach dem Start ist die Session gesperrt, andere sind es nicht', async () => {
+  const ordner = path.join(tmp, 'p-verpasst')
+  fs.mkdirSync(ordner)
+  const eins = new deckMod.Deck()
+  await eins.start()
+  const p = eins.projekte.hinzufuegen(ordner)!
+  const ids: string[] = []
+  for (let i = 0; i < 2; i++) {
+    const s = await eins.sitzungStarten({ projektId: p.id, art: 'terminal' })
+    Object.assign(eins.sitzungen.get(s.id)!, { art: 'cli', cli: 'claude', zustand: 'ruhig' })
+    ids.push(s.id)
+  }
+  eins.sitzungen.aendern(ids[0], {})
+  eins.stop()
+  // Der echte Befehl, wie ihn der Hook ruft; es horcht niemand.
+  fs.writeFileSync(basis.VERBINDUNG, JSON.stringify({ port: 1, token: 'x' }))
+  execFileSync(process.execPath, ['--import', 'tsx', 'src/cli/coop.ts', '_ereignis', 'freigabe'], { env: { ...process.env, COOP_SITZUNG: ids[0], COOP_PROJEKT: ordner }, input: '{}' })
+  assert.ok(fs.existsSync(basis.verpasstDatei(ids[0])))
+  const zwei = new deckMod.Deck()
+  await zwei.start()
+  try {
+    const S = zwei.sitzungen
+    assert.equal(S.get(ids[0])!.freigabe, 1)
+    assert.equal(S.get(ids[0])!.zustand, 'wartet')
+    assert.equal(S.get(ids[1])!.freigabe, undefined)
+    assert.ok(!fs.existsSync(basis.verpasstDatei(ids[0])))
+    S.zustellen(ids[0], 'Auftrag', undefined, true)
+    await warte(400)
+    assert.equal(S.schlangenlaenge(ids[0]), 1)
+    assert.equal(await S.sprachEingabe(ids[0], 'x'), 'freigabe')
+    // Eine Meldung, die erst nach dem Start abgelegt wird, kommt im Takt an. `beginn` sagt nichts über den Zustand:
+    // die Erinnerung danach sperrt weiter, weil das Deck die Session noch nicht kennt.
+    fs.appendFileSync(basis.verpasstDatei(ids[1]), 'beginn\nwartet\n')
+    await warte(900)
+    assert.equal(S.get(ids[1])!.freigabe, 1)
+    assert.ok(!fs.existsSync(basis.verpasstDatei(ids[1])))
+    // Eine ältere, nachgeholte Meldung hebt eine offene Sperre nicht auf, auch nicht bei einer CLI, die sonst so antwortet.
+    S.get(ids[1])!.cli = 'codex'
+    fs.appendFileSync(basis.verpasstDatei(ids[1]), 'arbeitet\n')
+    await warte(900)
+    assert.equal(S.get(ids[1])!.freigabe, 1)
+    for (const id of ids) await S.beenden(id)
+  } finally { zwei.stop() }
 })

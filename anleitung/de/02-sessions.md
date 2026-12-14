@@ -32,6 +32,8 @@ Was du aus dem Deck an eine Session schickst (eine Rückmeldung, eine Antwort), 
 
 Das **×** am Reiter beendet die Session nach Rückfrage. Sie bleibt im Register: Über das **+** findest du sie unter „{{ui.menue.abgelegt}}“ und setzt sie fort. Bei Claude Code ist es genau diese Session; die anderen CLIs nehmen ihre letzte Session in diesem Verzeichnis wieder auf. Ein Terminal lässt sich nicht fortsetzen.
 
+Verliert das Deck nur die Verbindung zu einer Session, die noch läuft, verbindet es sich von selbst neu und holt den Bildschirm frisch. Als beendet gilt sie erst, wenn sie es ist.
+
 ## Was die Session vom Deck weiß
 
 Das Briefing nennt Projektblatt, Artefakte, die letzte Übergabe und den Befehl `coop`. Die Liste aller Befehle steht in [Der Befehl coop](10-befehl-coop.md). Das Deck schreibt dafür nicht in `CLAUDE.md` oder `AGENTS.md` deines Projekts.

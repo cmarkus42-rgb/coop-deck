@@ -3,8 +3,8 @@ import fs from 'fs'
 import path from 'path'
 import crypto from 'crypto'
 import { EventEmitter } from 'events'
-import { kurz, Ablage, HOME, RUNS, BIN, ensureDir, writeJson, writeFileAtomic, enhancedPath, id } from './basis'
-import { TmuxClient, createSession, killSession, listSessions, restoreSequence } from './tmux/manager'
+import { kurz, Ablage, HOME, RUNS, BIN, ensureDir, writeJson, writeFileAtomic, enhancedPath, id, verpasstDatei } from './basis'
+import { TmuxClient, createSession, killSession, lebt, listSessions, restoreSequence } from './tmux/manager'
 import type { CliId, Projekt } from './projekte'
 import { claudeSettings, codexHookArgs, codexVertrauen, opencodePlugin, piErweiterung } from './melder'
 import { anmeldeShell, findeProgramm } from './plattform'
@@ -16,6 +16,8 @@ import { t, sprache } from '../texte'
  */
 const antwortet = (cli: CliId | null | undefined, data: string): boolean =>
   cli === 'opencode' ? false : (cli === 'codex' ? /^[\r\x1b\x03yapnd1-9]$/ : /^[\r\x1b\x031-9]$/).test(data)
+/** Was eine CLI über ihren Zustand melden kann. Alles andere (`beginn`, Unbekanntes) sagt darüber nichts. */
+const MELDUNGEN = new Set(['arbeitet', 'ruhig', 'wartet', 'freigabe', 'unterbrochen'])
 /** Bild auf, Bild ab, ganz nach oben, ganz nach unten. */
 const BLAETTERN = /^\x1b\[(5~|6~|1;5H|1;5F)$/
 
@@ -71,6 +73,8 @@ interface Laufzeit {
   arbeitetSeit: number
   schlange: { text: string; kennung?: string; getippt?: boolean }[]
   stelltZu: boolean
+  /** Zeitpunkte, zu denen die Anbindung zuletzt verloren ging. */
+  verloren?: number[]
 }
 
 // --- Adapter --------------------------------------------------------------
@@ -209,13 +213,37 @@ export class Sitzungen extends EventEmitter {
         const name = [`cd-${s.id}`, s.tmux].find((n) => leben.has(n))
         if (name) {
           s.tmux = name
-          if (s.zustand === 'beendet') s.zustand = 'ruhig'
+          if (s.zustand === 'beendet') this.wiederDa(s)
           this.anbinden(s)
         } else s.zustand = 'beendet'
       } catch { s.zustand = 'beendet' }
     }
     this.reg.save()
+    this.nachholen()
     this.takt ??= setInterval(() => this.tick(), 600)
+  }
+
+  /**
+   * Meldungen aus der Zeit, in der das Deck nicht lief (`coop _ereignis` legt sie ab), in ihrer Reihenfolge nachholen.
+   * Läuft auch im Takt weiter: ein Befehl, der das Deck knapp verfehlt hat, legt seine Meldung erst ab, wenn es schon läuft.
+   */
+  nachholen(): void {
+    for (const s of this.liste()) {
+      if (s.zustand === 'beendet') continue
+      const datei = verpasstDatei(s.id)
+      // Erst umbenennen, dann lesen: was währenddessen dazukommt, landet in einer neuen Datei und geht nicht verloren.
+      const meine = `${datei}.${id(6)}`
+      let text: string
+      try {
+        fs.renameSync(datei, meine)
+        text = fs.readFileSync(meine, 'utf-8')
+      } catch { continue }
+      fs.rmSync(meine, { force: true })
+      const vorher = s.freigabe
+      for (const was of text.split('\n')) this.ereignis(s.id, was)
+      // Eine nachgeholte Meldung kann älter sein als die offene Frage: sie hebt die Sperre nicht auf.
+      if (vorher && !s.freigabe) { s.freigabe = vorher; s.achtung = 'wartet'; this.speichern(s) }
+    }
   }
 
   schliessen(): void {
@@ -260,12 +288,37 @@ export class Sitzungen extends EventEmitter {
       },
       exit: () => {
         l.client = null
-        s.zustand = 'beendet'
-        s.achtung = undefined
-        s.freigabe = undefined
-        this.speichern(s)
+        void this.anbindungVerloren(s, l)
       },
     })
+  }
+
+  /**
+   * Der Steuer-Client ist weg. Das heißt nicht, dass die Session zu Ende ist: tmux trennt auch einen Client, der zu
+   * lange nicht gelesen hat, und er kann für sich allein abstürzen. Läuft die Session noch, bindet das Deck sie wieder
+   * an. Sonst stünde sie als beendet da, und „Fortsetzen“ startete dasselbe Gespräch ein zweites Mal daneben.
+   */
+  private async anbindungVerloren(s: Sitzung, l: Laufzeit): Promise<void> {
+    const name = s.tmux
+    const jetzt = Date.now()
+    l.verloren = [...(l.verloren ?? []).filter((z) => jetzt - z < 60000), jetzt]
+    // Beim ersten Mal sofort, danach mit wachsendem Abstand; nach sechs Verlusten in einer Minute ist Schluss.
+    for (let i = l.verloren.length; i <= 6; i++) {
+      if (i > 1) await new Promise((r) => setTimeout(r, 250 * 2 ** (i - 1)).unref())
+      const da = await lebt(name)
+      // Inzwischen beendet, fortgesetzt, schon wieder angebunden oder das Deck schließt.
+      if (this.lauf.get(s.id) !== l || l.client || s.tmux !== name || s.zustand === 'beendet') return
+      if (da === false) break
+      if (da) {
+        this.anbinden(s)
+        this.emit('neu-verbunden', s.id)
+        return
+      }
+    }
+    s.zustand = 'beendet'
+    s.achtung = undefined
+    s.freigabe = undefined
+    this.speichern(s)
   }
 
   private speichern(s: Sitzung): void {
@@ -298,11 +351,34 @@ export class Sitzungen extends EventEmitter {
     return s
   }
 
+  /**
+   * Als beendet geführt, läuft aber noch. Was sie in der Zwischenzeit gemeldet hat, ist verloren, auch eine offene
+   * Freigabefrage. Bei einer CLI gilt deshalb eine als offen, bis der Mensch antwortet oder die CLI sich meldet:
+   * sonst bestätigte die Eingabetaste eines wartenden Auftrags eine Frage, die niemand gesehen hat.
+   */
+  private wiederDa(s: Sitzung): void {
+    s.zustand = 'ruhig'
+    if (s.art !== 'cli') return
+    s.zustand = 'wartet'
+    s.achtung = 'wartet'
+    s.freigabe ||= 1
+    this.laufzeit(s.id).hookBekannt = false
+  }
+
   /** Abgelegte Session wieder aufnehmen (SE-05). */
   async fortsetzen(sid: string, projekt: Projekt, briefing: (s: Sitzung) => string): Promise<Sitzung> {
     const s = this.get(sid)
     if (!s) throw new Error(t('fehler.sitzungUnbekannt'))
     if (s.zustand !== 'beendet') return s
+    // Läuft sie in tmux doch noch, wird sie angebunden: ein zweiter Start ließe zwei Prozesse im selben Gespräch schreiben.
+    if (await lebt(s.tmux)) {
+      this.wiederDa(s)
+      s.aktiv = Date.now()
+      this.laufzeit(s.id).verloren = []
+      this.anbinden(s)
+      this.speichern(s)
+      return s
+    }
     s.tmux = `cd-${sid}-${id(3)}`
     await this.tmuxStarten(s, projekt, briefing(s), undefined, true)
     s.zustand = 'arbeitet'
@@ -484,6 +560,7 @@ export class Sitzungen extends EventEmitter {
 
   /** Meldung der CLI über Hook, Plugin oder Erweiterung (siehe `melder.ts`). */
   ereignis(sid: string, was: string): void {
+    if (!MELDUNGEN.has(was)) return
     const s = this.get(sid)
     const l = this.lauf.get(sid)
     if (!s || !l || s.zustand === 'beendet') return
@@ -581,6 +658,7 @@ export class Sitzungen extends EventEmitter {
   }
 
   private tick(): void {
+    this.nachholen()
     for (const [sid, l] of this.lauf) {
       const s = this.get(sid)
       if (!s || s.zustand === 'beendet') continue

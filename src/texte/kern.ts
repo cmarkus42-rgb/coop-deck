@@ -74,6 +74,7 @@ export const de = {
   'netz.fremd': 'fremde Adresse',
   'daten.keineDatei': 'Dieses Artefakt hat keine Datendatei.',
   'daten.keinJson': 'Kein gültiges JSON: {grund}',
+  'daten.unlesbar': '{pfad} ist gerade nicht lesbar ({grund}). Es wurde nichts geschrieben, damit der Bestand nicht verloren geht.',
   'daten.fehlt': 'Datendatei fehlt: {pfad}',
 
   // --- Roadmap
@@ -561,6 +562,7 @@ export const en: Record<keyof typeof de, string> = {
   'netz.fremd': 'external address',
   'daten.keineDatei': 'This artifact has no data file.',
   'daten.keinJson': 'Not valid JSON: {grund}',
+  'daten.unlesbar': '{pfad} cannot be read right now ({grund}). Nothing was written, so that its contents are not lost.',
   'daten.fehlt': 'Data file missing: {pfad}',
 
   // --- Roadmap

@@ -134,6 +134,16 @@ export async function createSession(o: CreateOpts): Promise<void> {
   }
 }
 
+/** Läuft die Session noch? `null`, wenn tmux gerade keine klare Antwort gibt: das heißt nicht, dass sie zu Ende ist. */
+export async function lebt(name: string): Promise<boolean | null> {
+  try {
+    await tmux(['has-session', '-t', `=${name}`])
+    return true
+  } catch (e) {
+    return /can't find session|no server running|error connecting to .*No such file/i.test((e as Error).message) ? false : null
+  }
+}
+
 export async function killSession(name: string): Promise<void> {
   await tmux(['kill-session', '-t', name]).catch(() => undefined)
 }
@@ -191,7 +201,9 @@ export class TmuxClient {
   private finish(): void {
     if (this.closed) return
     this.closed = true
-    for (const w of this.waiters) w.reject(new Error(t('tmux.beendet')))
+    // Auch der Befehl, dessen Antwort gerade halb da ist: sonst wartete sein Aufrufer für immer.
+    for (const w of this.current ? [this.current, ...this.waiters] : this.waiters) w.reject(new Error(t('tmux.beendet')))
+    this.current = null
     this.waiters = []
     this.on.exit()
   }

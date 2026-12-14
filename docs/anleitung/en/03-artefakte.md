@@ -75,7 +75,7 @@ If you prefer it plainer, choose **BlueCollar** instead of NeonCipher under **De
 
 ## Connecting your own services (connector)
 
-An artifact of type **Web preview** shows a page served by a service of your own, for example a CAD cockpit at `http://127.0.0.1:8740`. Normally the page can only be marked. Once the artifact registers, the page talks to the deck:
+An artifact of type **Web preview** shows a page served by a service of your own, for example a CAD cockpit at `http://127.0.0.1:8740`. If the service is not running yet, the deck tries again at growing intervals of up to 15 seconds; there is no need to reload. Normally the page can only be marked. Once the artifact registers, the page talks to the deck:
 
 - **Link** in the bar above an artifact remembers its state for the session that is in front. When that session comes to the front again later, the deck brings the artifact to the front and restores the state. If the page has reported a reference, the deck jumps to that reference; otherwise it loads the remembered address. A second click on **Linked** removes the link. This works for every artifact, also without registering, but then only through the address.
 - A session steers the page with `coop zeigen <artifact> --ref "<reference>"`.

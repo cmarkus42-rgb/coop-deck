@@ -36,6 +36,13 @@ const WERKZEUG_ICON: Record<string, string> = { zeigen: 'target', rahmen: 'frame
 const ansichten = new Map<string, any>()
 let ansichtEreignis: (key: string, name: string, daten?: any) => void = () => undefined
 const wartendeSpruenge = new Map<string, string>()
+/**
+ * Schlüssel eines Artefaktreiters. Das Projekt gehört dazu: `projektblatt`, `dateien` oder `uebergabe` heißen in vielen
+ * Projekten gleich, und ohne es blieb beim Projektwechsel die Ansicht des vorigen Projekts unter dem neuen Reiter stehen.
+ */
+const artKey = (pid: string, aid: string) => `a:${pid}:${aid}`
+/** Pausen, nach denen eine nicht erreichbare Seite noch einmal geladen wird; die letzte gilt für alle weiteren Versuche. */
+const NEU_LADEN_MS = [1000, 2000, 4000, 8000, 15000]
 /** Von der App gesetzt: Darf die Ansicht Ereignisse des Konnektors bekommen (angemeldet, richtige Herkunft)? */
 let konnektorDarf: (key: string) => boolean = () => false
 
@@ -60,6 +67,18 @@ function Ansichten(p: { reiter: Reiter[]; aktiv: string | null; zieht: boolean }
       wv.addEventListener('ipc-message', (e: any) => ansichtEreignis(r.key, e.channel, e.args?.[0]))
       wv.addEventListener('did-navigate', (e: any) => ansichtEreignis(r.key, 'adresse', e.url))
       wv.addEventListener('did-navigate-in-page', (e: any) => { if (e.isMainFrame) ansichtEreignis(r.key, 'adresse', e.url) })
+      // Der Dienst hinter einem Artefakt startet oft erst nach dem Reiter (Projekt geöffnet, Rechner aufgewacht). Ohne neuen
+      // Versuch bliebe die Ansicht leer, bis jemand neu lädt. Nur Artefakte und lokale Adressen; -3 ist ein abgebrochenes Laden.
+      let versuch = 0
+      wv.addEventListener('did-fail-load', (e: any) => {
+        if (!e.isMainFrame || e.errorCode === -3 || (r.art !== 'artefakt' && r.partition !== 'persist:coop')) return
+        const url = e.validatedURL
+        setTimeout(() => {
+          if (ansichten.get(r.key) !== wv) return
+          try { if (wv.getURL() === url) wv.loadURL(url).catch(() => undefined) } catch { /* Ansicht weg */ }
+        }, NEU_LADEN_MS[Math.min(versuch++, NEU_LADEN_MS.length - 1)])
+      })
+      wv.addEventListener('did-navigate', (e: any) => { if (e.httpResponseCode > 0) versuch = 0 })
       wv.addEventListener('page-title-updated', (e: any) => ansichtEreignis(r.key, 'titel', e.title))
       wv.addEventListener('dom-ready', () => {
         ansichtEreignis(r.key, 'bereit')
@@ -378,7 +397,9 @@ function App() {
   const lokal = (adr: string) => /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(adr) || adr === 'about:blank'
 
   const oeffneArtefakt = (a: Artefakt, ref?: string) => {
-    const key = `a:${a.id}`
+    const pid = stand.current.raum?.projekt.id
+    if (!pid) return
+    const key = artKey(pid, a.id)
     if (ref) wartendeSpruenge.set(key, ref)
     setReiter((rs) => rs.some((r) => r.key === key) ? rs : [...rs, { key, art: 'artefakt', id: a.id, titel: a.titel, adresse: mitToken(a.adresse), partition: lokal(a.adresse) ? 'persist:coop' : 'persist:web' }])
     setAktivR(key)
@@ -443,29 +464,39 @@ function App() {
     setReiter((rs) => rs.map((x) => { const a = x.art === 'artefakt' ? neu.artefakte.find((y) => y.id === x.id) : null; return a ? { ...x, titel: a.titel } : x }))
   }
 
-  const waehleProjekt = async (pid: string) => {
+  /** Zählt jede Wahl eines Projekts: kommt die Antwort auf eine frühere später an, gilt sie nicht mehr. */
+  const wahl = useRef(0)
+  /** Liefert, ob das Projekt danach offen ist; wer anschließend darin etwas öffnet, muss das prüfen. */
+  const waehleProjekt = async (pid: string): Promise<boolean> => {
+    const nr = ++wahl.current
     // Das offene Projekt noch einmal zu wählen ändert nichts. Früher warf das seine Terminals weg, und sie blieben leer.
-    if (stand.current.raum?.projekt.id === pid) return
+    if (stand.current.raum?.projekt.id === pid) return true
     const r = await versuche(() => ruf<Raum>('projektOeffnen', pid))
-    if (!r) return
+    if (!r || nr !== wahl.current) return false
     for (const s of stand.current.raum?.sitzungen ?? []) T.vergessen(s.id)
     setWerkzeug(null); setMarken({}); setNotizen({}); setRueckOffen(false); setVorschau(null); setVersteckt([])
     bezuege.current.clear(); setSeitenBilder({}); vorigeS.current = null
     setVerkn(r.layout?.verknuepfungen ?? {})
     setRaum(r)
+    // Sofort, nicht erst beim nächsten Zeichnen: was gleich danach ein Artefakt öffnet, braucht das neue Projekt.
+    stand.current.raum = r
     T.setzeProjektPfad(r.projekt.pfad)
     setHinweise(r.hinweise)
     const l: Layout | null = r.layout
     const rs: Reiter[] = []
-    for (const e of l?.reiter ?? []) {
+    let vorn: string | undefined
+    for (const [i, e] of (l?.reiter ?? []).entries()) {
+      const n = rs.length
       const a = e.art === 'artefakt' ? r.artefakte.find((x) => x.id === e.id) : null
-      if (a) rs.push({ key: `a:${a.id}`, art: 'artefakt', id: a.id, titel: a.titel, adresse: mitToken(a.adresse), partition: lokal(a.adresse) ? 'persist:coop' : 'persist:web' })
+      if (a) rs.push({ key: artKey(pid, a.id), art: 'artefakt', id: a.id, titel: a.titel, adresse: mitToken(a.adresse), partition: lokal(a.adresse) ? 'persist:coop' : 'persist:web' })
       else if (e.art === 'web' && e.adresse) rs.push({ key: `w:${++zaehler.current}:${Date.now()}`, art: 'web', titel: e.titel ?? e.adresse, adresse: e.adresse, partition: lokal(e.adresse) ? 'persist:coop' : 'persist:web' })
+      if (i === l?.aktivNr && rs.length > n) vorn = rs[n].key
     }
     // Erstes Öffnen: die Artefakte des Projekts liegen auf dem Tisch (BR-04).
-    if (!rs.length) for (const a of r.artefakte.slice(0, 5)) rs.push({ key: `a:${a.id}`, art: 'artefakt', id: a.id, titel: a.titel, adresse: mitToken(a.adresse), partition: lokal(a.adresse) ? 'persist:coop' : 'persist:web' })
+    if (!rs.length) for (const a of r.artefakte.slice(0, 5)) rs.push({ key: artKey(pid, a.id), art: 'artefakt', id: a.id, titel: a.titel, adresse: mitToken(a.adresse), partition: lokal(a.adresse) ? 'persist:coop' : 'persist:web' })
     setReiter(rs)
-    setAktivR(rs.find((x) => x.key === l?.aktiv)?.key ?? rs[0]?.key ?? null)
+    // `aktiv` ohne Nummer stammt aus einem älteren Stand (`a:<id>`).
+    setAktivR(vorn ?? rs.find((x) => x.art === 'artefakt' && `a:${x.id}` === l?.aktiv)?.key ?? rs[0]?.key ?? null)
     if (l?.teilung) setTeilung(l.teilung)
     setSicht(l?.sicht ?? 'beide')
     const laufend = r.sitzungen.filter((s) => s.zustand !== 'beendet')
@@ -475,15 +506,17 @@ function App() {
     if (!laufend.length) {
       if (r.projekt.autostart === 'neu') void starteSitzung({ projektId: pid })
       const letzte = r.sitzungen.filter((s) => s.art === 'cli').at(-1)
-      if (r.projekt.autostart === 'fortsetzen' && letzte) void versuche(() => ruf<Sitzung>('sitzungFortsetzen', letzte.id)).then((s) => s && setAktivS(s.id))
+      if (r.projekt.autostart === 'fortsetzen' && letzte) void versuche(() => ruf<Sitzung>('sitzungFortsetzen', letzte.id)).then((s) => s && stand.current.raum?.projekt.id === pid && setAktivS(s.id))
     }
+    return true
   }
 
   // --- Sessions ----------------------------------------------------------
 
   const starteSitzung = async (o: Record<string, unknown>) => {
     const s = await versuche(() => ruf<Sitzung>('sitzungStarten', o))
-    if (s) { setAktivS(s.id); setSicht((x) => (x === 'rechts' ? 'beide' : x)) }
+    // Der Start dauert: ist inzwischen ein anderes Projekt offen, bleibt dessen Session vorn.
+    if (s && s.projektId === stand.current.raum?.projekt.id) { setAktivS(s.id); setSicht((x) => (x === 'rechts' ? 'beide' : x)) }
     return s
   }
   const waehleSitzung = (sid: string) => {
@@ -502,6 +535,8 @@ function App() {
     deck.bei((name, ...a) => {
       const r = stand.current.raum
       if (name === 'ausgabe') return T.ausgabe(a[0], a[1], a[2])
+      // Der Kern hat die Anbindung an tmux erneuert: was dazwischen lief, kommt mit einem frischen Schnappschuss.
+      if (name === 'neu-verbunden') { T.zuruecksetzen(a[0]); return void T.anpassen(a[0]) }
       if (name === 'eingang') { if (eingangTimer) clearTimeout(eingangTimer); eingangTimer = setTimeout(ladeEingang, 250); return }
       if (name === 'sitzung') {
         const s = a[0] as Sitzung
@@ -521,7 +556,7 @@ function App() {
         // Freie Artefakte laufen abgeschottet und können nicht selbst nachladen: das Deck lädt sie neu.
         const m = /^artefakte\/([^/]+)\//.exec(String(a[1] ?? ''))
         const art = m && r.artefakte.find((x) => x.id === m[1] && x.typ === 'frei')
-        if (art) { try { ansichten.get(`a:${art.id}`)?.reload() } catch { /* lädt noch */ } }
+        if (art) { try { ansichten.get(artKey(r.projekt.id, art.id))?.reload() } catch { /* lädt noch */ } }
         return
       }
       if (name === 'hinweis') {
@@ -569,8 +604,9 @@ function App() {
       if (name === 'zeigen') {
         void (async () => {
           const zg = a[0] as { projektId: string; artefakt?: string; url?: string; datei?: string; ref?: string }
-          if (stand.current.raum?.projekt.id !== zg.projektId) await waehleProjekt(zg.projektId)
+          if (!await waehleProjekt(zg.projektId)) return
           const rr = await ruf<Raum>('projektOeffnen', zg.projektId)
+          if (stand.current.raum?.projekt.id !== zg.projektId) return
           const art = zg.artefakt ? rr.artefakte.find((x) => x.id === zg.artefakt) : null
           if (art) oeffneArtefakt(art, zg.ref)
           else if (zg.url) oeffneAdresse(zg.url)
@@ -584,7 +620,7 @@ function App() {
         if (akt.art === 'sitzung-starten') setDialog({ art: 'sitzung', roadmap: { artefakt: akt.artefakt!, punkt: akt.punkt!, titel: akt.titel ?? akt.punkt! } })
         if (akt.art === 'sitzung-neu' && akt.text) setDialog({ art: 'sitzung', auftrag: akt.text, titel: akt.titel })
         // Ein gelöstes Designsystem hat kein Artefakt mehr: sein Reiter geht mit.
-        if (akt.art === 'design-geloest' && akt.artefakt) schliesseReiter(`a:${akt.artefakt}`)
+        if (akt.art === 'design-geloest' && akt.artefakt) schliesseReiter(artKey(r.projekt.id, akt.artefakt))
         if (akt.art === 'auftrag' && akt.text) {
           const sid = stand.current.aktivS
           const s = r.sitzungen.find((x) => x.id === sid && x.zustand !== 'beendet')
@@ -655,7 +691,7 @@ function App() {
     const timer = setTimeout(() => {
       // Verknüpfungen nur für Sessions, die es noch gibt.
       const vk = Object.fromEntries(Object.entries(verkn).filter(([sid]) => raum.sitzungen.some((s) => s.id === sid)))
-      const l: Layout = { reiter: reiter.map((r) => ({ art: r.art, id: r.id, adresse: r.art === 'web' ? r.adresse : undefined, titel: r.titel })), aktiv: aktivR ?? undefined, teilung, sicht, verknuepfungen: vk }
+      const l: Layout = { reiter: reiter.map((r) => ({ art: r.art, id: r.id, adresse: r.art === 'web' ? r.adresse : undefined, titel: r.titel })), aktivNr: reiter.findIndex((r) => r.key === aktivR), teilung, sicht, verknuepfungen: vk }
       void ruf('layoutSpeichern', raum.projekt.id, l)
     }, 600)
     return () => clearTimeout(timer)
@@ -707,7 +743,7 @@ function App() {
       const s = stand.current.raum?.sitzungen.find((x) => x.id === sid)
       stand.current.verkn = { ...stand.current.verkn }
       delete stand.current.verkn[sid]
-      if (s) ereignisAn(`a:${v.artefakt}`, 'sitzung', { id: s.id, titel: s.titel, verknuepft: false })
+      if (s) ereignisAn(artKey(stand.current.raum!.projekt.id, v.artefakt), 'sitzung', { id: s.id, titel: s.titel, verknuepft: false })
     }
   }
   const konnektorAufruf = (key: string, m: { id?: unknown; aufruf?: unknown; daten?: unknown; nrs?: unknown }) => {
@@ -764,7 +800,7 @@ function App() {
     const v = verkn[aktivS]
     const a = v && raum.artefakte.find((x) => x.id === v.artefakt)
     if (!v || !a) return
-    const key = `a:${a.id}`
+    const key = artKey(raum.projekt.id, a.id)
     const da = ansichten.has(key)
     const zz = ruecksprung(v, !!a.konnektor)
     if ('ref' in zz) return void oeffneArtefakt(a, zz.ref)
@@ -1156,13 +1192,13 @@ function App() {
     return e
   }
   const waehleTreffer = async (tr: Treffer) => {
-    if (stand.current.raum?.projekt.id !== tr.projektId) await waehleProjekt(tr.projektId)
+    if (!await waehleProjekt(tr.projektId)) return
     if (tr.art === 'projekt') return
     if (tr.art === 'sitzung') { setVersteckt((v) => v.filter((x) => x !== tr.kennung)); setAktivS(tr.kennung); return }
     if (tr.art === 'rueckmeldung') return oeffneAdresse(`${stand.current.z!.basis}/p/${tr.projektId}/verlauf/${tr.artefakt ?? ''}`, t('ui.verlauf'))
     const rr = await versuche(() => ruf<Raum>('projektOeffnen', tr.projektId))
     const art = rr?.artefakte.find((x) => x.id === tr.artefakt)
-    if (art) oeffneArtefakt(art, tr.ref)
+    if (art && stand.current.raum?.projekt.id === tr.projektId) oeffneArtefakt(art, tr.ref)
   }
 
   const linksBreite = sicht === 'links' ? '100%' : sicht === 'rechts' ? '0' : `${teilung * 100}%`
@@ -1310,7 +1346,7 @@ function App() {
               <Leiste aktiv={aktivR} menue={menueBei} listeTitel={t('ui.leiste.alleReiter')}
                 liste={() => reiter.map((r) => ({ titel: `${r.key === aktivR ? '▸ ' : ''}${r.titel}`, neben: t(`ui.leiste.art.${r.art}` as Schluessel), aktion: () => setAktivR(r.key) }))}
                 plus={<>
-                  {(() => { const db = raum.artefakte.find((a) => a.typ === 'dateien'); return db ? <button class={`knopf dateien icon${aktivR === `a:${db.id}` ? ' an' : ''}`} title={t('ui.reiter.dateienTitel')} aria-label={t('ui.reiter.dateienTitel')} onClick={() => oeffneArtefakt(db)}><I n="folder" /></button> : null })()}
+                  {(() => { const db = raum.artefakte.find((a) => a.typ === 'dateien'); return db ? <button class={`knopf dateien icon${aktivR === artKey(raum.projekt.id, db.id) ? ' an' : ''}`} title={t('ui.reiter.dateienTitel')} aria-label={t('ui.reiter.dateienTitel')} onClick={() => oeffneArtefakt(db)}><I n="folder" /></button> : null })()}
                   <button class="knopf plus icon" title={t('ui.reiter.plusTitel')} aria-label={t('ui.reiter.plusTitel')} onClick={artefaktMenue}><I n="plus" /></button>
                 </>}>
                 {reiter.map((r) => (
@@ -1481,13 +1517,13 @@ function App() {
                     <button class="knopf" onClick={async () => {
                       if (p.art === 'dienst') {
                         // Der Dialog zeigt Startbefehl und die Zeile fürs Briefing; bestätigt wird dort.
-                        if (raum?.projekt.id !== p.projektId) await waehleProjekt(p.projektId)
+                        if (!await waehleProjekt(p.projektId)) return
                         const d = (await ruf<Dienst[]>('dienste', p.projektId)).find((x) => `dienst:${x.name}` === p.kennung)
                         setEingangOffen(false)
                         if (d) setDialog({ art: 'dienst-start', dienst: d, projektId: p.projektId })
                         return
                       }
-                      if (raum?.projekt.id !== p.projektId) await waehleProjekt(p.projektId)
+                      if (!await waehleProjekt(p.projektId)) return
                       if (p.sitzung && p.art !== 'hinweis') waehleSitzung(p.sitzung)
                       // Eine Lieferung ohne Empfänger: die Datei mit Notiz und Pfaden rechts öffnen.
                       if (p.art === 'lieferung' && p.text) void ruf('zeigeDatei', p.projektId, p.text).catch(() => undefined)

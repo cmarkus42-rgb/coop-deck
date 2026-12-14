@@ -7,7 +7,7 @@ import path from 'path'
 import crypto from 'crypto'
 import { EventEmitter } from 'events'
 import { spawn, execFileSync, type ChildProcess } from 'child_process'
-import { Ablage, HOME, RUNS, TYPEN, nutzer, setzeNutzer, sprachVorgabe, ensureDir, readJson, writeFileAtomic, writeJson, innerhalb, enhancedPath, kurz } from './basis'
+import { Ablage, HOME, RUNS, TYPEN, nutzer, setzeNutzer, sprachVorgabe, ensureDir, readJson, readJsonStreng, writeFileAtomic, writeJson, innerhalb, enhancedPath, kurz } from './basis'
 import { Projekte, coopDir, sprachDatei, type Projekt, type Artefakt, type ArtefaktTyp, type CliId, type Dienst, type ProjektMeta, type WeitererOrdner, metaRegeln } from './projekte'
 import { Sitzungen, ADAPTER, verfuegbareClis, type Sitzung } from './sitzungen'
 import * as rm from './roadmap'
@@ -121,6 +121,7 @@ export class Deck extends EventEmitter {
     this.projekte.suchen()
     await this.sitzungen.aufnehmen()
     this.sitzungen.on('ausgabe', (sid, data, seq) => this.emit('ausgabe', sid, data, seq))
+    this.sitzungen.on('neu-verbunden', (sid) => this.emit('neu-verbunden', sid))
     this.sitzungen.on('geaendert', (s: Sitzung) => { this.emit('sitzung', s); this.emit('eingang') })
     this.sitzungen.on('schlange', (sid, n) => { this.emit('schlange', sid, n); this.emit('eingang') })
     this.sitzungen.on('zugestellt', (sid: string, kennung: string) => {
@@ -594,7 +595,7 @@ export class Deck extends EventEmitter {
     const a = aid ? alle.find((x) => x.id === aid) : alle[0]
     if (!a) throw new Error(aid ? t('roadmap.fehlt', { id: aid }) : t('roadmap.keine'))
     const datei = this.projekte.datenPfad(p, a)!
-    return { a, r: rm.normalisieren(readJson(datei, {})), datei }
+    return { a, r: rm.normalisieren(readJsonStreng(datei, {})), datei }
   }
 
   // --- Briefing (SE-08, RM-02) -------------------------------------------
@@ -1436,7 +1437,7 @@ export class Deck extends EventEmitter {
         if (!rest[0]) throw new Error(t('befehl.uebergabeAufruf'))
         const a = this.projekte.artefakte(p).find((x) => x.typ === 'uebergabe') ?? this.neuesArtefakt(p.id, { typ: 'uebergabe', titel: t('uebergabe.titel') })
         const datei = this.projekte.datenPfad(p, a)!
-        const u = wt.uebergabenNormalisieren(readJson(datei, {}))
+        const u = wt.uebergabenNormalisieren(readJsonStreng(datei, {}))
         const e: wt.Uebergabe = { id: wt.naechsteUebergabeId(u), zeit: new Date().toISOString(), von: s?.titel ?? von, stand: rest[0], offen: alle('offen').filter(Boolean), naechster: flag('naechster') || undefined }
         u.eintraege.unshift(e)
         writeJson(datei, u)
