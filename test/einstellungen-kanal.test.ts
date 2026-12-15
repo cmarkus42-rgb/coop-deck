@@ -189,6 +189,11 @@ test('Einstellungen der Oberfläche über den Kanal: Thema setzen meldet hell an
     // Der Dialog benennt den Rechner über dieselbe Methode.
     assert.equal((await ui.ruf<{ name: string }>('rechnerBenennen', 'Esstisch')).name, 'Esstisch')
     assert.match((await cli(deck, projekt, ['einstellung', 'zeige', 'rechner.name'])).aus, /^rechner\.name = Esstisch/)
+    // Tauchgang (R-85): das Fenster ist gelb, meldet dem System aber dunkel, damit Seiten und Terminal im dunklen scuba stehen.
+    await ui.ruf('einstellen', { thema: 'tauchgang' })
+    assert.equal(hell.at(-1), false)
+    assert.equal(deck.dunkelThema, 'scuba')
+    assert.equal(deck.hellThema, 'scuba-day')
   } finally {
     ui.stop()
     kanal.trennen()

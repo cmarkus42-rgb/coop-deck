@@ -35,7 +35,7 @@ Das Deck besteht aus zwei Teilen: dem Fenster und dem Kern. Der Kern hält Proje
 
 Ohne Fenster fehlt, was nur ein Fenster kann: Bilder für `coop bild` und das Thema des Systems. Mitteilungen zeigt dann das System selbst (unter Linux mit `notify-send`). Anhalten, starten und als Dienst einrichten: siehe [Der Befehl coop](10-befehl-coop.md), Abschnitt „Der Kern“.
 
-Ist nach einem Update der laufende Kern noch der alte, fragt das Fenster, ob es ihn neu starten soll. Sessions überleben das; Dienste, die der Kern gestartet hat, werden beendet, und die Frage nennt sie.
+Ist nach einem Update der laufende Kern noch der alte, startet das Fenster ihn ohne Frage neu und sagt danach kurz, von welcher Fassung zu welcher. Sessions laufen in tmux weiter, Dienste, die der Kern gestartet hat, ebenso: Der neue Kern übernimmt sie und kann sie stoppen und neu starten. Nur ein Kern bis 0.0.5 beendet seine Dienste beim Neustart noch; welche, nennt der Hinweis. Ist der laufende Kern neuer als das Fenster (eine ältere App geöffnet), bleibt er, und das Fenster sagt es nur.
 
 ## Die erste Session
 

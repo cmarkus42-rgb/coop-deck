@@ -128,7 +128,7 @@ Permissions of the system need your click too: the microphone at the first dicta
 
 ## Updating later
 
-In the source run `git pull`, then `npm ci` and `npm run app` (Linux: `npm run app:linux` and `npm run build`). Replace the app in the same place. If the old core is still running afterwards, the window asks whether to restart it; sessions survive that.
+In the source run `git pull`, then `npm ci` and `npm run app` (Linux: `npm run app:linux` and `npm run build`). Replace the app in the same place. If the old core is still running afterwards, the window restarts it and says so briefly; sessions and services survive that.
 
 ## When something does not work
 

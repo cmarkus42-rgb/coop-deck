@@ -136,7 +136,7 @@ test('Werkzeug auf zwei Rechnern: Heimat je Arbeit, Session im Ordner der Arbeit
     const hierB = alle.projekte.find((p) => p.kennung === ARBEIT_B && !p.rechner)!
     assert.equal(alle.projekte.find((p) => p.kennung === WZ && !p.rechner)?.art, 'werkzeug')
     assert.equal(alle.projekte.find((p) => p.kennung === WZ && p.rechner === 'dort')?.art, 'werkzeug')
-    assert.deepEqual(alle.projekte.find((p) => p.kennung === ARBEIT_A && p.rechner === 'dort')?.werkzeug, { id: `@dort:${WZ}`, kennung: WZ, name: 'Werkzeug' })
+    assert.deepEqual(alle.projekte.find((p) => p.kennung === ARBEIT_A && p.rechner === 'dort')?.werkzeug, { id: `@dort:${WZ}`, kennung: WZ, name: 'Werkzeug', unter: 'projekte/a' }, 'mit dem Pfad im Werkzeug, durch die Weiche gereicht')
     assert.equal(hierA.werkzeug?.kennung, WZ)
 
     // Heimat der Arbeit a: dort, an beiden bestätigt. Abgeglichen wird über die Kennung der Arbeit.

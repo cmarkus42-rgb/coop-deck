@@ -75,7 +75,7 @@ export interface WerkzeugZeile {
   kennung?: string
   art?: 'werkzeug'
   /** Bei einer Arbeit: ihr Werkzeug. `id` ist die Kennung im Register des Rechners, auf dem die Arbeit liegt. */
-  werkzeug?: { id: string; kennung?: string; name?: string }
+  werkzeug?: { id: string; kennung?: string; name?: string; unter?: string }
 }
 
 /** Schlüssel einer Zeile der Leiste: Rechner (leer: dieser) und Kennung. */

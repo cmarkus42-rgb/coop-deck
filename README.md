@@ -42,7 +42,8 @@ The screenshots show a demo project, with a plain terminal standing in for a CLI
 - **Voice**: dictation with local speech recognition, reading notes aloud with the system voice or a Piper voice of your own, an optional Bluetooth remote.
 - **Several computers**: take another Mac or Linux machine in over SSH and work on its projects and sessions from here. Each project has one home computer, agreed in the window on both sides, so two machines never write the same files; move the home when you travel, and work offline at home.
 - **Tools on every computer**: mark a project as a tool, and each of its works gets its own home while the tool and its services run on every machine.
-- **Two windows if you like**: detach the artifact area into a window of its own, move it to a second screen, and snap it back on.
+- **Two windows if you like**: detach the artifact area into a window of its own, move it to a second screen, and snap it back on. On a laptop, one button brings the other window to the front.
+- **Five colour schemes** from the NeonCipher design system: Night, Dusk, Ember, Day and Scuba, a yellow window around dark terminals. Tool projects carry a colour of their own in each.
 - **Services and projects managed by right-click**: start, stop, restart, switch off or remove a service and read its last output; rename, favour, hide or remove a project without touching its files.
 - **Search and command palette**, project templates, import of a finished HTML page as an artifact.
 
@@ -64,7 +65,7 @@ The deck is a new code base, not a fork. It takes the tmux control-mode parser a
 
 ## Status
 
-Version 0.0.5, built and used daily by one person. It works for that person's projects; expect rough edges elsewhere.
+Version 0.0.6, built and used daily by one person. It works for that person's projects; expect rough edges elsewhere.
 
 - Developed on macOS. On Linux the core tests run in CI, but the window itself has not been tried by hand there yet. Windows only through WSL.
 - If the project lives in a synced folder (iCloud, Dropbox, OneDrive), put the output elsewhere: one build writes well over a thousand files at once. `COOP_DECK_RELEASE=<folder> npm run app` sets it for one run; to keep it, write the folder into the first line of a file `release.lokal` in the project, which stays out of the repository.

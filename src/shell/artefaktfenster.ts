@@ -123,6 +123,14 @@ export class Artefaktfenster {
         this.loesen(Math.max(0, Number(teilung) || 0))
       },
       artefakteZurueck: () => this.zurueck(),
+      /** Das andere Fenster nach vorn holen, auch aus dem Vollbild (eigener Space) und aus dem Dock. */
+      fensterWechseln: () => {
+        const ziel = ausHaupt ? this.fenster : h
+        if (!this.geloest || !ziel || ziel.isDestroyed()) return
+        if (ziel.isMinimized()) ziel.restore()
+        ziel.show()
+        ziel.focus()
+      },
       ausklinkenLage: () => ({ geloest: this.geloest, zustand: this.geloest ? this.kopplung.zustand : 'eingebettet' }),
       /** Nachricht ans andere Fenster. Den letzten Abgleich des Hauptfensters bekommt ein neues Artefaktfenster beim Start. */
       ausklinkenSenden: (n: unknown) => {

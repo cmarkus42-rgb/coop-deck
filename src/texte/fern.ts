@@ -25,7 +25,7 @@ export const de = {
   'fern.neustart.eigen': 'Das Deck dort ist schon neu genug; nur der laufende Kern ist älter. „Dort neu starten“ (coop rechner verbinden {name} --kern-neu) beendet ihn und startet einen neuen.',
   'fern.neustart.fremd': 'Das Deck dort ist schon neu genug; nur der laufende Kern ist älter, und dieses Deck hat ihn nicht gestartet. „Dort neu starten“ fragt vorher nach (coop rechner verbinden {name} --kern-neu --auch-fremd).',
   'fern.kernNeu.deckAnders': 'Ein Neustart hilft nicht: Auch das Deck auf {name} hat die Fassung {dort} (Fernprotokoll {pd}), hier ist es {hier} (Fernprotokoll {ph}). Dort zuerst den neuen Stand bauen oder installieren.',
-  'fern.kernNeu.fremd': 'Der Kern auf {name} (PID {pid}) ist nicht von diesem Deck gestartet; vielleicht braucht ihn dort ein Fenster oder ein anderes Deck. Beendet wird er nur mit Bestätigung: coop rechner verbinden {name} --kern-neu --auch-fremd. Sessions dort laufen in tmux weiter; Dienste, die jener Kern gestartet hat, enden.',
+  'fern.kernNeu.fremd': 'Der Kern auf {name} (PID {pid}) ist nicht von diesem Deck gestartet; vielleicht braucht ihn dort ein Fenster oder ein anderes Deck. Beendet wird er nur mit Bestätigung: coop rechner verbinden {name} --kern-neu --auch-fremd. Sessions dort laufen in tmux weiter, Dienste ebenso, der neue Kern übernimmt sie; nur ein Kern bis 0.0.5 beendet seine Dienste noch.',
   'fern.kernNeu.stopptNicht': 'Der Kern auf {name} (PID {pid}) hat sich in 15 Sekunden nicht beendet. Dort nachsehen: coop kern status.',
   'fern.projekt.form': 'Den Ordner dort als absoluten Pfad angeben oder mit ~/ (in Anführungszeichen, sonst setzt die Shell hier ihr eigenes Heimatverzeichnis ein).',
   'fern.projekt.fehlt': 'Dort gibt es keinen Ordner {pfad}. Es wird nichts angelegt.',
@@ -83,8 +83,8 @@ coop rechner projekte <name>      Projekte des Kerns dort, über die Verbindung
 coop rechner projekt <name> <pfad>   einen Ordner dort als Projekt aufnehmen (Pfad dort: absolut oder '~/…')
 --deck, --zustand und --socket gelten auf dem anderen Rechner. --stoppen beendet den Kern dort, wenn dieses Deck ihn gestartet hat.
 --kern-neu: Meldet der Rechner eine andere Fassung, weil dort noch ein älterer Kern läuft, endet dieser, und ein neuer startet.
-Einen Kern, den dieses Deck nicht gestartet hat, beendet es nur zusätzlich mit --auch-fremd. Sessions dort laufen in tmux weiter;
-Dienste, die jener Kern gestartet hat, enden. verbinden wartet auf das Ergebnis dieses Versuchs, höchstens 90 Sekunden.`,
+Einen Kern, den dieses Deck nicht gestartet hat, beendet es nur zusätzlich mit --auch-fremd. Sessions dort laufen in tmux weiter,
+Dienste ebenso (nur ein Kern bis 0.0.5 beendet sie noch). verbinden wartet auf das Ergebnis dieses Versuchs, höchstens 90 Sekunden.`,
   'cli.rechner.keine': 'Kein Rechner eingetragen. coop rechner neu <ssh-ziel> fügt einen hinzu.',
   'cli.rechner.fassung': 'Fassung {dort}',
   'cli.rechner.fassungAnders': 'Fassung {dort} (hier {hier})',
@@ -130,11 +130,11 @@ Dienste, die jener Kern gestartet hat, enden. verbinden wartet auf das Ergebnis 
   'einst.rechner.stoppenFrage': 'Den Kern auf {name} auch beenden? Dieses Deck hat ihn gestartet.',
   'einst.rechner.keine': 'Noch kein Rechner eingetragen.',
   'einst.rechner.kernNeu': 'Dort neu starten',
-  'einst.rechner.kernNeuTitel': 'Den älteren Kern dort beenden und einen neuen aus dem Deck dort starten. Sessions dort laufen in tmux weiter; Dienste, die jener Kern gestartet hat, enden.',
+  'einst.rechner.kernNeuTitel': 'Den älteren Kern dort beenden und einen neuen aus dem Deck dort starten. Sessions dort laufen in tmux weiter, Dienste ebenso, der neue Kern übernimmt sie; nur ein Kern bis 0.0.5 beendet seine Dienste noch.',
   'einst.rechner.fassung': 'Fassung dort {dort}',
   'einst.rechner.fassungAnders': 'Fassung dort {dort}, hier {hier}: verschieden, aber verträglich',
   'einst.rechner.fehlt': 'Das Deck dort ist älter und kann noch nicht: {liste}',
-  'einst.rechner.kernNeuFremd': 'Den Kern auf {name} (PID {pid}) beenden und neu starten? Dieses Deck hat ihn nicht gestartet; vielleicht braucht ihn dort ein Fenster oder ein anderes Deck. Sessions dort laufen in tmux weiter; Dienste, die jener Kern gestartet hat, enden.',
+  'einst.rechner.kernNeuFremd': 'Den Kern auf {name} (PID {pid}) beenden und neu starten? Dieses Deck hat ihn nicht gestartet; vielleicht braucht ihn dort ein Fenster oder ein anderes Deck. Sessions dort laufen in tmux weiter, Dienste ebenso, der neue Kern übernimmt sie; nur ein Kern bis 0.0.5 beendet seine Dienste noch.',
   'einst.rechner.jetzt': 'Jetzt verbinden',
   'einst.rechner.projekt': 'Ordner dort als Projekt aufnehmen',
   'einst.rechner.projektPlatzhalter': '/pfad/dort oder ~/ordner',
@@ -188,7 +188,7 @@ export const en: Record<keyof typeof de, string> = {
   'fern.neustart.eigen': 'The deck there is already new enough; only the running core is older. “Restart there” (coop rechner verbinden {name} --kern-neu) ends it and starts a new one.',
   'fern.neustart.fremd': 'The deck there is already new enough; only the running core is older, and this deck did not start it. “Restart there” asks first (coop rechner verbinden {name} --kern-neu --auch-fremd).',
   'fern.kernNeu.deckAnders': 'A restart would not help: the deck on {name} has version {dort} as well (remote protocol {pd}), here it is {hier} (remote protocol {ph}). Build or install the new state there first.',
-  'fern.kernNeu.fremd': 'The core on {name} (PID {pid}) was not started by this deck; a window or another deck there may need it. It is only ended with confirmation: coop rechner verbinden {name} --kern-neu --auch-fremd. Sessions there keep running in tmux; services that core started end.',
+  'fern.kernNeu.fremd': 'The core on {name} (PID {pid}) was not started by this deck; a window or another deck there may need it. It is only ended with confirmation: coop rechner verbinden {name} --kern-neu --auch-fremd. Sessions there keep running in tmux, and so do services; the new core takes them over. Only a core up to 0.0.5 still ends its services.',
   'fern.kernNeu.stopptNicht': 'The core on {name} (PID {pid}) did not end within 15 seconds. Check there: coop kern status.',
   'fern.projekt.form': 'Give the folder there as an absolute path or starting with ~/ (in quotes, otherwise the shell here puts in its own home folder).',
   'fern.projekt.fehlt': 'There is no folder {pfad} there. Nothing is created.',
@@ -246,8 +246,8 @@ coop rechner projekte <name>      projects of the core there, over the connectio
 coop rechner projekt <name> <path>   add a folder there as a project (path there: absolute or '~/…')
 --deck, --zustand and --socket apply on the other computer. --stoppen ends the core there if this deck started it.
 --kern-neu: if the computer reports a different version because an older core is still running there, that core ends and a new one starts.
-A core this deck did not start is only ended with --auch-fremd as well. Sessions there keep running in tmux;
-services that core started end. verbinden waits for the outcome of this attempt, at most 90 seconds.`,
+A core this deck did not start is only ended with --auch-fremd as well. Sessions there keep running in tmux,
+and so do services (only a core up to 0.0.5 still ends them). verbinden waits for the outcome of this attempt, at most 90 seconds.`,
   'cli.rechner.keine': 'No computer listed. coop rechner neu <ssh-target> adds one.',
   'cli.rechner.fassung': 'version {dort}',
   'cli.rechner.fassungAnders': 'version {dort} (here {hier})',
@@ -293,11 +293,11 @@ services that core started end. verbinden waits for the outcome of this attempt,
   'einst.rechner.stoppenFrage': 'Also end the core on {name}? This deck started it.',
   'einst.rechner.keine': 'No computer listed yet.',
   'einst.rechner.kernNeu': 'Restart there',
-  'einst.rechner.kernNeuTitel': 'End the older core there and start a new one from the deck there. Sessions there keep running in tmux; services that core started end.',
+  'einst.rechner.kernNeuTitel': 'End the older core there and start a new one from the deck there. Sessions there keep running in tmux, and so do services; the new core takes them over. Only a core up to 0.0.5 still ends its services.',
   'einst.rechner.fassung': 'Version there {dort}',
   'einst.rechner.fassungAnders': 'Version there {dort}, here {hier}: different, but compatible',
   'einst.rechner.fehlt': 'The deck there is older and cannot do this yet: {liste}',
-  'einst.rechner.kernNeuFremd': 'End and restart the core on {name} (PID {pid})? This deck did not start it; a window or another deck there may need it. Sessions there keep running in tmux; services that core started end.',
+  'einst.rechner.kernNeuFremd': 'End and restart the core on {name} (PID {pid})? This deck did not start it; a window or another deck there may need it. Sessions there keep running in tmux, and so do services; the new core takes them over. Only a core up to 0.0.5 still ends its services.',
   'einst.rechner.jetzt': 'Connect now',
   'einst.rechner.projekt': 'Add a folder there as a project',
   'einst.rechner.projektPlatzhalter': '/path/there or ~/folder',

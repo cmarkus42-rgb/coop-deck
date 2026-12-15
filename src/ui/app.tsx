@@ -10,7 +10,7 @@ import { Dialoge, DIENST_LAMPE, type DialogArt } from './dialoge'
 import { gebiet, setzeSprache, sprache, t, tIn, SPRACHEN, type Schluessel, type Sprache } from '../texte'
 import { MAC, befehl, kuerzel } from './plattform'
 import { angemeldet, aufrufPruefen, ruecksprung, type Verknuepfung } from '../core/konnektor'
-import { ausId, themaId, themen, type Gestaltung, type Thema, type ThemaId } from '../core/thema'
+import { ausId, inhaltId, seitenThemen, themaId, themen, type Gestaltung, type Thema, type ThemaId } from '../core/thema'
 import { leisteOrdnen } from '../core/heimat-regeln'
 import { arbeitenZuordnen, zeilenSchluessel } from '../core/werkzeug-regeln'
 import { nachNeustart, type KernStand } from './adressen'
@@ -72,6 +72,8 @@ function springe(key: string, ref: string): void {
 
 function Ansichten(p: { reiter: Reiter[]; aktiv: string | null; zieht: boolean }) {
   const host = useRef<HTMLDivElement>(null)
+  // Die Seiten stehen im Thema des Inhalts, im Tauchgang also dunkel; so auch der Grund, bevor eine Seite geladen ist.
+  useEffect(() => T.inhaltAn(host.current), [])
   useEffect(() => {
     const el = host.current!
     for (const r of p.reiter) {
@@ -115,6 +117,18 @@ function Ansichten(p: { reiter: Reiter[]; aktiv: string | null; zieht: boolean }
 }
 
 /**
+ * Thema ans Fenster (V6, R-54, R-85): am Wurzelelement die Kennung des Fensters, in `data-inhalt` die von Terminal und
+ * Ansichten. Meist dieselbe; im Tauchgang ist das Fenster gelb (scuba-day) und der Inhalt dunkel (scuba).
+ */
+function themaAnlegen(g: Gestaltung, t: Thema): void {
+  const w = document.documentElement
+  w.dataset.theme = themaId(g, t)
+  w.dataset.inhalt = inhaltId(g, t)
+  for (const el of document.querySelectorAll<HTMLElement>('.terminal, .ansichten')) T.inhaltAn(el)
+  T.setzeThema()
+}
+
+/**
  * Terminal einer Session. `fern`: Name des Rechners, auf dem sie läuft (R-62); dorthin geht nichts, was einen Pfad
  * hier voraussetzt (Ablage aus der Zwischenablage, Hineinziehen). `eingefroren`: dieser Rechner ist gerade getrennt.
  * `sichtbar`: ist sie es nicht, geht ihr Strom nicht mehr durch den Tunnel (`terminalZu`), bis sie wieder vorn ist.
@@ -124,6 +138,7 @@ function TerminalFlaeche(p: { sid: string; projektId: string; fern?: string; ein
   const zu = () => { if (!p.fern) return; void ruf('terminalZu', p.sid).catch(() => undefined); T.zuruecksetzen(p.sid) }
   useEffect(() => {
     const el = host.current!
+    T.inhaltAn(el)
     const tm = T.terminal(p.sid)
     el.replaceChildren(tm.el)
     const passe = () => void T.anpassen(p.sid)
@@ -367,6 +382,14 @@ function App() {
    * blendet „Gesehen“ hier im Fenster aus (R-79). Verschwindet ein Posten von selbst, fällt er aus der Liste: kommt er
    * später wieder, steht er wieder da.
    */
+  // Werkzeuge in der Leiste (R-74): zugeklappt, bis man sie aufklappt; gemerkt je Werkzeug in diesem Fenster.
+  const [werkzeugOffen, setWerkzeugOffen] = useState<Record<string, boolean>>(() => { try { const x = JSON.parse(localStorage.getItem('coop.werkzeugOffen') ?? '{}'); return x && typeof x === 'object' && !Array.isArray(x) ? x : {} } catch { return {} } })
+  const werkzeugKlappen = (schluessel: string) => setWerkzeugOffen((alt) => {
+    const neu = { ...alt, [schluessel]: !alt[schluessel] }
+    if (!neu[schluessel]) delete neu[schluessel]
+    try { localStorage.setItem('coop.werkzeugOffen', JSON.stringify(neu)) } catch { /* Speicher voll oder gesperrt */ }
+    return neu
+  })
   const [gesehen, setGesehen] = useState<string[]>(() => { try { const x = JSON.parse(localStorage.getItem('coop.eingangGesehen') ?? '[]'); return Array.isArray(x) ? x.filter((y) => typeof y === 'string') : [] } catch { return [] } })
   const eingangGelesen = useRef(false)
   const postenSchluessel = (p: Posten) => `${p.rechner ?? ''}|${p.art}|${p.projektId}|${p.kennung}`
@@ -794,8 +817,12 @@ function App() {
     const frisch = () => { if (frischTimer) clearTimeout(frischTimer); frischTimer = setTimeout(() => void auffrischen(), 200) }
     let eingangTimer: ReturnType<typeof setTimeout> | null = null
     let projekteTimer: ReturnType<typeof setTimeout> | null = null
+    // Hinweis der Hülle nach dem Abgleich der Fassung mit dem Kern (R-84): beim Öffnen und wenn sie ihn meldet.
+    const kernHinweis = () => { if (!NUR_ARTEFAKTE) void fenster<string | null>('kernHinweis').then((h) => { if (h) meldeRuhig(h) }).catch(() => undefined) }
+    kernHinweis()
     deck.bei((name, ...a) => {
       if (!ereignisHier(name)) return
+      if (name === 'kern-hinweis') return kernHinweis()
       const r = stand.current.raum
       if (name === 'ausgabe') return T.ausgabe(a[0], a[1], a[2])
       // Die Verbindung zum Kern stand wieder (R-58): Bildschirme neu aus tmux, Eingang und Raum neu lesen, was dazwischen geschah.
@@ -879,11 +906,11 @@ function App() {
           setDialog(null); setEingangOffen(false); setPalette(false); setMenue(null)
           if (rueckVorBild.current !== null) { setRueckOffen(rueckVorBild.current); rueckVorBild.current = null }
           document.querySelector('.schleier .dialog')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-          wurzel.dataset.theme = letztesThema.current ?? 'night'
-          T.setzeThema()
+          themaAnlegen(stand.current.gestaltung, stand.current.thema)
           return
         }
-        if (o.thema) { wurzel.dataset.theme = o.thema; T.setzeThema() }
+        // Eine Kennung der Seiten (scuba) zeigt das Fenster in dem Thema, zu dem sie gehört (Tauchgang: scuba-day).
+        if (o.thema) { const a = ausId(o.thema as ThemaId); themaAnlegen(a.gestaltung, a.thema) }
         const r = stand.current.raum
         if (o.zeige === 'eingang') setEingangOffen(true)
         else if (o.zeige === 'palette') setPalette(true)
@@ -982,17 +1009,19 @@ function App() {
 
   useEffect(() => {
     document.documentElement.dataset.thema = thema
-    // Die Einstellung nennt Gestaltung und Thema (dunkel, hell …); am Wurzelelement steht die Kennung der Tokens (V6, R-54).
+    themaAnlegen(gestaltung, thema)
     const id = themaId(gestaltung, thema)
-    document.documentElement.dataset.theme = id
-    T.setzeThema()
-    // Nacht, Dämmerung und Glut sind alle „dunkel“: die Seiten des Decks merken den Wechsel nicht am System und laden neu.
-    // Auch von Tag aus: die Seite kennt sonst nur das dunkle Thema, das bei ihrem letzten Laden galt. Ebenso bei einer
-    // anderen Gestaltung: hell bleibt für das System hell, die Seite braucht aber die andere Kennung.
+    // Die Seiten des Decks wählen beim Laden aus zwei Kennungen (dunkel, hell) und wechseln danach nur mit dem System.
+    // Neu laden muss eine Seite, wenn das, was sie ohne Laden zeigen würde (die alte Kennung für hell oder dunkel des
+    // Systems jetzt), nicht mehr das ist, was jetzt gilt: von Nacht zu Glut, von Tag zu einer anderen Gestaltung, vom
+    // Tauchgang (hell: scuba-day) zum Tag. Von Glut zu Tag genügt der Wechsel des Systems.
     const vorher = letztesThema.current as ThemaId | null
     letztesThema.current = id
-    if (vorher && vorher !== id) for (const key of ansichten.keys()) ereignisAn(key, 'thema', { thema: id })
-    if (vorher && vorher !== id && (thema !== 'hell' || ausId(vorher).gestaltung !== gestaltung)) {
+    const jetzt = seitenThemen(gestaltung, thema)
+    const alt = vorher ? seitenThemen(ausId(vorher).gestaltung, ausId(vorher).thema) : null
+    const seiteJetzt = jetzt.hellAktiv ? jetzt.hell : jetzt.dunkel
+    if (vorher && vorher !== id) for (const key of ansichten.keys()) ereignisAn(key, 'thema', { thema: seiteJetzt })
+    if (alt && (jetzt.hellAktiv ? alt.hell : alt.dunkel) !== seiteJetzt) {
       const basis = stand.current.z?.basis ?? ''
       for (const w of ansichten.values()) { try { if ((basis && w.getURL().startsWith(basis)) || fernSeiteVon(w.getURL())) w.reload() } catch { /* lädt noch */ } }
     }
@@ -1032,7 +1061,8 @@ function App() {
     if (!konnektorDarf(key)) return
     try { ansichten.get(key)?.send('coop-konnektor-ereignis', { name, daten }) } catch { /* lädt noch */ }
   }
-  const themaName = () => themaId(stand.current.gestaltung, stand.current.thema)
+  // Das Thema, in dem die Seite steht (im Tauchgang scuba, nicht das gelbe Fenster).
+  const themaName = () => inhaltId(stand.current.gestaltung, stand.current.thema)
   const sitzungInfo = (aid: string) => {
     const s = stand.current.raum?.sitzungen.find((x) => x.id === stand.current.aktivS)
     return s ? { id: s.id, titel: s.titel, verknuepft: stand.current.verkn[s.id]?.artefakt === aid } : null
@@ -1694,17 +1724,17 @@ function App() {
 
   return (
     <>
-      {NUR_ARTEFAKTE ? <ArtefaktKopf projekt={raum ? (raum.rechner ? `${raum.projekt.name} · ${raum.rechner}` : raum.projekt.name) : ''} angedockt={aus.angedockt} zurueck={aus.zurueck} /> : <div class={`kopf${kopfWorte ? ' beschriftet' : ''}`} ref={kopfEl}>
+      {NUR_ARTEFAKTE ? <ArtefaktKopf projekt={raum ? (raum.rechner ? `${raum.projekt.name} · ${raum.rechner}` : raum.projekt.name) : ''} angedockt={aus.angedockt} zurueck={aus.zurueck} wechseln={aus.wechseln} /> : <div class={`kopf${kopfWorte ? ' beschriftet' : ''}`} ref={kopfEl}>
         <span class="marke">Coop <i>Deck</i></span>
         <button class="knopf flach" title={t('ui.kopf.leisteTitel')} aria-label={leisteZu ? t('ui.kopf.projekteZeigen') : t('ui.kopf.projekteAusblenden')} onClick={() => setLeisteZu(!leisteZu)}><I n="sidebar" /><span class="wort">{leisteZu ? t('ui.kopf.projekteZeigen') : t('ui.kopf.projekteAusblenden')}</span></button>
         <span class="projektname">{raum ? (fernName ? `${raum.projekt.name} · ${fernName}` : raum.projekt.name) : ''}</span>
         <span class="frei" />
         <Klappe an={kopfBeschriftet} um={() => { setKopfBeschriftet(!kopfBeschriftet); void ruf('einstellen', { kopfBeschriftet: !kopfBeschriftet }) }} />
         <span class="gruppe" title={t('ui.kopf.bereicheTitel')}>
-          {aus.geloest ? <button class="knopf an" title={t('ui.ausklinken.zurueckTitel')} onClick={aus.zurueck}><I n="view-both" /><span class="wort">{t('ui.ausklinken.zurueck')}</span></button> : (['links', 'beide', 'rechts'] as Sicht[]).map((s) => <button class={`knopf${sicht === s ? ' an' : ''}`} title={t(`ui.sicht.${s}`)} onClick={() => setSicht(s)}><I n={s === 'links' ? 'view-left' : s === 'beide' ? 'view-both' : 'view-right'} /><span class="wort">{t(`ui.sicht.${s}`)}</span></button>)}
+          {aus.geloest ? <>{!aus.angedockt && <button class="knopf" title={t('ui.ausklinken.zuArtefaktenTitel')} onClick={aus.wechseln}><I n="frame" /><span class="wort">{t('ui.ausklinken.zuArtefakten')}</span></button>}<button class="knopf an" title={t('ui.ausklinken.zurueckTitel')} onClick={aus.zurueck}><I n="view-both" /><span class="wort">{t('ui.ausklinken.zurueck')}</span></button></> : (['links', 'beide', 'rechts'] as Sicht[]).map((s) => <button class={`knopf${sicht === s ? ' an' : ''}`} title={t(`ui.sicht.${s}`)} onClick={() => setSicht(s)}><I n={s === 'links' ? 'view-left' : s === 'beide' ? 'view-both' : 'view-right'} /><span class="wort">{t(`ui.sicht.${s}`)}</span></button>)}
         </span>
         <button class={`knopf${eingangOffen ? ' an' : ''}`} title={t('ui.eingang')} onClick={() => setEingangOffen(!eingangOffen)}><I n="bell" /><span class="wort">{t('ui.eingang')}</span>{dringend ? <span class="zaehler">{dringend}</span> : null}</button>
-        <button class="knopf" title={t(gestaltung === 'bluecollar' ? 'ui.thema.wechselnSchlicht' : 'ui.thema.wechseln')} onClick={() => { const reihe = themen(gestaltung); const neu = reihe[(reihe.indexOf(thema) + 1) % reihe.length]; setThema(neu); void ruf('einstellen', { thema: neu }) }}><I n={thema === 'hell' ? 'sun' : 'moon'} /><span class="wort">{t(thema === 'hell' ? 'ui.thema.tag' : thema === 'daemmer' ? 'ui.thema.daemmer' : thema === 'glut' ? 'ui.thema.glut' : 'ui.thema.nacht')}</span></button>
+        <button class="knopf" title={t(gestaltung === 'bluecollar' ? 'ui.thema.wechselnSchlicht' : 'ui.thema.wechseln')} onClick={() => { const reihe = themen(gestaltung); const neu = reihe[(reihe.indexOf(thema) + 1) % reihe.length]; setThema(neu); void ruf('einstellen', { thema: neu }) }}><I n={thema === 'hell' ? 'sun' : 'moon'} /><span class="wort">{t(thema === 'hell' ? 'ui.thema.tag' : thema === 'daemmer' ? 'ui.thema.daemmer' : thema === 'glut' ? 'ui.thema.glut' : thema === 'tauchgang' ? 'ui.thema.tauchgang' : 'ui.thema.nacht')}</span></button>
         <button class={`knopf mikro ${diktat}`} title={t('ui.diktat.titel', { ziel: zielName(aufnahme.current?.feld ?? sprachZiel()) })} onMouseDown={(e) => e.preventDefault()} onClick={() => aktion.current('diktat')}>
           <I n={diktat === 'nimmt' ? 'stop' : diktat === 'erkennt' ? 'clock' : 'mic'} /><span class="wort">{diktat === 'nimmt' ? t('ui.diktat.aufnahme', { ziel: zielName(aufnahme.current?.feld ?? sprachZiel()) }) : diktat === 'erkennt' ? t('ui.diktat.erkennt') : t('ui.diktat')}</span>
         </button>
@@ -2121,11 +2151,17 @@ function App() {
    * Eine Zeile der Projektleiste. Als Funktion gerufen, nicht als Komponente: sie steht im Rumpf von `App` und wäre als
    * Komponente bei jedem Zeichnen eine neue, das Feld zum Umbenennen verlöre dabei Eingabe und Fokus.
    */
-  function projektZeile(p: Projekt, mitRechner = false, arbeit = false): ComponentChildren {
-    // Unter einem Werkzeug folgen seine Arbeiten (R-74), eingerückt; eine Arbeit eines anderen Rechners nennt ihn.
+  function projektZeile(p: Projekt, mitRechner = false, arbeit = false, klappe?: { offen: boolean; anzahl: number; schluessel: string }): ComponentChildren {
+    // Unter einem Werkzeug folgen seine Arbeiten (R-74), eingerückt und zugeklappt, bis man es aufklappt; die offene
+    // Arbeit bleibt auch zugeklappt sichtbar. Eine Arbeit eines anderen Rechners nennt ihn.
     if (p.art === 'werkzeug' && !arbeit) {
       const unter = arbeitenUnter(p)
-      if (unter.length) return <Fragment key={`w|${zeilenSchluessel(p)}`}>{projektZeile(p, mitRechner, true)}{unter.map((a) => projektZeile(a, !!a.rechner && a.rechner !== p.rechner, true))}</Fragment>
+      if (unter.length) {
+        const schluessel = p.kennung ?? zeilenSchluessel(p)
+        const offen = !!werkzeugOffen[schluessel]
+        const sichtbar = offen ? unter : unter.filter((a) => a.id === raum?.projekt.id)
+        return <Fragment key={`w|${zeilenSchluessel(p)}`}>{projektZeile(p, mitRechner, true, { offen, anzahl: unter.length, schluessel })}{sichtbar.map((a) => projektZeile(a, !!a.rechner && a.rechner !== p.rechner, true))}</Fragment>
+      }
     }
     const n = achtungJe(p.id)
     const laufend = laufendAlle
@@ -2133,13 +2169,14 @@ function App() {
     const dort = p.rechner
     const mk = p.marke
     return (
-      <div key={`${dort ?? ''}|${p.id}`} class={`projekt${p.werkzeug && arbeit ? ' arbeit' : ''}${raum?.projekt.id === p.id ? ' aktiv' : ''}${laufend[p.id] ? ' laeuft' : ''}${p.ausgeblendet ? ' blass' : ''}${p.getrennt ? ' getrennt' : ''}`} onClick={() => projektWaehlen(p)} onContextMenu={(e) => projektMenue(e, p)} title={`${dort ? `${dort}: ${p.pfad}` : p.pfad}\n${t('ui.pm.titel')}`}>
+      <div key={`${dort ?? ''}|${p.id}`} class={`projekt${p.art === 'werkzeug' ? ' werkzeug' : ''}${p.werkzeug && arbeit ? ' arbeit' : ''}${raum?.projekt.id === p.id ? ' aktiv' : ''}${laufend[p.id] ? ' laeuft' : ''}${p.ausgeblendet ? ' blass' : ''}${p.getrennt ? ' getrennt' : ''}`} onClick={() => projektWaehlen(p)} onContextMenu={(e) => projektMenue(e, p)} title={`${dort ? `${dort}: ${p.pfad}` : p.pfad}\n${t('ui.pm.titel')}`}>
         {benenneP === p.id && !dort
           ? <input class="feld name" maxLength={120} value={p.name} title={t('ui.pm.benennenFeld')} ref={(el) => { if (el && document.activeElement !== el) { el.focus(); el.select() } }}
               onClick={(e) => e.stopPropagation()} onContextMenu={(e) => e.stopPropagation()}
               onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') projektBenannt(p, (e.target as HTMLInputElement).value); if (e.key === 'Escape') projektBenannt(p, null) }}
               onBlur={(e) => projektBenannt(p, (e.target as HTMLInputElement).value)} />
           : <span class="name">{p.name}</span>}
+        {klappe && <button class="klapp" aria-expanded={klappe.offen} title={t(klappe.offen ? 'ui.leiste.arbeitenZu' : 'ui.leiste.arbeitenAuf', { n: klappe.anzahl })} onClick={(e) => { e.stopPropagation(); werkzeugKlappen(klappe.schluessel) }}>{klappe.offen ? '▾' : `▸ ${klappe.anzahl}`}</button>}
         {mitRechner && dort ? <span class="heimat" title={t('ui.fern.aufRechner', { name: dort })}>{dort}</span> : null}
         {mk?.auchDort !== undefined && <button class="heimat" title={t('ui.heimat.auchDortTitel', { name: mk.auchDort || (dort ? t('ui.heimat.hierName') : '') })} onClick={(e) => { e.stopPropagation(); heimatDialog(p) }}>{t('ui.heimat.auchDort', { name: mk.auchDort || t('ui.heimat.hierName') })}</button>}
         {mk?.heimatGetrennt !== undefined && <span class="heimat" title={t('ui.heimat.heimatGetrenntTitel', { name: mk.heimatGetrennt })}>{t('ui.heimat.heimatGetrennt', { name: mk.heimatGetrennt })}</span>}

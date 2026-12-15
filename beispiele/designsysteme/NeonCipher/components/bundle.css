@@ -69,11 +69,11 @@
 .nc-btn.nc-btn--icon.nc-btn--sm { width: var(--control-sm); }
 
 /* Day: Tintenkörper, harter Schatten. */
-[data-theme="day"] .nc-btn { --nc-side: var(--ink); --nc-inset: var(--stroke-md); filter: drop-shadow(3px 3px 0 var(--ink)); }
-[data-theme="day"] .nc-btn:hover { filter: drop-shadow(5px 5px 0 var(--ink)); transform: translate(-1px, -1px); }
-[data-theme="day"] .nc-btn:active { filter: none; transform: translate(2px, 2px); }
-[data-theme="day"] .nc-btn--outline { --nc-fill: var(--surface-raised); --nc-text: var(--ink); }
-[data-theme="day"] .nc-btn--outline:hover { --nc-fill: var(--cyan-wash); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-btn { --nc-side: var(--ink); --nc-inset: var(--stroke-md); filter: drop-shadow(3px 3px 0 var(--ink)); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-btn:hover { filter: drop-shadow(5px 5px 0 var(--ink)); transform: translate(-1px, -1px); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-btn:active { filter: none; transform: translate(2px, 2px); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-btn--outline { --nc-fill: var(--surface-raised); --nc-text: var(--ink); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-btn--outline:hover { --nc-fill: var(--cyan-wash); }
 
 /* Quiet und Disabled stehen zuletzt, damit sie in beiden Themes gelten. */
 .nc-btn.nc-btn--quiet { --nc-fill: transparent; --nc-side: transparent; --nc-text: var(--ink); filter: none; transform: none; }
@@ -92,8 +92,8 @@
 }
 .nc-btn.nc-btn:disabled::after,
 .nc-btn.nc-btn[aria-disabled="true"]::after { background: var(--nc-fill); }
-[data-theme="day"] .nc-btn.nc-btn:disabled,
-[data-theme="day"] .nc-btn.nc-btn[aria-disabled="true"] { --nc-side: var(--line); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-btn.nc-btn:disabled,
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-btn.nc-btn[aria-disabled="true"] { --nc-side: var(--line); }
 
 /* ---------- TextField ---------- */
 .nc-field { display: grid; gap: var(--space-2); min-width: 0; }
@@ -189,9 +189,9 @@
   font-weight: 700;
 }
 .nc-panel__body { margin: 0; color: var(--ink-muted); }
-[data-theme="day"] .nc-panel { --nc-edge: var(--ink); --nc-face: var(--surface); filter: drop-shadow(6px 6px 0 var(--ink)); }
-[data-theme="day"] .nc-panel--raised { --nc-face: var(--surface-raised); }
-[data-theme="day"] .nc-panel--active { filter: drop-shadow(6px 6px 0 var(--cyan-deep)); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-panel { --nc-edge: var(--ink); --nc-face: var(--surface); filter: drop-shadow(6px 6px 0 var(--ink)); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-panel--raised { --nc-face: var(--surface-raised); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-panel--active { filter: drop-shadow(6px 6px 0 var(--cyan-deep)); }
 
 /* ---------- Meter ---------- */
 .nc-meter {
@@ -265,8 +265,8 @@
 .nc-tag--neutral { color: var(--ink-muted); }
 .nc-tag--neutral::before { border: var(--stroke-md) solid var(--ink-faint); border-radius: var(--radius-pill); background: none; filter: none; }
 /* Day: keine leuchtende Lampe, sondern gedruckte Marke mit Tintenkontur. */
-[data-theme="day"] .nc-tag::before { filter: drop-shadow(1.5px 0 0 var(--ink)) drop-shadow(-1.5px 0 0 var(--ink)) drop-shadow(0 1.5px 0 var(--ink)) drop-shadow(0 -1.5px 0 var(--ink)); }
-[data-theme="day"] .nc-tag--neutral::before { border-color: var(--ink); filter: none; }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-tag::before { filter: drop-shadow(1.5px 0 0 var(--ink)) drop-shadow(-1.5px 0 0 var(--ink)) drop-shadow(0 1.5px 0 var(--ink)) drop-shadow(0 -1.5px 0 var(--ink)); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-tag--neutral::before { border-color: var(--ink); filter: none; }
 /* Stempel: gefüllte, schräg geschnittene Marke für den einen Status, der die Ansicht bestimmt. */
 .nc-tag.nc-tag--stamp {
   padding: var(--space-1) var(--space-4);
@@ -329,11 +329,11 @@
 .nc-switch input:disabled + .nc-switch__track::after { background: var(--line); box-shadow: none; }
 .nc-switch input:disabled ~ .nc-switch__label { color: var(--ink-faint); }
 .nc-switch--lg { min-height: var(--control-lg); }
-[data-theme="day"] .nc-switch__track::after { background: var(--ink); box-shadow: none; height: 20px; }
-[data-theme="day"] .nc-switch input:checked + .nc-switch__track { border-color: var(--ink); background: var(--cyan); }
-[data-theme="day"] .nc-switch input:checked + .nc-switch__track::after { background: var(--ink); box-shadow: none; }
-[data-theme="day"] .nc-switch input:disabled + .nc-switch__track { border-color: var(--line); }
-[data-theme="day"] .nc-switch input:disabled + .nc-switch__track::after { background: var(--line); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-switch__track::after { background: var(--ink); box-shadow: none; height: 20px; }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-switch input:checked + .nc-switch__track { border-color: var(--ink); background: var(--cyan); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-switch input:checked + .nc-switch__track::after { background: var(--ink); box-shadow: none; }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-switch input:disabled + .nc-switch__track { border-color: var(--line); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-switch input:disabled + .nc-switch__track::after { background: var(--line); }
 
 /* ---------- Icon ---------- */
 .nc-icon {
@@ -379,10 +379,10 @@
 .nc-tab:focus-visible { outline: var(--stroke-md) solid var(--focus); outline-offset: -5px; }
 .nc-tab[aria-selected="true"]:focus-visible { outline-color: var(--on-neon); }
 .nc-tabs--lg .nc-tab { min-height: var(--control-lg); }
-[data-theme="day"] .nc-tabs { border-bottom-color: var(--ink); }
-[data-theme="day"] .nc-tab { background: var(--surface-raised); box-shadow: inset 0 0 0 var(--stroke-md) var(--ink); }
-[data-theme="day"] .nc-tab:hover { background: var(--cyan-wash); color: var(--ink); }
-[data-theme="day"] .nc-tab[aria-selected="true"] { background: var(--cyan); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-tabs { border-bottom-color: var(--ink); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-tab { background: var(--surface-raised); box-shadow: inset 0 0 0 var(--stroke-md) var(--ink); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-tab:hover { background: var(--cyan-wash); color: var(--ink); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-tab[aria-selected="true"] { background: var(--cyan); }
 
 /* ---------- Dialog ---------- */
 .nc-scrim { position: fixed; inset: 0; display: grid; place-items: center; padding: var(--space-4); background: var(--scrim); }
@@ -417,8 +417,8 @@
 .nc-dialog__title { margin: 0 0 var(--space-2); font-family: var(--font-display); font-size: 24px; line-height: 30px; font-weight: 700; color: var(--title-ink); text-shadow: 3px 3px 0 var(--misprint); }
 .nc-dialog__body { margin: 0; color: var(--ink); }
 .nc-dialog__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); margin-top: var(--space-6); }
-[data-theme="day"] .nc-dialog { --nc-edge: var(--ink); filter: drop-shadow(8px 8px 0 var(--ink)); }
-[data-theme="day"] .nc-dialog::after { background: var(--surface-raised); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-dialog { --nc-edge: var(--ink); filter: drop-shadow(8px 8px 0 var(--ink)); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-dialog::after { background: var(--surface-raised); }
 
 /* ---------- List: jede Zeile eine Platte ---------- */
 .nc-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
@@ -451,11 +451,11 @@ a.nc-list__item:active, button.nc-list__item:active { transform: translate(3px, 
 .nc-list__text { display: grid; flex: 1; min-width: 0; }
 .nc-list__meta { color: var(--ink-muted); font-size: 14px; line-height: 20px; font-weight: 400; }
 .nc-list__end { flex: none; color: var(--ink); font-family: var(--font-mono); font-size: 14px; line-height: 20px; font-weight: 600; }
-[data-theme="day"] .nc-list { gap: var(--space-3); }
-[data-theme="day"] .nc-list__item { border: var(--stroke-md) solid var(--ink); border-left-width: var(--stroke-xl); background: var(--surface-raised); box-shadow: 4px 4px 0 var(--ink); }
-[data-theme="day"] a.nc-list__item:hover, [data-theme="day"] button.nc-list__item:hover { border-color: var(--ink); background: var(--cyan-wash); }
-[data-theme="day"] .nc-list__item[aria-current], [data-theme="day"] .nc-list__item[aria-selected="true"] { border-color: var(--ink); background: var(--cyan); box-shadow: 4px 4px 0 var(--ink); }
-[data-theme="day"] .nc-list__item[aria-current] .nc-list__meta, [data-theme="day"] .nc-list__item[aria-selected="true"] .nc-list__meta { color: var(--on-neon); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-list { gap: var(--space-3); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-list__item { border: var(--stroke-md) solid var(--ink); border-left-width: var(--stroke-xl); background: var(--surface-raised); box-shadow: 4px 4px 0 var(--ink); }
+:is([data-theme="day"], [data-theme="scuba-day"]) a.nc-list__item:hover, :is([data-theme="day"], [data-theme="scuba-day"]) button.nc-list__item:hover { border-color: var(--ink); background: var(--cyan-wash); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-list__item[aria-current], :is([data-theme="day"], [data-theme="scuba-day"]) .nc-list__item[aria-selected="true"] { border-color: var(--ink); background: var(--cyan); box-shadow: 4px 4px 0 var(--ink); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-list__item[aria-current] .nc-list__meta, :is([data-theme="day"], [data-theme="scuba-day"]) .nc-list__item[aria-selected="true"] .nc-list__meta { color: var(--on-neon); }
 
 /* ---------- Table ---------- */
 .nc-table-wrap { overflow-x: auto; }
@@ -481,8 +481,8 @@ a.nc-list__item:active, button.nc-list__item:active { transform: translate(3px, 
 .nc-table tbody tr[aria-selected="true"] td:first-child { box-shadow: inset var(--stroke-xl) 0 0 var(--cyan); }
 .nc-table .nc-table__num { font-family: var(--font-mono); font-weight: 600; text-align: right; white-space: nowrap; }
 .nc-table td.nc-table__num { font-size: 14px; line-height: 20px; }
-[data-theme="day"] .nc-table th { background: var(--ink); color: var(--ground); }
-[data-theme="day"] .nc-table tbody tr[aria-selected="true"] td:first-child { box-shadow: inset var(--stroke-xl) 0 0 var(--ink); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-table th { background: var(--ink); color: var(--ground); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-table tbody tr[aria-selected="true"] td:first-child { box-shadow: inset var(--stroke-xl) 0 0 var(--ink); }
 
 /* ---------- Navigation ---------- */
 .nc-nav { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
@@ -527,8 +527,8 @@ a.nc-list__item:active, button.nc-list__item:active { transform: translate(3px, 
   font-weight: 700;
 }
 .nc-nav__count { margin-left: auto; font-family: var(--font-mono); font-size: 14px; line-height: 20px; font-weight: 600; }
-[data-theme="day"] .nc-nav__item:hover { box-shadow: inset var(--stroke-xl) 0 0 var(--ink); }
-[data-theme="day"] .nc-nav__item[aria-current] { background: var(--cyan); box-shadow: inset var(--stroke-xl) 0 0 var(--ink), 3px 3px 0 var(--ink); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-nav__item:hover { box-shadow: inset var(--stroke-xl) 0 0 var(--ink); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-nav__item[aria-current] { background: var(--cyan); box-shadow: inset var(--stroke-xl) 0 0 var(--ink), 3px 3px 0 var(--ink); }
 
 .nc-nav--bar { grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0; border-top: var(--stroke-lg) solid var(--edge-lo); background: linear-gradient(180deg, var(--surface-raised), var(--surface)); }
 .nc-nav--bar .nc-nav__item {
@@ -544,8 +544,8 @@ a.nc-list__item:active, button.nc-list__item:active { transform: translate(3px, 
 }
 .nc-nav--bar .nc-nav__item:hover { box-shadow: none; }
 .nc-nav--bar .nc-nav__item[aria-current] { background: var(--cyan-wash); box-shadow: inset 0 var(--stroke-xl) 0 var(--cyan); font-weight: 700; }
-[data-theme="day"] .nc-nav--bar { border-top-color: var(--ink); background: var(--surface); }
-[data-theme="day"] .nc-nav--bar .nc-nav__item[aria-current] { background: var(--cyan); box-shadow: inset 0 var(--stroke-xl) 0 var(--ink); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-nav--bar { border-top-color: var(--ink); background: var(--surface); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-nav--bar .nc-nav__item[aria-current] { background: var(--cyan); box-shadow: inset 0 var(--stroke-xl) 0 var(--ink); }
 
 .nc-topbar {
   display: flex;
@@ -561,16 +561,16 @@ a.nc-list__item:active, button.nc-list__item:active { transform: translate(3px, 
 }
 .nc-topbar__title { margin: 0; font-family: var(--font-display); font-size: 20px; line-height: 24px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--title-ink); text-shadow: 2px 2px 0 var(--misprint); }
 .nc-topbar__end { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; }
-[data-theme="day"] .nc-topbar { border-bottom-color: var(--ink); background: var(--surface-raised); box-shadow: none; }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-topbar { border-bottom-color: var(--ink); background: var(--surface-raised); box-shadow: none; }
 
 /* ---------- Ergänzt 25.11.2026 (Systemübersicht): Sekundärtaste, Readout, Banner, Segment ---------- */
 /* Sekundärtaste: Material statt Neon, für alle Aktionen neben der einen primären. */
 .nc-btn--secondary { --nc-fill: var(--surface-overlay); --nc-side: var(--edge-lo); --nc-text: var(--ink); --nc-glow: transparent; }
 .nc-btn--secondary:hover { --nc-fill: var(--surface-raised); filter: none; }
 .nc-btn--secondary[aria-pressed="true"] { --nc-fill: var(--cyan-wash); --nc-side: var(--cyan); --nc-press: 2px; }
-[data-theme="day"] .nc-btn--secondary { --nc-fill: var(--surface-raised); --nc-text: var(--ink); }
-[data-theme="day"] .nc-btn--secondary:hover { --nc-fill: var(--cyan-wash); }
-[data-theme="day"] .nc-btn--secondary[aria-pressed="true"] { --nc-fill: var(--cyan); --nc-side: var(--ink); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-btn--secondary { --nc-fill: var(--surface-raised); --nc-text: var(--ink); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-btn--secondary:hover { --nc-fill: var(--cyan-wash); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-btn--secondary[aria-pressed="true"] { --nc-fill: var(--cyan); --nc-side: var(--ink); }
 
 /* Readout: ein Messwert in einer Mulde. Wert in data-Schrift, Abweichung als Balken links plus Schriftfarbe. */
 .nc-readout {
@@ -594,8 +594,8 @@ a.nc-list__item:active, button.nc-list__item:active { transform: translate(3px, 
 .nc-readout--active { --nc-fill: var(--cyan); }
 .nc-readout--active .nc-readout__value { color: var(--cyan-ink); }
 .nc-readout--stale .nc-readout__value { color: var(--ink-faint); }
-[data-theme="day"] .nc-readout { box-shadow: var(--sunk), inset 0 0 0 var(--stroke-md) var(--ink), inset var(--stroke-xl) 0 0 var(--nc-fill); }
-[data-theme="day"] .nc-readout--active .nc-readout__value { color: var(--ink); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-readout { box-shadow: var(--sunk), inset 0 0 0 var(--stroke-md) var(--ink), inset var(--stroke-xl) 0 0 var(--nc-fill); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-readout--active .nc-readout__value { color: var(--ink); }
 
 /* Banner: Hinweis über dem Inhalt. Platte mit Markierungsbalken in der Zustandsfarbe, Lampe mit Wort. */
 .nc-banner {
@@ -616,9 +616,9 @@ a.nc-list__item:active, button.nc-list__item:active { transform: translate(3px, 
 .nc-banner--warning::before { width: 14px; height: 12px; margin: 0; transform: none; clip-path: polygon(50% 0, 100% 100%, 0 100%); filter: none; }
 .nc-banner--danger { --nc-fill: var(--danger); padding-left: calc(var(--space-3) + var(--space-4)); background: linear-gradient(160deg, var(--surface-raised), var(--surface)) var(--space-3) 0 / calc(100% - var(--space-3)) 100% no-repeat, repeating-linear-gradient(-45deg, var(--warning) 0 8px, var(--on-neon) 8px 16px); box-shadow: 0 3px 0 var(--edge-lo); }
 .nc-banner--danger::before { transform: none; margin: 0; }
-[data-theme="day"] .nc-banner { background: var(--surface-raised); box-shadow: inset var(--stroke-xl) 0 0 var(--nc-fill), inset 0 0 0 var(--stroke-md) var(--ink), 4px 4px 0 var(--ink); }
-[data-theme="day"] .nc-banner--danger { background: linear-gradient(var(--surface-raised), var(--surface-raised)) var(--space-3) 0 / calc(100% - var(--space-3)) 100% no-repeat, repeating-linear-gradient(-45deg, var(--warning) 0 8px, var(--on-neon) 8px 16px); box-shadow: inset 0 0 0 var(--stroke-md) var(--ink), 4px 4px 0 var(--ink); }
-[data-theme="day"] .nc-banner::before { filter: drop-shadow(1.5px 0 0 var(--ink)) drop-shadow(-1.5px 0 0 var(--ink)) drop-shadow(0 1.5px 0 var(--ink)) drop-shadow(0 -1.5px 0 var(--ink)); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-banner { background: var(--surface-raised); box-shadow: inset var(--stroke-xl) 0 0 var(--nc-fill), inset 0 0 0 var(--stroke-md) var(--ink), 4px 4px 0 var(--ink); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-banner--danger { background: linear-gradient(var(--surface-raised), var(--surface-raised)) var(--space-3) 0 / calc(100% - var(--space-3)) 100% no-repeat, repeating-linear-gradient(-45deg, var(--warning) 0 8px, var(--on-neon) 8px 16px); box-shadow: inset 0 0 0 var(--stroke-md) var(--ink), 4px 4px 0 var(--ink); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-banner::before { filter: drop-shadow(1.5px 0 0 var(--ink)) drop-shadow(-1.5px 0 0 var(--ink)) drop-shadow(0 1.5px 0 var(--ink)) drop-shadow(0 -1.5px 0 var(--ink)); }
 
 /* Segment: Wahl aus wenigen gleichrangigen Werten (Filter, Farbschema) in einer Mulde. aria-pressed trägt die Wahl. */
 .nc-seg { display: inline-flex; gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-xs); background: var(--well); box-shadow: var(--sunk), inset 0 0 0 var(--stroke-md) var(--line); }
@@ -641,9 +641,9 @@ a.nc-list__item:active, button.nc-list__item:active { transform: translate(3px, 
 .nc-seg > button:hover { background: var(--surface-overlay); }
 .nc-seg > button[aria-pressed="true"] { background: linear-gradient(180deg, var(--shine), transparent 55%), var(--cyan); color: var(--on-neon); }
 .nc-seg > button:focus-visible { outline: var(--stroke-md) solid var(--focus); outline-offset: -3px; }
-[data-theme="day"] .nc-seg { box-shadow: var(--sunk), inset 0 0 0 var(--stroke-md) var(--ink); }
-[data-theme="day"] .nc-seg > button:hover { background: var(--cyan-wash); }
-[data-theme="day"] .nc-seg > button[aria-pressed="true"] { background: var(--cyan); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-seg { box-shadow: var(--sunk), inset 0 0 0 var(--stroke-md) var(--ink); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-seg > button:hover { background: var(--cyan-wash); }
+:is([data-theme="day"], [data-theme="scuba-day"]) .nc-seg > button[aria-pressed="true"] { background: var(--cyan); }
 @media (any-pointer: coarse) { .nc-seg > button { min-height: var(--control-lg); } }
 
 @media (prefers-reduced-motion: reduce) {

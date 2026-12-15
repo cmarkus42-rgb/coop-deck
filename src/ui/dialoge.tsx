@@ -668,7 +668,7 @@ function Einstellungen(p: Props) {
           <label>{t('ui.einst.gestaltung')}
             <select class="feld" value={p.gestaltung} onChange={async (e) => {
               const neu = (e.target as HTMLSelectElement).value as Gestaltung
-              // Ein Thema, das die neue Gestaltung nicht kennt (Dämmerung, Glut), wird ihr dunkles.
+              // Ein Thema, das die neue Gestaltung nicht kennt (Dämmerung, Glut, Tauchgang), wird ihr dunkles.
               const thema = themaAus(neu, p.thema)
               p.setGestaltung(neu); p.setThema(thema)
               p.setZ({ ...p.z, einstellungen: await ruf<Zustand['einstellungen']>('einstellen', { gestaltung: neu, thema }) })
@@ -682,7 +682,7 @@ function Einstellungen(p: Props) {
               p.setThema(neu)
               p.setZ({ ...p.z, einstellungen: await ruf<Zustand['einstellungen']>('einstellen', { thema: neu }) })
             }}>
-              {themen(p.gestaltung).map((th) => <option value={th}>{t(p.gestaltung === 'bluecollar' ? (th === 'hell' ? 'ui.thema.hell' : 'ui.thema.dunkel') : th === 'hell' ? 'ui.thema.tag' : th === 'daemmer' ? 'ui.thema.daemmer' : th === 'glut' ? 'ui.thema.glut' : 'ui.thema.nacht')}</option>)}
+              {themen(p.gestaltung).map((th) => <option value={th}>{t(p.gestaltung === 'bluecollar' ? (th === 'hell' ? 'ui.thema.hell' : 'ui.thema.dunkel') : th === 'hell' ? 'ui.thema.tag' : th === 'daemmer' ? 'ui.thema.daemmer' : th === 'glut' ? 'ui.thema.glut' : th === 'tauchgang' ? 'ui.thema.tauchgang' : 'ui.thema.nacht')}</option>)}
             </select>
           </label>
         </div>

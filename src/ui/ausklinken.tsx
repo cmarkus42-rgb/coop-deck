@@ -64,6 +64,8 @@ export interface Ausklinken<R> {
   uebergabe: (pid: string) => Stand<R> | null
   /** Den Bereich zurückholen, aus beiden Fenstern. */
   zurueck: () => void
+  /** Das andere Fenster nach vorn holen. */
+  wechseln: () => void
 }
 
 export function useAusklinken<R>(p: {
@@ -144,11 +146,12 @@ export function useAusklinken<R>(p: {
     return u
   }).current
   const zurueck = useRef(() => { void fenster('artefakteZurueck') }).current
-  return { geloest, fremd, angedockt, umleiten, an, loesen, zurueck, uebergabe }
+  const wechseln = useRef(() => { void fenster('fensterWechseln') }).current
+  return { geloest, fremd, angedockt, umleiten, an, loesen, zurueck, wechseln, uebergabe }
 }
 
 /** Kopfzeile des Artefaktfensters: Name des Projekts, ob es angedockt ist, und der Knopf zum Zurückholen. */
-export function ArtefaktKopf(p: { projekt: string; angedockt: boolean; zurueck: () => void }) {
+export function ArtefaktKopf(p: { projekt: string; angedockt: boolean; zurueck: () => void; wechseln: () => void }) {
   useEffect(() => { document.title = p.projekt ? `${p.projekt} · ${t('ui.ausklinken.fenster')}` : t('ui.ausklinken.fenster') }, [p.projekt])
   return (
     <div class="kopf beschriftet">
@@ -156,6 +159,7 @@ export function ArtefaktKopf(p: { projekt: string; angedockt: boolean; zurueck: 
       <span class="projektname">{p.projekt}</span>
       <span class="frei" />
       <span class="leise" title={t(p.angedockt ? 'ui.ausklinken.angedocktTitel' : 'ui.ausklinken.geloestTitel')}><I n={p.angedockt ? 'link' : 'external'} /> {t(p.angedockt ? 'ui.ausklinken.angedockt' : 'ui.ausklinken.geloest')}</span>
+      {!p.angedockt && <button class="knopf" title={t('ui.ausklinken.zumHauptTitel')} onClick={p.wechseln}><I n="terminal" /><span class="wort">{t('ui.ausklinken.zumHaupt')}</span></button>}
       <button class="knopf" title={t('ui.ausklinken.zurueckTitel')} onClick={p.zurueck}><I n="view-both" /><span class="wort">{t('ui.ausklinken.zurueck')}</span></button>
     </div>
   )

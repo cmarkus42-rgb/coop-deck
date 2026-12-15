@@ -22,7 +22,7 @@ pre code { background: none; padding: 0; border: 0; }
 table { border-collapse: collapse; margin: var(--space-2) 0 var(--space-4); }
 th, td { padding: var(--space-2) var(--space-3); text-align: left; vertical-align: top; border-bottom: var(--stroke-md) solid var(--line); }
 th { background: var(--surface-overlay); border-bottom: var(--stroke-lg) solid var(--line-strong); font-family: var(--font-mono); font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
-[data-theme='day'] th { background: var(--ink); color: var(--ground); }
+:is([data-theme='day'], [data-theme='scuba-day']) th { background: var(--ink); color: var(--ground); }
 tbody tr:hover { background: var(--surface-raised); }
 blockquote { margin: var(--space-2) 0; padding: var(--space-1) var(--space-3); border-left: var(--stroke-xl) solid var(--line-strong); color: var(--ink-muted); }
 hr { border: 0; height: var(--stroke-md); background: var(--line); margin: var(--space-6) 0; }

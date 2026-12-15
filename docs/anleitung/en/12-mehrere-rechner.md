@@ -60,7 +60,7 @@ After a new state, the other computer often still runs the core from before. Usu
 coop rechner verbinden <name> --kern-neu
 ```
 
-The deck ends the core there, as `coop kern stop` would there, starts a new one from the deck there and connects. You do not need to log in there. Sessions there keep running in tmux; services that core started end.
+The deck ends the core there, as `coop kern stop` would there, starts a new one from the deck there and connects. You do not need to log in there. Sessions there keep running in tmux, and so do services; the new core there takes them over. Only a core up to 0.0.5 still ends its services.
 
 If this deck did not start the core there (it was already running, for a window there or another deck, say), it only ends it with explicit confirmation: in the window after a question, in the terminal only with `--auch-fremd` as well. If the deck there does not understand this one either, the deck offers no restart, since it would bring back the same; build or install the new state there first.
 
@@ -151,7 +151,7 @@ You mark a tool in its `.coop/project.json`:
 - **Works** are projects with their own identifier in their own `.coop/` (it is created when the work is first opened with a `.coop/`, or when its home is set). A work’s artefacts, feedback and roadmap live there. Each work has at most one home, set and switched like any project, with agreement on both computers. A session for a work starts in the work’s folder, at its home; Claude Code reads the tool’s instructions in the folder above by itself, and the briefing names the tool and its services.
 - **The tool** has no home for using it: it opens on every computer it lies on, and its services start there. If you set a home for a tool (**Set development home**), that is its development home: only there do sessions run in the tool folder that change the tool itself, and only its core writes the tool’s `.coop/` (artefacts, storing, editing and removing services). On the other computers it says **Tool: use only, here**; starting, stopping and switching services works there.
 
-In the project bar the works stand indented under their tool, including works whose home is another computer; those carry its name and open through the connection. If a session of a work runs or it is a favourite, it stands at the top like any project. A new subfolder appears after a few seconds, at the latest when you open the tool. If you take the tool off the list, its works go with it.
+A tool has a background colour of its own in the project bar, a matching one in each theme (violet in night, dusk and day, amber in ember, buoy orange on the yellow of scuba, a pale yellow in BlueCollar). Its works are folded away at first; the arrow next to its name says how many there are and folds them out and back in, remembered for each tool. The open work stays visible while folded. Unfolded, the works stand indented under their tool, including works whose home is another computer; those carry its name and open through the connection. If a session of a work runs or it is a favourite, it stands at the top like any project. A new subfolder appears after a few seconds, at the latest when you open the tool. If you take the tool off the list, its works go with it.
 
 How the folder gets onto both computers (a synced folder, Git) does not matter to the deck: it recognises tool and works by their identifiers.
 

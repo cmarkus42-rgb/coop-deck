@@ -23,8 +23,8 @@ coop — Verbindung einer Session zum Coop Deck
   coop inhalt [neu]                            Inhaltsverzeichnisse der Projektordner: Pfade, oder frisch erzeugen
   coop anfordern "<titel>" [--text "…"] [--art foto|ton|beides] [--warten]     Fotos oder Ton vom Handy
   coop anfrage liste | zeige <kennung> | erledigt <kennung>
-  coop bild <artefakt|datei|adresse> [--breite 1280] [--hoehe 900] [--thema night|dusk|ember|bc-night]
-  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|ember|day|bc-night|bc-day]   das Deck selbst
+  coop bild <artefakt|datei|adresse> [--breite 1280] [--hoehe 900] [--thema night|dusk|ember|scuba|bc-night]
+  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|ember|scuba|scuba-day|day|bc-night|bc-day]   das Deck selbst
   coop roadmap liste | zeige <R-n> | status <R-n> <offen|in-arbeit|pruefen|erledigt|verworfen> [--notiz "…"]
   coop roadmap neu "<titel>" [--meilenstein <id>] [--beschreibung "…"] [--abnahme "…"]…
   coop roadmap notiz <R-n> "<text>"            (alle roadmap-Befehle: [--artefakt <id>])
@@ -80,7 +80,7 @@ Eine Session kann mit ihrer Shell Dateien schreiben wie du auch, also auch die E
 
 ## Der Kern
 
-Der Kern läuft auch ohne Fenster (siehe [Erste Schritte](01-start.md)). `coop kern status` sagt, ob er läuft, mit Name und Kennung des Rechners, Port, Fassung und ob ein Fenster verbunden ist. `coop kern start` startet ihn, `coop kern stop` hält ihn an; Sessions laufen dabei in tmux weiter, Dienste enden.
+Der Kern läuft auch ohne Fenster (siehe [Erste Schritte](01-start.md)). `coop kern status` sagt, ob er läuft, mit Name und Kennung des Rechners, Port, Fassung und ob ein Fenster verbunden ist. `coop kern start` startet ihn, `coop kern stop` hält ihn an; Sessions laufen dabei in tmux weiter, Dienste ebenso, und der nächste Kern übernimmt sie.
 
 `coop kern dienst ein` richtet den Kern als Dienst beim Anmelden ein: unter macOS als LaunchAgent (`~/Library/LaunchAgents/dev.coopdeck.kern.plist`), unter Linux als systemd-Unit des Benutzers (`~/.config/systemd/user/coop-deck-kern.service`). Er startet dann beim Anmelden und nach einem Absturz wieder, nicht nach `coop kern stop`. Den Suchpfad trägt der Befehl beim Einrichten ein, damit der Kern die CLIs findet; richte ihn aus einem Terminal ein, in dem sie gefunden werden. Liegen die CLIs später woanders, richte ihn neu ein. `coop kern dienst aus` entfernt ihn, `--trocken` zeigt nur, was geschähe. Als Dienst wartet ein Kern, solange schon ein anderer läuft, und übernimmt, wenn dieser endet.
 

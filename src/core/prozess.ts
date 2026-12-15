@@ -147,7 +147,7 @@ export async function kernProzess(o: { warten: boolean }): Promise<void> {
   editorSetzen(editor ?? (async (pfad) => { await kanal.fensterRuf('ordnerZeigen', [pfad], { ms: 30000, ohneFenster: t('kern.editorOhneFenster') }); return 'ordner' }))
   // „Im Finder zeigen“ aus der Projektleiste (R-82): dieselbe Fähigkeit des Fensters.
   deck.ordnerZeiger = async (pfad) => { await kanal.fensterRuf('ordnerZeigen', [pfad], { ms: 30000, ohneFenster: t('kern.ordnerOhneFenster') }) }
-  // Die Hülle erfährt bei der Anmeldung Fassung, Sprache und welche Dienste ein Neustart beenden würde.
+  // Die Hülle erfährt bei der Anmeldung Fassung, Sprache und welche Dienste der Kern führt (sie überstehen einen Neustart, R-84).
   kanal.beiHuelle(() => ({ fassung: FASSUNG, pid: process.pid, sprache: anzeigesprache(), dienste: deck.eigeneDienste() }))
   deck.kernInfo = () => ({
     ...rechner(), pid: process.pid, fassung: FASSUNG, seit, ordner: HOME, fenster: kanal.fensterDa(), oberflaeche: kanal.verbunden(), dienste: deck.eigeneDienste(),
@@ -205,8 +205,10 @@ export async function kernProzess(o: { warten: boolean }): Promise<void> {
     try { fern.stop(); kern?.zuhoeren.stop(); sp.schweigen() } catch { /* weiter */ }
     try { heimat.stop(); ferne.stop() } catch { /* weiter */ }
     try { await mobil.stop() } catch { /* weiter */ }
-    // Sessions laufen in tmux weiter; Dienste, die der Kern gestartet hat, enden mit ihm.
-    deck.stop()
+    // Sessions laufen in tmux weiter, Dienste ebenso (R-84): sie stehen in `dienst-prozesse.json`, der nächste Kern
+    // übernimmt sie. Das gilt für jedes Ende, auch für `coop kern stop`: ein Dienst (Druckschlange, Messfoto) ist auch
+    // ohne Kern nützlich, und anhalten lässt er sich gezielt in der Dienstverwaltung.
+    deck.stop({ dienste: 'lassen' })
     kanal.trennen()
     server.closeAllConnections()
     server.close()

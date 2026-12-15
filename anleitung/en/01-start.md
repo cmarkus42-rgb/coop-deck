@@ -33,7 +33,7 @@ The deck has two parts: the window and the core. The core holds projects, sessio
 
 Without a window, what only a window can do is missing: images for `coop bild` and the system theme. Notifications are then shown by the system itself (on Linux with `notify-send`). Stopping, starting and setting it up as a service: see [The coop command](10-befehl-coop.md), section “The core”.
 
-If after an update the running core is still the old one, the window asks whether to restart it. Sessions survive that; services the core started are stopped, and the question names them.
+If after an update the running core is still the old one, the window restarts it without asking and then says briefly from which build to which. Sessions keep running in tmux, and so do services the core started: the new core takes them over and can stop and restart them. Only a core up to 0.0.5 still ends its services on restart; the notice names them. If the running core is newer than the window (an older app was opened), it stays, and the window only says so.
 
 ## The first session
 

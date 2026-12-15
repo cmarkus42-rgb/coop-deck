@@ -287,6 +287,8 @@ export interface LeisteProjekt {
   heimat?: HeimatSicht
   /** Werkzeug (R-74): hat keine Heimat zum Benutzen, seine Heimat gilt nur der Weiterentwicklung. */
   art?: 'werkzeug'
+  /** Eine Arbeit (R-74): Kennung ihres Werkzeugs und ihr Pfad darin. */
+  werkzeug?: { kennung?: string; unter?: string }
 }
 
 export interface LeisteRechner { name: string; kennung?: string; zustand: string }
@@ -309,12 +311,25 @@ export interface LeisteMarke {
  *   tragen den Hinweis, die Heimat festzulegen.
  * - Ein Werkzeug (R-74) steht hier immer da, wenn es hier liegt, gleich wo seine Entwicklungs-Heimat ist: benutzt wird
  *   es an jedem Rechner. Dasselbe Werkzeug eines anderen Rechners fällt dann weg; eines, das nur dort liegt, bleibt.
+ * - Eine Arbeit ohne eigene Kennung (noch nie geöffnet, keine Heimat) ist dieselbe wie die hier, wenn Werkzeug und Pfad
+ *   darin gleich sind: Sie steht einmal da, hier, ohne Zusatz (beide Rechner haben ihr Werkzeug, die Arbeit ist dieselbe).
  */
 export function leisteOrdnen<P extends LeisteProjekt>(lokal: P[], fern: P[], rechner: LeisteRechner[]): { lokal: (P & { marke?: LeisteMarke })[]; fern: (P & { marke?: LeisteMarke })[] } {
   const kennungVon = (name?: string) => rechner.find((r) => r.name === name)?.kennung
   const nameVon = (kennung?: string) => rechner.find((r) => r.kennung && r.kennung === kennung)?.name
   const werkzeugHier = new Set(lokal.filter((l) => l.art === 'werkzeug' && l.kennung).map((l) => l.kennung))
-  const fernDa = fern.filter((f) => (f.art === 'werkzeug' ? !(f.kennung && werkzeugHier.has(f.kennung)) : f.heimat?.lage !== 'anderswo'))
+  // Arbeiten (R-74), die hier und dort im selben Werkzeug am selben Ort liegen: Schlüssel aus Werkzeug und Pfad darin.
+  const arbeitSchluessel = (p: LeisteProjekt) => (p.werkzeug?.kennung && p.werkzeug.unter ? `${p.werkzeug.kennung}|${p.werkzeug.unter}` : '')
+  const arbeitHier = new Map(lokal.filter((l) => arbeitSchluessel(l) && !l.heimat?.festgelegt).map((l) => [arbeitSchluessel(l), l]))
+  const fernDa = fern.filter((f) => {
+    if (f.art === 'werkzeug') return !(f.kennung && werkzeugHier.has(f.kennung))
+    const s = arbeitSchluessel(f)
+    // Noch ohne eigene Kennung oder mit derselben, dort ohne festgelegte Heimat: dieselbe Arbeit, sie steht hier.
+    if (s && arbeitHier.has(s) && !f.heimat?.festgelegt && (!f.kennung || f.kennung === arbeitHier.get(s)!.kennung || !arbeitHier.get(s)!.kennung)) {
+      return false
+    }
+    return f.heimat?.lage !== 'anderswo'
+  })
   const lokalAus: (P & { marke?: LeisteMarke })[] = []
   const widerspruch = new Set<string>()
   for (const l of lokal) {
@@ -330,7 +345,7 @@ export function leisteOrdnen<P extends LeisteProjekt>(lokal: P[], fern: P[], rec
       lokalAus.push({ ...l, marke: { widerspruch: true } })
       continue
     }
-    const doppelt = !h?.festgelegt && l.kennung ? (l.art === 'werkzeug' ? fern : fernDa).find((f) => f.kennung === l.kennung && !f.getrennt && !f.heimat?.festgelegt && f.heimat?.lage === 'hier') : undefined
+    const doppelt = !h?.festgelegt && l.kennung && !l.werkzeug ? (l.art === 'werkzeug' ? fern : fernDa).find((f) => f.kennung === l.kennung && !f.getrennt && !f.heimat?.festgelegt && f.heimat?.lage === 'hier') : undefined
     lokalAus.push(doppelt ? { ...l, marke: { auchDort: doppelt.rechner } } : l)
   }
   const fernAus = fernDa

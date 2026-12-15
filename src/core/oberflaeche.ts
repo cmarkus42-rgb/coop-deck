@@ -36,7 +36,7 @@ export const OBERFLAECHE = path.join(HOME, 'oberflaeche.json')
 export interface Oberflaeche {
   /** NeonCipher oder BlueCollar, die schlichte Gestaltung mit einem dunklen und einem hellen Thema (R-54). */
   gestaltung: th.Gestaltung
-  /** Nacht, Dämmerung (gedämpfte zweite Nacht), Glut (warme dritte Nacht) oder Tag: night, dusk, ember, day von NeonCipher. BlueCollar kennt nur dunkel und hell. */
+  /** Nacht, Dämmerung (gedämpfte zweite Nacht), Glut (warme dritte Nacht), Tauchgang (Fenster in Signalgelb, scuba-day; Terminal und Seiten in dunklem Petrol, scuba) oder Tag: night, dusk, ember, scuba-day/scuba, day von NeonCipher. BlueCollar kennt nur dunkel und hell. */
   thema: th.Thema
   /** Die 16 Farben des Terminals: wie das Thema sie setzt, oder bei Rot-Grün-Schwäche unterscheidbar. */
   terminalFarben: th.Palette
@@ -96,9 +96,11 @@ export function einstellen(patch: Partial<Oberflaeche>): Oberflaeche {
 
 /** Die Seiten des Decks lesen die beiden Kennungen aus /lib/texte.js und wählen danach selbst. Gibt zurück, ob das Thema hell ist. */
 export function themaSetzen(deck: Deck, e: Oberflaeche): boolean {
-  deck.dunkelThema = e.gestaltung === 'bluecollar' ? 'bc-night' : e.thema === 'daemmer' ? 'dusk' : e.thema === 'glut' ? 'ember' : 'night'
-  deck.hellThema = e.gestaltung === 'bluecollar' ? 'bc-day' : 'day'
-  return e.thema === 'hell'
+  // Im Tauchgang meldet das Fenster dunkel, obwohl es selbst gelb ist: Terminal und Seiten bleiben im dunklen scuba (R-85).
+  const s = th.seitenThemen(e.gestaltung, e.thema)
+  deck.dunkelThema = s.dunkel
+  deck.hellThema = s.hell
+  return s.hellAktiv
 }
 
 export interface OberflaecheKontext {

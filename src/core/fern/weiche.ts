@@ -138,6 +138,8 @@ export class Grenze {
       id: this.id(werkzeug.id),
       ...(typeof werkzeug.kennung === 'string' && KENNUNG.test(werkzeug.kennung) ? { kennung: werkzeug.kennung } : {}),
       ...(kurzName(werkzeug.name) !== undefined ? { name: kurzName(werkzeug.name) } : {}),
+      // Pfad der Arbeit im Werkzeug: nur relativ, ohne `..`, ohne Steuerzeichen.
+      ...(typeof werkzeug.unter === 'string' && werkzeug.unter.length <= 300 && !/[\u0000-\u001f\u007f\\]/.test(werkzeug.unter) && !werkzeug.unter.startsWith('/') && !werkzeug.unter.split('/').some((s) => s === '..' || s === '') ? { unter: werkzeug.unter } : {}),
     } : undefined
     return { ...rest, name, ...(typeof kennung === 'string' && KENNUNG.test(kennung) ? { kennung } : {}), ...(art === 'werkzeug' ? { art } : {}), ...(w ? { werkzeug: w } : {}), id: this.id(p.id), rechner: this.name }
   }

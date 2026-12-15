@@ -145,7 +145,7 @@ export const VERZEICHNIS: readonly Eintrag[] = [
   { schluessel: 'rechner.name', art: 'text', max: 60, lesen: () => rechner().name, setzen: (d, w) => { d.rechnerBenennen(leerZu(w)) } },
   oberflaecheFeld('gestaltung', 'auswahl', { werte: ['neoncipher', 'bluecollar'] }),
   oberflaecheFeld('thema', 'auswahl', {
-    werte: ['dunkel', 'daemmer', 'glut', 'hell'],
+    werte: ['dunkel', 'daemmer', 'glut', 'tauchgang', 'hell'],
     nachpruefen: (w, d, geplant) => {
       const g = th.gestaltungAus(geplant.get('oberflaeche.gestaltung') ?? d.oberflaeche().gestaltung)
       return th.themen(g).includes(w as th.Thema) ? null : t('einst.themaNicht', { thema: String(w), gestaltung: g, liste: th.themen(g).join(', ') })

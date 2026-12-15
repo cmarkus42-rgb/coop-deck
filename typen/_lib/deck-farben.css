@@ -1,8 +1,10 @@
 /*
  * Coop Deck nach NeonCipher (V6, R-37). Die Oberfläche, die Typseiten und die Seite fürs Handy
  * benutzen eigene, kurze Namen; hier zeigen sie auf die Tokens von NeonCipher und auf nichts sonst.
- * Das Thema setzt `data-theme` am Wurzelelement: night, dusk, ember, day von NeonCipher, oder bc-night, bc-day
- * der schlichten Gestaltung BlueCollar (bluecollar.css), die dieselben Token-Namen füllt.
+ * Das Thema setzt `data-theme` am Wurzelelement: night, dusk, ember, scuba, scuba-day, day von NeonCipher, oder bc-night,
+ * bc-day der schlichten Gestaltung BlueCollar (bluecollar.css), die dieselben Token-Namen füllt. Ein Element darunter kann
+ * ein eigenes `data-theme` tragen (im Tauchgang Terminal und Ansichten: scuba im gelben Fenster); deshalb stehen die
+ * kurzen Namen auch an jedem solchen Element, sonst zeigten sie auf die Tokens des Wurzelelements.
  *
  * NeonCipher trennt Füllung und Schrift: `--akzent`, `--signal`, `--gelb`, `--rot` sind Schrift- und
  * Linienfarben (…-ink), `--neon…` die Füllungen, auf denen immer `--auf-neon` steht.
@@ -10,7 +12,7 @@
 @import 'neoncipher/tokens.css';
 @import 'bluecollar.css';
 
-:root {
+:root, [data-theme] {
   --grund: var(--ground);
   --wanne: var(--well);
   --flaeche: var(--surface);
@@ -37,17 +39,38 @@
 }
 :root, [data-theme='night'] { color-scheme: dark; --neon-kante: var(--cyan); }
 /* Day: Neon hält auf Papier keinen Kontrast; jede Füllung steht in einer Tintenkante (NeonCipher, Farbe). */
-[data-theme='day'] { color-scheme: light; --neon-kante: var(--line-strong); }
-[data-theme='dusk'], [data-theme='ember'] { color-scheme: dark; --neon-kante: var(--cyan); }
+[data-theme='day'], [data-theme='scuba-day'] { color-scheme: light; --neon-kante: var(--line-strong); }
+[data-theme='dusk'], [data-theme='ember'], [data-theme='scuba'] { color-scheme: dark; --neon-kante: var(--cyan); }
 [data-theme='bc-night'] { color-scheme: dark; --neon-kante: var(--line-strong); }
 [data-theme='bc-day'] { color-scheme: light; --neon-kante: var(--line-strong); }
+
+/*
+ * Volle Auswahl (aktiver Reiter, gewählte Zeile, eingeschaltete Taste in Kopf und Leisten): in NeonCipher Cyan mit
+ * on-neon. Im gelben Tauchgang (scuba-day) trüge Neon-Cyan auf Gelb nur als Spielzeugfarbe; dort ist die Auswahl tiefes
+ * Petrol (cyan-ink) mit Schrift im hellsten Gelb, dazu wie in day Tintenbalken und harter Schatten. Kontrast prüft
+ * test/farben.test.ts.
+ */
+:root, [data-theme] { --wahl-voll: var(--cyan); --auf-wahl-voll: var(--on-neon); }
+[data-theme='scuba-day'] { --wahl-voll: var(--cyan-ink); --auf-wahl-voll: var(--surface-raised); }
+
+/*
+ * Fläche der Werkzeugzeilen in der Projektleiste (R-74, R-85). Je Thema eine Hervorhebungsfläche des Systems, die
+ * weder Auswahl (cyan-wash) noch Hover (surface-overlay) noch Marke (magenta) ist; ink darauf hält 4.5:1, ΔE zu
+ * Auswahl und Hover prüft test/farben.test.ts. Night, Dusk, Day: Violett, die vierte Farbe des Systems, im Ton des
+ * Themas. Glut: Bernstein, die eigene Farbe des Themas (wie Fehldruck und Schriftzug). Tauchgang (scuba-day, das gelbe
+ * Fenster): warning-wash ist dort Bojen-Orange und hebt sich vom Gelb ab; das dunkle scuba behält Flaschengelb (nur noch
+ * in Seiten). BlueCollar: violet-wash ist dort die Auswahl, also die gelbliche Tönung; Gelb ist dort nie Auswahl.
+ */
+:root, [data-theme='night'], [data-theme='dusk'], [data-theme='day'] { --werkzeug-flaeche: var(--violet-wash); }
+[data-theme='ember'], [data-theme='scuba'], [data-theme='scuba-day'] { --werkzeug-flaeche: var(--warning-wash); }
+[data-theme='bc-night'], [data-theme='bc-day'] { --werkzeug-flaeche: var(--warning-wash); }
 
 /*
  * Terminalfarben „farbsicher“ (R-54, aus dem Local Deck): Rot Richtung Orange, Grün Richtung Blaugrün, deutlich
  * verschieden hell, damit beide bei Rot-Grün-Schwäche auseinanderzuhalten sind. Gilt in jeder Gestaltung; was hier
  * nicht steht, bleibt aus der Standardpalette. test/farben.test.ts rechnet Kontrast und Unterscheidbarkeit nach.
  */
-:root, [data-theme='night'], [data-theme='dusk'], [data-theme='ember'], [data-theme='bc-night'] {
+:root, [data-theme='night'], [data-theme='dusk'], [data-theme='ember'], [data-theme='scuba'], [data-theme='bc-night'] {
   --ansi-sicher-red: #f0764a;
   --ansi-sicher-green: #7ee0d2;
   --ansi-sicher-yellow: #f2dc78;
@@ -55,7 +78,7 @@
   --ansi-sicher-bright-red: #ff9f7a;
   --ansi-sicher-bright-green: #b4f2e9;
 }
-[data-theme='day'], [data-theme='bc-day'] {
+[data-theme='day'], [data-theme='scuba-day'], [data-theme='bc-day'] {
   --ansi-sicher-red: #7a1d00;
   --ansi-sicher-green: #00735f;
   --ansi-sicher-yellow: #7a6100;

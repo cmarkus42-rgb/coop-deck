@@ -36,7 +36,7 @@ Bei einem Projekt auf einem [anderen Rechner](12-mehrere-rechner.md) zeigt die L
 
 ## Dienste und das Fenster
 
-Gestartet hat einen Dienst der Kern des Decks, nicht das Fenster. Er läuft weiter, wenn du das Fenster schließt oder das Deck aktualisierst, etwa während ein Druck läuft. Er endet, wenn der Kern endet (`coop kern stop`, Neustart nach einem Update).
+Gestartet hat einen Dienst der Kern des Decks, nicht das Fenster. Er läuft weiter, wenn du das Fenster schließt oder das Deck aktualisierst, etwa während ein Druck läuft. Auch ein Ende des Kerns überlebt er (`coop kern stop`, Neustart nach einem Update): Der Kern merkt sich Prozess und Startzeit jedes Dienstes in `dienst-prozesse.json` im Zustandsordner, und der nächste Kern übernimmt ihn. Stoppen und Neustarten treffen dann wie zuvor alles, was sein Befehl gestartet hat. Gehört die gemerkte Prozessnummer inzwischen einem anderen Programm, fasst das Deck es nicht an. Endet ein übernommener Dienst von selbst, zeigt die Liste ihn als Fehler, ohne Exit-Code, den kennt dann niemand mehr. Anhalten kannst du einen Dienst jederzeit in dieser Liste.
 
 ## Gemeinsame Dienste
 

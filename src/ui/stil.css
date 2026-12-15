@@ -33,7 +33,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   box-shadow: inset 0 var(--stroke-md) 0 var(--edge-hi);
   -webkit-app-region: drag; position: relative; z-index: 3; min-width: 0; overflow-x: clip;
 }
-[data-theme='day'] .kopf { background: var(--surface-raised); border-bottom-color: var(--ink); box-shadow: none; }
+:is([data-theme='day'], [data-theme='scuba-day']) .kopf { background: var(--surface-raised); border-bottom-color: var(--ink); box-shadow: none; }
 /* macOS: links sitzen die Ampelknöpfe in der Kopfzeile. Anderswo zeichnet das System den Rahmen. */
 [data-system='mac'] .kopf { padding-left: 84px; }
 .kopf > * { -webkit-app-region: no-drag; }
@@ -44,6 +44,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .kopf .marke i { font-style: normal; color: var(--magenta-ink); }
 /* Glut: der zweite Teil des Schriftzugs in Bernstein statt Magenta; sein Versatz dunkel, sonst läge Bernstein auf Bernstein. */
 [data-theme='ember'] .kopf .marke i { color: var(--misprint); text-shadow: 2px 2px 0 var(--warning-wash); }
+/* Tauchgang (scuba-day): COOP in Neopren über dunkelgelbem Fehldruck, DECK umgekehrt dunkelgelb über Neopren. */
+[data-theme='scuba-day'] .kopf .marke i { color: var(--misprint); text-shadow: 2px 2px 0 var(--ink); }
 .kopf .projektname {
   font-family: var(--font-mono); font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-muted);
   -webkit-app-region: drag; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 0;
@@ -61,7 +63,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   border-right: var(--stroke-lg) solid var(--edge-lo);
   box-shadow: inset calc(-1 * var(--stroke-md)) 0 0 var(--edge-hi);
 }
-[data-theme='day'] .leiste { background: var(--surface); border-right-color: var(--ink); box-shadow: none; }
+:is([data-theme='day'], [data-theme='scuba-day']) .leiste { background: var(--surface); border-right-color: var(--ink); box-shadow: none; }
 .leiste header { padding: var(--space-3) var(--space-3) var(--space-2); display: flex; gap: var(--space-2); }
 .leiste header .feld { flex: 1; }
 .leiste .liste { flex: 1; overflow-y: auto; padding: 0 0 var(--space-2); }
@@ -76,8 +78,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .projekt:hover { background: var(--surface-overlay); box-shadow: inset var(--stroke-xl) 0 0 var(--edge-hi); }
 .projekt.aktiv { background: linear-gradient(90deg, var(--cyan-wash), var(--surface-overlay)); box-shadow: inset var(--stroke-xl) 0 0 var(--cyan), 0 2px 0 var(--edge-lo); font-weight: 700; }
-[data-theme='day'] .projekt:hover { box-shadow: inset var(--stroke-xl) 0 0 var(--ink); }
-[data-theme='day'] .projekt.aktiv { background: var(--cyan); color: var(--on-neon); box-shadow: inset var(--stroke-xl) 0 0 var(--ink), 3px 3px 0 var(--ink); }
+:is([data-theme='day'], [data-theme='scuba-day']) .projekt:hover { box-shadow: inset var(--stroke-xl) 0 0 var(--ink); }
+:is([data-theme='day'], [data-theme='scuba-day']) .projekt.aktiv { background: var(--wahl-voll); color: var(--auf-wahl-voll); box-shadow: inset var(--stroke-xl) 0 0 var(--ink), 3px 3px 0 var(--ink); }
 .projekt .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .projekt .stern { font-family: var(--font-display); color: var(--ink-faint); background: none; border: 0; cursor: pointer; padding: 0 2px; visibility: hidden; }
 .projekt:hover .stern, .projekt .stern.an { visibility: visible; }
@@ -85,13 +87,13 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* Was läuft, steht oben; die Zahl der Sessions als Messwert. */
 .projekt.laeuft .name { color: var(--ink); font-weight: 600; }
 .projekt.aktiv.laeuft .name, .projekt.aktiv .name { font-weight: 700; }
-[data-theme='day'] .projekt.aktiv .name { color: var(--on-neon); }
+:is([data-theme='day'], [data-theme='scuba-day']) .projekt.aktiv .name { color: var(--auf-wahl-voll); }
 .projekt .sessions {
   flex: none; min-width: 20px; padding: 0 var(--space-1);
   font-family: var(--font-mono); font-size: 12px; line-height: 18px; font-weight: 700; text-align: center;
   color: var(--cyan-ink); border: var(--stroke-md) solid var(--cyan);
 }
-[data-theme='day'] .projekt .sessions { color: var(--ink); border-color: var(--ink); background: var(--cyan); }
+:is([data-theme='day'], [data-theme='scuba-day']) .projekt .sessions { color: var(--ink); border-color: var(--ink); background: var(--cyan); }
 .leiste .abschnitt.klappe { display: flex; align-items: center; gap: var(--space-2); width: 100%; background: none; border: 0; text-align: left; cursor: pointer; }
 .leiste .abschnitt.klappe:hover { color: var(--ink); }
 .leiste .abschnitt.klappe .pfeil { font-family: var(--font-text); font-size: 14px; width: 12px; }
@@ -99,6 +101,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .projekt.blass .name { color: var(--ink-muted); }
 /* Arbeit eines Werkzeugs (R-74): eingerückt unter ihm. */
 .projekt.arbeit { padding-left: calc(var(--space-4) * 2); }
+/* Werkzeug (R-74): eigene Fläche, damit es sich von Projekten und seinen Arbeiten abhebt; die Auswahl bleibt Cyan. */
+.projekt.werkzeug:not(.aktiv) { background: var(--werkzeug-flaeche); }
+.projekt.werkzeug:not(.aktiv):hover { background: var(--werkzeug-flaeche); }
+.projekt .klapp { font-family: var(--font-text); font-size: 11px; color: var(--ink-muted); background: none; border: 0; cursor: pointer; padding: 0 4px; white-space: nowrap; }
+.projekt .klapp:hover { color: var(--ink); }
 /* Projekte anderer Rechner (R-62): je Rechner ein Abschnitt; der Zustand steht ruhig daneben, nicht als Fehler. */
 .leiste .abschnitt.fern .lage { color: var(--ink-faint); }
 /* Älterer Kern dort (R-73): ein ruhiger Knopf neben dem Zustand, kein Alarm. */
@@ -127,7 +134,7 @@ button.heimat:hover { color: var(--ink); }
   background: linear-gradient(90deg, var(--edge-lo), var(--ground) 40%, var(--ground) 60%, var(--edge-hi));
 }
 .teiler:hover { background: linear-gradient(90deg, var(--edge-lo), var(--cyan-wash) 40%, var(--cyan-wash) 60%, var(--edge-hi)); }
-[data-theme='day'] .teiler { background: var(--ground); border-left: var(--stroke-md) solid var(--ink); border-right: var(--stroke-md) solid var(--ink); }
+:is([data-theme='day'], [data-theme='scuba-day']) .teiler { background: var(--ground); border-left: var(--stroke-md) solid var(--ink); border-right: var(--stroke-md) solid var(--ink); }
 
 /* Reiter: Tastenreihe mit Schräge, der gewählte leuchtet. */
 .reiterleiste {
@@ -141,7 +148,7 @@ button.heimat:hover { color: var(--ink); }
 .reiterleiste .pfeil, .reiterleiste .liste { flex: none; margin-bottom: var(--space-1); }
 .reiterleiste .pfeil:disabled { opacity: 0.35; cursor: default; }
 .reiterleiste .gedreht { display: inline-flex; transform: rotate(180deg); }
-[data-theme='day'] .reiterleiste { border-bottom-color: var(--ink); }
+:is([data-theme='day'], [data-theme='scuba-day']) .reiterleiste { border-bottom-color: var(--ink); }
 .reiter {
   display: flex; align-items: center; gap: var(--space-2); max-width: 340px; min-height: 32px; padding: 0 var(--space-2) 0 var(--space-3); cursor: pointer; flex: none;
   border: 0; background: linear-gradient(180deg, var(--surface-overlay), var(--surface-raised));
@@ -152,21 +159,25 @@ button.heimat:hover { color: var(--ink); }
 .reiter:hover { background: var(--surface-overlay); color: var(--cyan-ink); }
 .reiter.aktiv { background: linear-gradient(180deg, var(--shine), transparent 55%), var(--cyan); color: var(--on-neon); }
 .reiter:focus-visible { outline: var(--stroke-md) solid var(--focus); outline-offset: -5px; }
-[data-theme='day'] .reiter { background: var(--surface-raised); box-shadow: inset 0 0 0 var(--stroke-md) var(--ink); }
-[data-theme='day'] .reiter:hover { background: var(--cyan-wash); color: var(--ink); }
-[data-theme='day'] .reiter.aktiv { background: var(--cyan); color: var(--on-neon); }
+:is([data-theme='day'], [data-theme='scuba-day']) .reiter { background: var(--surface-raised); box-shadow: inset 0 0 0 var(--stroke-md) var(--ink); }
+:is([data-theme='day'], [data-theme='scuba-day']) .reiter:hover { background: var(--cyan-wash); color: var(--ink); }
+:is([data-theme='day'], [data-theme='scuba-day']) .reiter.aktiv { background: var(--wahl-voll); color: var(--auf-wahl-voll); }
 .reiter .titel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reiter .zu { background: none; border: 0; padding: 0 2px; cursor: pointer; color: inherit; opacity: 0.7; font-family: var(--font-display); font-size: 15px; }
 .reiter .zu:hover { opacity: 1; color: var(--danger-ink); }
-.reiter.aktiv .zu:hover { color: var(--on-neon); }
+.reiter.aktiv .zu:hover { color: var(--auf-wahl-voll); }
 .reiter .art { font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.75; }
 .reiter .name { font: inherit; color: var(--ink); padding: 0 4px; min-width: 0; height: 22px; min-height: 0; }
 .reiter.aktiv .led { filter: none; }
+/* Tauchgang (scuba-day): auf dem Petrol des aktiven Reiters trüge der Tintenring einer ruhigen Lampe nicht. */
+[data-theme='scuba-day'] .reiter.aktiv :is(.led.ruhig, .led.beendet, .led.aus) { border-color: var(--auf-wahl-voll); }
 .reiterleiste .plus, .reiterleiste .dateien, .reiterleiste .loesen { margin: 0 0 var(--space-1) var(--space-1); flex: none; }
 
 /* Inhalt: die Mulde, in der Terminal und Ansichten liegen. */
 .inhalt { flex: 1; min-height: 0; position: relative; background: var(--well); box-shadow: var(--sunk); }
 .terminal { position: absolute; inset: 0; padding: var(--space-2) var(--space-1) var(--space-1) var(--space-3); }
+/* Terminal in einem eigenen Thema (Tauchgang: dunkel im gelben Fenster) füllt die Mulde mit seiner eigenen. */
+.terminal[data-theme] { background: var(--well); }
 .terminal .xterm { height: 100%; }
 .terminal .xterm-viewport { background: transparent !important; }
 /* Session eines getrennten Rechners (R-62): der Bildschirm bleibt stehen, gedämpft wie ein abgeschaltetes Bedienelement. */
@@ -180,14 +191,14 @@ button.heimat:hover { color: var(--ink); }
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2);
   background: linear-gradient(180deg, var(--surface-raised), var(--surface)); border-bottom: var(--stroke-md) solid var(--edge-lo);
 }
-[data-theme='day'] .werkzeugleiste { background: var(--surface); border-bottom-color: var(--ink); }
+:is([data-theme='day'], [data-theme='scuba-day']) .werkzeugleiste { background: var(--surface); border-bottom-color: var(--ink); }
 .werkzeugleiste .adresse { flex: 1 1 120px; min-width: 100px; font-family: var(--font-mono); font-size: 12px; }
 /* Band: Hinweis einer Session, mit Klebeband-Etikett. */
 .band {
   display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3);
   background: linear-gradient(90deg, var(--cyan-wash), var(--surface)); border-bottom: var(--stroke-md) solid var(--cyan);
 }
-[data-theme='day'] .band { background: var(--cyan-wash); border-bottom-color: var(--ink); }
+:is([data-theme='day'], [data-theme='scuba-day']) .band { background: var(--cyan-wash); border-bottom-color: var(--ink); }
 .band .wer {
   flex: none; padding: var(--space-1) var(--space-3); background: var(--ink); color: var(--ground);
   clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); transform: rotate(-1.5deg);
@@ -206,7 +217,7 @@ button.heimat:hover { color: var(--ink); }
   background: linear-gradient(160deg, var(--surface-raised), var(--surface));
   border-top: var(--stroke-lg) solid var(--cyan); box-shadow: inset 0 var(--stroke-md) 0 var(--edge-hi);
 }
-[data-theme='day'] .rueck { background: var(--surface-raised); border-top-color: var(--ink); box-shadow: none; }
+:is([data-theme='day'], [data-theme='scuba-day']) .rueck { background: var(--surface-raised); border-top-color: var(--ink); box-shadow: none; }
 .rueck header { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); }
 .rueck header h3 { font-family: var(--font-display); font-weight: 700; font-size: 16px; margin: 0; flex: 1; letter-spacing: 0.04em; text-transform: uppercase; }
 .rueck .rumpf { overflow-y: auto; padding: 0 var(--space-3) var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); }
@@ -232,7 +243,7 @@ button.heimat:hover { color: var(--ink); }
   background: var(--surface); border-top: var(--stroke-md) solid var(--edge-lo); box-shadow: inset 0 var(--stroke-md) 0 var(--edge-hi);
   font-family: var(--font-mono); font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden;
 }
-[data-theme='day'] .fuss { border-top-color: var(--ink); box-shadow: none; }
+:is([data-theme='day'], [data-theme='scuba-day']) .fuss { border-top-color: var(--ink); box-shadow: none; }
 .fuss .pfad { overflow: hidden; text-overflow: ellipsis; color: var(--ink-muted); }
 .fuss .frei { flex: 1; }
 .fuss .dienst { display: inline-flex; align-items: center; gap: var(--space-2); background: none; border: 0; cursor: pointer; padding: 0; font-family: var(--font-mono); font-size: 12px; font-weight: 600; color: var(--ink); }
@@ -260,8 +271,8 @@ button.heimat:hover { color: var(--ink); }
 }
 .dialog::before, .menue::before, .eingang::before, .palette::before { inset: 0; background: var(--nc-edge); }
 .dialog::after, .menue::after, .eingang::after, .palette::after { inset: var(--stroke-md); background: var(--nc-face); }
-[data-theme='day'] .dialog, [data-theme='day'] .menue, [data-theme='day'] .eingang, [data-theme='day'] .palette { --nc-edge: var(--ink); --nc-face: var(--surface-raised); filter: drop-shadow(8px 8px 0 var(--ink)); }
-[data-theme='day'] .menue { filter: drop-shadow(4px 4px 0 var(--ink)); }
+:is([data-theme='day'], [data-theme='scuba-day']) .dialog, :is([data-theme='day'], [data-theme='scuba-day']) .menue, :is([data-theme='day'], [data-theme='scuba-day']) .eingang, :is([data-theme='day'], [data-theme='scuba-day']) .palette { --nc-edge: var(--ink); --nc-face: var(--surface-raised); filter: drop-shadow(8px 8px 0 var(--ink)); }
+:is([data-theme='day'], [data-theme='scuba-day']) .menue { filter: drop-shadow(4px 4px 0 var(--ink)); }
 
 .dialog { width: min(640px, 92vw); max-height: 82vh; display: flex; flex-direction: column; }
 .dialog.breit { width: min(860px, 94vw); }
@@ -285,9 +296,9 @@ button.heimat:hover { color: var(--ink); }
 .dienstliste .eintrag:hover { background: var(--surface-overlay); }
 .dienstliste .eintrag:focus-visible { outline: var(--stroke-md) solid var(--focus); outline-offset: 2px; }
 .dienstliste .eintrag[aria-selected='true'] { background: linear-gradient(90deg, var(--cyan-wash), var(--surface-overlay)); box-shadow: inset var(--stroke-xl) 0 0 var(--cyan); }
-[data-theme='day'] .dienstliste .eintrag { border: var(--stroke-md) solid var(--ink); box-shadow: inset var(--stroke-xl) 0 0 var(--ink); }
-[data-theme='day'] .dienstliste .eintrag[aria-selected='true'] { background: var(--cyan); color: var(--on-neon); }
-[data-theme='day'] .dienstliste .eintrag[aria-selected='true'] :is(b, .leise, .zustand) { color: var(--on-neon); }
+:is([data-theme='day'], [data-theme='scuba-day']) .dienstliste .eintrag { border: var(--stroke-md) solid var(--ink); box-shadow: inset var(--stroke-xl) 0 0 var(--ink); }
+:is([data-theme='day'], [data-theme='scuba-day']) .dienstliste .eintrag[aria-selected='true'] { background: var(--wahl-voll); color: var(--auf-wahl-voll); }
+:is([data-theme='day'], [data-theme='scuba-day']) .dienstliste .eintrag[aria-selected='true'] :is(b, .leise, .zustand) { color: var(--auf-wahl-voll); }
 .dienstliste .text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .dienstliste .text b { font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dienstliste .text .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -317,7 +328,7 @@ button.heimat:hover { color: var(--ink); }
   border-left: var(--stroke-xl) solid var(--edge-hi);
   background: linear-gradient(160deg, var(--surface-raised), var(--surface)); box-shadow: 0 3px 0 var(--edge-lo);
 }
-[data-theme='day'] .posten { border: var(--stroke-md) solid var(--ink); border-left-width: var(--stroke-xl); background: var(--surface-raised); box-shadow: 4px 4px 0 var(--ink); }
+:is([data-theme='day'], [data-theme='scuba-day']) .posten { border: var(--stroke-md) solid var(--ink); border-left-width: var(--stroke-xl); background: var(--surface-raised); box-shadow: 4px 4px 0 var(--ink); }
 .posten .kopfzeile { display: flex; gap: var(--space-2); align-items: center; font-family: var(--font-mono); font-size: 12px; color: var(--ink-muted); }
 .posten .kopfzeile .art { font-family: var(--font-display); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--warning-ink); }
 .posten .titel { font-weight: 600; user-select: text; }
@@ -338,8 +349,8 @@ button.heimat:hover { color: var(--ink); }
 /* Hinweis zum Anklicken (R-62): ein anderer Rechner will etwas zeigen. Über der gewöhnlichen Meldung, nicht als Fehler. */
 .meldung.ruhig { border-left-color: var(--cyan); }
 .meldung.angebot { display: flex; align-items: center; gap: var(--space-3); bottom: 96px; border-left-color: var(--cyan); }
-[data-theme='day'] .meldung { border: var(--stroke-md) solid var(--ink); border-left: var(--stroke-xl) solid var(--danger); box-shadow: 4px 4px 0 var(--ink); }
-[data-theme='day'] .meldung.angebot, [data-theme='day'] .meldung.ruhig { border-left-color: var(--cyan); }
+:is([data-theme='day'], [data-theme='scuba-day']) .meldung { border: var(--stroke-md) solid var(--ink); border-left: var(--stroke-xl) solid var(--danger); box-shadow: 4px 4px 0 var(--ink); }
+:is([data-theme='day'], [data-theme='scuba-day']) .meldung.angebot, :is([data-theme='day'], [data-theme='scuba-day']) .meldung.ruhig { border-left-color: var(--cyan); }
 
 /* Befehlspalette (UI-05) */
 .palette { width: min(680px, 92vw); max-height: 70vh; display: flex; flex-direction: column; padding-top: var(--space-2); }
@@ -347,13 +358,13 @@ button.heimat:hover { color: var(--ink); }
 .palette .liste { overflow-y: auto; padding: 0 var(--space-2) var(--space-2); }
 .palette .punkt { display: flex; align-items: center; gap: var(--space-3); width: 100%; padding: var(--space-2) var(--space-3); background: none; border: 0; text-align: left; cursor: pointer; color: var(--ink); font: inherit; }
 .palette .punkt.gewaehlt { background: linear-gradient(90deg, var(--cyan-wash), var(--surface-overlay)); box-shadow: inset var(--stroke-xl) 0 0 var(--cyan); }
-[data-theme='day'] .palette .punkt.gewaehlt { background: var(--cyan); color: var(--on-neon); box-shadow: inset var(--stroke-xl) 0 0 var(--ink); }
+:is([data-theme='day'], [data-theme='scuba-day']) .palette .punkt.gewaehlt { background: var(--wahl-voll); color: var(--auf-wahl-voll); box-shadow: inset var(--stroke-xl) 0 0 var(--ink); }
 .palette .punkt .haupt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .palette .punkt .titel, .palette .punkt .text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .palette .punkt .titel { font-weight: 600; }
 .palette .punkt .text { color: var(--ink-muted); font-size: 13px; }
 .palette .punkt .neben { flex: none; color: var(--ink-muted); font-family: var(--font-mono); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
-[data-theme='day'] .palette .punkt.gewaehlt .text, [data-theme='day'] .palette .punkt.gewaehlt .neben { color: var(--on-neon); }
+:is([data-theme='day'], [data-theme='scuba-day']) .palette .punkt.gewaehlt .text, :is([data-theme='day'], [data-theme='scuba-day']) .palette .punkt.gewaehlt .neben { color: var(--auf-wahl-voll); }
 .palette .leer { padding: var(--space-4); color: var(--ink-muted); }
 .palette footer { display: flex; gap: var(--space-4); padding: var(--space-2) var(--space-4) var(--space-4); border-top: var(--stroke-md) solid var(--line); color: var(--ink-muted); font-family: var(--font-mono); font-size: 12px; }
 
@@ -369,9 +380,9 @@ button.heimat:hover { color: var(--ink); }
 .vorlage b { font-family: var(--font-display); font-weight: 700; font-size: 16px; }
 .vorlage span { color: var(--ink-muted); font-size: 13px; }
 .vorlage.an { border-left-color: var(--cyan); background: var(--cyan-wash); box-shadow: 0 3px 0 var(--cyan-deep); }
-[data-theme='day'] .vorlage { border: var(--stroke-md) solid var(--ink); border-left-width: var(--stroke-xl); background: var(--surface-raised); box-shadow: 4px 4px 0 var(--ink); }
-[data-theme='day'] .vorlage.an { background: var(--cyan); }
-[data-theme='day'] .vorlage.an span { color: var(--on-neon); }
+:is([data-theme='day'], [data-theme='scuba-day']) .vorlage { border: var(--stroke-md) solid var(--ink); border-left-width: var(--stroke-xl); background: var(--surface-raised); box-shadow: 4px 4px 0 var(--ink); }
+:is([data-theme='day'], [data-theme='scuba-day']) .vorlage.an { background: var(--wahl-voll); }
+:is([data-theme='day'], [data-theme='scuba-day']) .vorlage.an span { color: var(--auf-wahl-voll); }
 
 /* Diktat (VO-03): der Zustand des Mikrofons ist immer zu sehen – als Füllung, ohne Blinken. */
 .sprachlage { padding: var(--space-2) var(--space-3); font-size: 13px; border-left: var(--stroke-xl) solid var(--line-strong); background: var(--well); }
@@ -386,9 +397,9 @@ button.heimat:hover { color: var(--ink); }
 :where(.kopf, .werkzeugleiste, .fuss) .knopf.mikro:where(:not(.nimmt, .erkennt)) { --nc-fill: transparent; --nc-side: transparent; --nc-text: var(--ink); --nc-inset: 0px; filter: none; }
 :where(.kopf, .werkzeugleiste, .fuss) .knopf.an, :where(.kopf, .werkzeugleiste, .fuss) .knopf.an:hover { --nc-fill: var(--cyan-wash); --nc-side: var(--cyan); --nc-text: var(--ink); }
 /* Day: die Tintenseitenfläche der Bausteine gilt hier nicht; leise heißt ohne Körper, bis der Zeiger kommt. */
-[data-theme='day'] :where(.kopf, .werkzeugleiste, .fuss) .knopf:where(:not(.haupt, .an, .nimmt, .erkennt)) { --nc-side: transparent; --nc-fill: transparent; --nc-inset: 0px; --nc-text: var(--ink); filter: none; transform: none; }
-[data-theme='day'] :where(.kopf, .werkzeugleiste, .fuss) .knopf:where(:not(.haupt, .an, .nimmt, .erkennt)):hover { --nc-side: var(--ink); --nc-fill: var(--surface-overlay); }
-[data-theme='day'] :where(.kopf, .werkzeugleiste, .fuss) .knopf.an, [data-theme='day'] :where(.kopf, .werkzeugleiste, .fuss) .knopf.an:hover { --nc-fill: var(--cyan); --nc-side: var(--ink); --nc-text: var(--on-neon); }
+:is([data-theme='day'], [data-theme='scuba-day']) :where(.kopf, .werkzeugleiste, .fuss) .knopf:where(:not(.haupt, .an, .nimmt, .erkennt)) { --nc-side: transparent; --nc-fill: transparent; --nc-inset: 0px; --nc-text: var(--ink); filter: none; transform: none; }
+:is([data-theme='day'], [data-theme='scuba-day']) :where(.kopf, .werkzeugleiste, .fuss) .knopf:where(:not(.haupt, .an, .nimmt, .erkennt)):hover { --nc-side: var(--ink); --nc-fill: var(--surface-overlay); }
+:is([data-theme='day'], [data-theme='scuba-day']) :where(.kopf, .werkzeugleiste, .fuss) .knopf.an, :is([data-theme='day'], [data-theme='scuba-day']) :where(.kopf, .werkzeugleiste, .fuss) .knopf.an:hover { --nc-fill: var(--wahl-voll); --nc-side: var(--ink); --nc-text: var(--auf-wahl-voll); }
 .reiter .art { white-space: nowrap; }
 
 /* Icons: in Reitern klein, in der Kopfzeile tragen sie bei schmalem Fenster allein. */
@@ -412,15 +423,15 @@ button.heimat:hover { color: var(--ink); }
 .reiter .titel { min-width: 0; flex: 1 1 auto; }
 .reiter .frei-zeichen { display: inline-flex; color: var(--warning-ink); opacity: 0.85; }
 .reiter .frei-zeichen .nc-icon { width: 14px; height: 14px; }
-.reiter.aktiv .frei-zeichen { color: var(--on-neon); }
-[data-theme='day'] .reiter .frei-zeichen { color: var(--ink); }
+.reiter.aktiv .frei-zeichen { color: var(--auf-wahl-voll); }
+:is([data-theme='day'], [data-theme='scuba-day']) .reiter .frei-zeichen { color: var(--ink); }
 
 /* Dialogfuß: eine gefüllte Hauptaktion, die übrigen leise (Baustein Dialog: „Abbrechen“ ist quiet). */
 :where(.dialog footer) .knopf:where(:not(.haupt, .gefahr)) { --nc-fill: transparent; --nc-side: transparent; --nc-text: var(--ink); --nc-inset: 0px; filter: none; }
 :where(.dialog footer) .knopf:where(:not(.haupt, .gefahr))::after { background: var(--nc-fill); }
 :where(.dialog footer) .knopf:where(:not(.haupt, .gefahr)):hover { --nc-fill: var(--surface-overlay); --nc-side: var(--edge-lo); }
-[data-theme='day'] :where(.dialog footer) .knopf:where(:not(.haupt, .gefahr)) { --nc-side: transparent; filter: none; transform: none; }
-[data-theme='day'] :where(.dialog footer) .knopf:where(:not(.haupt, .gefahr)):hover { --nc-side: var(--ink); }
+:is([data-theme='day'], [data-theme='scuba-day']) :where(.dialog footer) .knopf:where(:not(.haupt, .gefahr)) { --nc-side: transparent; filter: none; transform: none; }
+:is([data-theme='day'], [data-theme='scuba-day']) :where(.dialog footer) .knopf:where(:not(.haupt, .gefahr)):hover { --nc-side: var(--ink); }
 /* Eingang: das Antwortfeld bekommt eine eigene Zeile, die Tasten stehen darunter. */
 .posten .reihe { flex-wrap: wrap; }
 .posten .reihe .feld { flex: 1 1 100%; }
@@ -431,6 +442,8 @@ button.heimat:hover { color: var(--ink); }
 html[data-theme^='bc-'] .kopf { background: var(--surface); box-shadow: none; }
 html[data-theme^='bc-'] .leiste { background: var(--surface); box-shadow: none; }
 html[data-theme^='bc-'] .projekt:hover { box-shadow: none; }
+/* Werkzeugzeile: ihre Fläche bleibt beim Hover, also zeigt eine Linie die Maus an. */
+html[data-theme^='bc-'] .projekt.werkzeug:not(.aktiv):hover { box-shadow: inset var(--stroke-xl) 0 0 var(--line-strong); }
 html[data-theme^='bc-'] .projekt.aktiv { background: var(--cyan-wash); box-shadow: inset var(--stroke-xl) 0 0 var(--cyan); }
 html[data-theme^='bc-'] .projekt .sessions { border-color: var(--line-strong); color: var(--ink); border-radius: var(--radius-sm); }
 html[data-theme^='bc-'] .teiler, html[data-theme^='bc-'] .teiler:hover { background: var(--ground); border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
@@ -463,5 +476,5 @@ html[data-theme^='bc-'] :where(.dialog footer) .knopf:where(:not(.haupt, .gefahr
 .kopf .sprachziel .name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reiter .haft-zeichen { display: inline-flex; align-items: center; background: none; border: 0; padding: 0; cursor: pointer; color: var(--cyan-ink); }
 .reiter .haft-zeichen .nc-icon { width: 14px; height: 14px; }
-.reiter.aktiv .haft-zeichen { color: var(--on-neon); }
+.reiter.aktiv .haft-zeichen { color: var(--auf-wahl-voll); }
 html[data-theme^='bc-'] .reiter.aktiv .haft-zeichen { color: var(--cyan-ink); }

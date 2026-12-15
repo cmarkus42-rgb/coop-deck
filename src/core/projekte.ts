@@ -38,8 +38,12 @@ export interface Projekt {
    */
   art?: 'werkzeug'
   arbeiten?: string[]
-  /** Eine Arbeit eines Werkzeugs (R-74): Kennung des Werkzeugs im Register hier, seine Projektkennung, sein Name. */
-  werkzeug?: { id: string; kennung?: string; name: string }
+  /**
+   * Eine Arbeit eines Werkzeugs (R-74): Kennung des Werkzeugs im Register hier, seine Projektkennung, sein Name und der
+   * Pfad der Arbeit im Werkzeug (`projekte/kabelhalter`). Daran erkennt die Leiste dieselbe Arbeit auf einem anderen Rechner,
+   * solange sie noch keine eigene Kennung hat.
+   */
+  werkzeug?: { id: string; kennung?: string; name: string; unter?: string }
 }
 
 export type Veroeffentlichung = 'privat' | 'vorbereitet' | 'veroeffentlicht'
@@ -436,7 +440,7 @@ export class Projekte {
     const d = readJson<Partial<ProjektDatei>>(path.join(w.pfad, '.coop', 'project.json'), {})
     const rel = path.relative(w.pfad, pfad).split(path.sep).join('/')
     if (!istWerkzeug(d) || !passt(musterAus(d.arbeiten), rel)) return undefined
-    return { id: wpid, ...(kennungAus(d.id) ? { kennung: d.id } : {}), name: (typeof d.name === 'string' && d.name) || w.name || path.basename(w.pfad) }
+    return { id: wpid, ...(kennungAus(d.id) ? { kennung: d.id } : {}), name: (typeof d.name === 'string' && d.name) || w.name || path.basename(w.pfad), unter: rel }
   }
 
   /** Angaben zum Projekt setzen (PS-17). */

@@ -278,6 +278,8 @@ export const de = {
   'dienst.nichtVonUns': 'Der Dienst „{name}“ läuft, wurde aber nicht vom Deck gestartet. Halte ihn dort an, wo er gestartet wurde.',
   'dienst.endeCode': 'beendet mit Code {code}',
   'dienst.endeSignal': 'beendet durch {signal}',
+  'dienst.endeUnbekannt': 'beendet; den Code kennt das Deck nicht (ein früherer Kern hat ihn gestartet)',
+  'dienst.endeOhneKern': 'beendet, während der Kern neu startete oder nicht lief',
 
   // --- Befehl coop
   'befehl.fehler': 'Fehler: {text}',
@@ -334,8 +336,8 @@ export const de = {
   'befehl.bildOhneFenster': 'Bilder rendert das Fenster des Decks, und gerade ist keins offen. Der Kern läuft weiter; mit offenem Fenster geht es wieder.',
   'befehl.bildWovon': 'Wovon? coop bild <artefakt|adresse>',
   'befehl.bildZeige': '--zeige kennt: {liste}',
-  'befehl.bildThema': '--thema kennt: night, dusk, ember, day, bc-night, bc-day',
-  'befehl.bildThemaSeite': '--thema kennt für eine Seite: night, dusk, ember, bc-night (hell oder dunkel gibt das System vor)',
+  'befehl.bildThema': '--thema kennt: night, dusk, ember, scuba, scuba-day, day, bc-night, bc-day',
+  'befehl.bildThemaSeite': '--thema kennt für eine Seite: night, dusk, ember, scuba, bc-night (hell oder dunkel gibt das System vor)',
   'befehl.datei': 'Datei: {datei}',
   'befehl.vorgeschlagen': '{id}: „erledigt“ ist vorgeschlagen; {name} bestätigt in der Roadmap.',
   'befehl.status': '{id}: Status {status}.',
@@ -373,8 +375,8 @@ export const de = {
   coop inhalt [neu]                            Inhaltsverzeichnisse der Projektordner: Pfade, oder frisch erzeugen
   coop anfordern "<titel>" [--text "…"] [--art foto|ton|beides] [--warten]     Fotos oder Ton vom Handy
   coop anfrage liste | zeige <kennung> | erledigt <kennung>
-  coop bild <artefakt|datei|adresse> [--breite 1280] [--hoehe 900] [--thema night|dusk|ember|bc-night]
-  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|ember|day|bc-night|bc-day]   das Deck selbst
+  coop bild <artefakt|datei|adresse> [--breite 1280] [--hoehe 900] [--thema night|dusk|ember|scuba|bc-night]
+  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|ember|scuba|scuba-day|day|bc-night|bc-day]   das Deck selbst
   coop roadmap liste | zeige <R-n> | status <R-n> <offen|in-arbeit|pruefen|erledigt|verworfen> [--notiz "…"]
   coop roadmap neu "<titel>" [--meilenstein <id>] [--beschreibung "…"] [--abnahme "…"]…
   coop roadmap notiz <R-n> "<text>"            (alle roadmap-Befehle: [--artefakt <id>])
@@ -401,7 +403,7 @@ Alles liegt als Datei im Projekt unter .coop/ und lässt sich auch direkt lesen 
   'kern.wartet': 'Im Zustandsordner {ordner} läuft schon ein Kern (PID {pid}). Dieser wartet als Dienst, bis er endet, und übernimmt dann.',
   'kern.gestartet': 'Kern gestartet: PID {pid}, Fassung {fassung}, Zustand in {ordner}.',
   'kern.bereit': 'Kern bereit auf 127.0.0.1:{port}.',
-  'kern.endet': 'Kern endet ({grund}). Sessions laufen in tmux weiter; Dienste, die er gestartet hat, enden mit ihm.',
+  'kern.endet': 'Kern endet ({grund}). Sessions laufen in tmux weiter, Dienste ebenso; der nächste Kern übernimmt sie.',
   'kern.wache.abgewiesen': 'Ein älteres Deck ({programm}) wollte im Zustandsordner {ordner} starten und wurde abgewiesen: Es hätte neben diesem Kern Sessions und Einstellungen überschrieben. Bitte das alte Programm und seinen Eintrag im Dock entfernen.',
   'kern.wache.fremd': 'Ein anderes Deck (PID {pid}) arbeitet im Zustandsordner {ordner} neben diesem Kern, vermutlich ein älteres. Es überschreibt Sessions, Einstellungen und den Befehl coop. Bitte beenden und das alte Programm entfernen.',
   'kern.wache.zurueck': 'Das andere Deck (PID {pid}) ist beendet; verbindung.json und bin/coop zeigen wieder auf diesen Kern.',
@@ -416,7 +418,7 @@ coop kern dienst ein | aus [--trocken]     beim Anmelden starten (macOS: LaunchA
   'cli.kern.laeuftSchon': 'Der Kern läuft schon (PID {pid}).',
   'cli.kern.gestartet': 'Kern gestartet (PID {pid}, Port {port}). Er läuft weiter, bis coop kern stop ihn anhält.',
   'cli.kern.startFehler': 'Der Kern ist nicht gestartet ({grund}). Was er dazu sagt, steht in {log}.',
-  'cli.kern.gestoppt': 'Kern angehalten. Sessions laufen in tmux weiter; Dienste, die er gestartet hat, sind beendet. Ein offenes Fenster startet ihn wieder.',
+  'cli.kern.gestoppt': 'Kern angehalten. Sessions laufen in tmux weiter, Dienste, die er gestartet hat, ebenso; der nächste Kern übernimmt sie. Ein offenes Fenster startet ihn wieder.',
   'cli.kern.warNicht': 'Es lief kein Kern.',
   'cli.kern.stopDienst': 'Er ist als Dienst eingerichtet und startet bei der nächsten Anmeldung wieder; ganz abschalten: coop kern dienst aus.',
   'cli.kern.stopFehler': 'Der Kern (PID {pid}) endet nicht. Er bekam SIGTERM; prüfe ihn mit ps.',
@@ -445,7 +447,7 @@ Protokoll: {log}`,
   'einst.k.name': 'Dein Name, wie Briefings und Antworten dich nennen.',
   'einst.k.rechner.name': 'Name dieses Rechners, wie andere Rechner und die Oberfläche ihn zeigen; leer heißt: der Name des Systems.',
   'einst.k.oberflaeche.gestaltung': 'Gestaltung der Oberfläche: NeonCipher oder das schlichte BlueCollar.',
-  'einst.k.oberflaeche.thema': 'Thema der Gestaltung: dunkel, daemmer, glut, hell (BlueCollar nur dunkel und hell).',
+  'einst.k.oberflaeche.thema': 'Thema der Gestaltung: dunkel, daemmer, glut, tauchgang, hell (BlueCollar nur dunkel und hell).',
   'einst.k.oberflaeche.terminalFarben': 'Farben des Terminals: standard oder farbsicher bei Rot-Grün-Schwäche.',
   'einst.k.oberflaeche.terminalSchrift': 'Schriftgröße der Terminals in Pixeln.',
   'einst.k.oberflaeche.kopfBeschriftet': 'Kopfzeile zeigt Worte neben den Symbolen.',
@@ -933,6 +935,8 @@ export const en: Record<keyof typeof de, string> = {
   'dienst.nichtVonUns': 'The service “{name}” is running but was not started by the deck. Stop it where it was started.',
   'dienst.endeCode': 'exited with code {code}',
   'dienst.endeSignal': 'ended by {signal}',
+  'dienst.endeUnbekannt': 'ended; the deck does not know the exit code (an earlier core started it)',
+  'dienst.endeOhneKern': 'ended while the core was restarting or not running',
 
   // --- The coop command
   'befehl.fehler': 'Error: {text}',
@@ -989,8 +993,8 @@ export const en: Record<keyof typeof de, string> = {
   'befehl.bildOhneFenster': 'Images are rendered by the deck window, and none is open right now. The core keeps running; with a window open it works again.',
   'befehl.bildWovon': 'Of what? coop bild <artifact|url>',
   'befehl.bildZeige': '--zeige knows: {liste}',
-  'befehl.bildThema': '--thema knows: night, dusk, ember, day, bc-night, bc-day',
-  'befehl.bildThemaSeite': '--thema knows for a page: night, dusk, ember, bc-night (light or dark comes from the system)',
+  'befehl.bildThema': '--thema knows: night, dusk, ember, scuba, scuba-day, day, bc-night, bc-day',
+  'befehl.bildThemaSeite': '--thema knows for a page: night, dusk, ember, scuba, bc-night (light or dark comes from the system)',
   'befehl.datei': 'File: {datei}',
   'befehl.vorgeschlagen': '{id}: “erledigt” is proposed; {name} confirms it in the roadmap.',
   'befehl.status': '{id}: status {status}.',
@@ -1028,8 +1032,8 @@ export const en: Record<keyof typeof de, string> = {
   coop inhalt [neu]                            Tables of contents of the project folders: paths, or regenerate
   coop anfordern "<title>" [--text "…"] [--art foto|ton|beides] [--warten]     photos or audio from the phone
   coop anfrage liste | zeige <id> | erledigt <id>
-  coop bild <artifact|file|url> [--breite 1280] [--hoehe 900] [--thema night|dusk|ember|bc-night]
-  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|ember|day|bc-night|bc-day]   the deck itself
+  coop bild <artifact|file|url> [--breite 1280] [--hoehe 900] [--thema night|dusk|ember|scuba|bc-night]
+  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|ember|scuba|scuba-day|day|bc-night|bc-day]   the deck itself
   coop roadmap liste | zeige <R-n> | status <R-n> <offen|in-arbeit|pruefen|erledigt|verworfen> [--notiz "…"]
   coop roadmap neu "<title>" [--meilenstein <id>] [--beschreibung "…"] [--abnahme "…"]…
   coop roadmap notiz <R-n> "<text>"            (all roadmap commands: [--artefakt <id>])
@@ -1061,7 +1065,7 @@ Everything is a file in the project under .coop/ and can also be read and writte
   'kern.wartet': 'A core is already running in the state folder {ordner} (PID {pid}). This one waits as a service until it ends, then takes over.',
   'kern.gestartet': 'Core started: PID {pid}, build {fassung}, state in {ordner}.',
   'kern.bereit': 'Core ready on 127.0.0.1:{port}.',
-  'kern.endet': 'Core exiting ({grund}). Sessions keep running in tmux; services it started end with it.',
+  'kern.endet': 'Core exiting ({grund}). Sessions keep running in tmux, and so do services; the next core takes them over.',
   'kern.wache.abgewiesen': 'An older deck ({programm}) tried to start in the state folder {ordner} and was turned away: next to this core it would have overwritten sessions and settings. Please remove the old app and its Dock entry.',
   'kern.wache.fremd': 'Another deck (PID {pid}) is working in the state folder {ordner} next to this core, probably an older one. It overwrites sessions, settings and the coop command. Please quit it and remove the old app.',
   'kern.wache.zurueck': 'The other deck (PID {pid}) has ended; verbindung.json and bin/coop point to this core again.',
@@ -1076,7 +1080,7 @@ coop kern dienst ein | aus [--trocken]     start at login (macOS: LaunchAgent, L
   'cli.kern.laeuftSchon': 'The core is already running (PID {pid}).',
   'cli.kern.gestartet': 'Core started (PID {pid}, port {port}). It keeps running until coop kern stop stops it.',
   'cli.kern.startFehler': 'The core did not start ({grund}). Its own words are in {log}.',
-  'cli.kern.gestoppt': 'Core stopped. Sessions keep running in tmux; services it started have ended. An open window starts it again.',
+  'cli.kern.gestoppt': 'Core stopped. Sessions keep running in tmux, and so do the services it started; the next core takes them over. An open window starts it again.',
   'cli.kern.warNicht': 'No core was running.',
   'cli.kern.stopDienst': 'It is set up as a service and starts again at the next login; to turn it off for good: coop kern dienst aus.',
   'cli.kern.stopFehler': 'The core (PID {pid}) does not exit. It was sent SIGTERM; check it with ps.',
@@ -1105,7 +1109,7 @@ Log: {log}`,
   'einst.k.name': 'Your name, as briefings and answers call you.',
   'einst.k.rechner.name': 'Name of this computer as other computers and the interface show it; empty means the system name.',
   'einst.k.oberflaeche.gestaltung': 'Design of the interface: NeonCipher or the plain BlueCollar.',
-  'einst.k.oberflaeche.thema': 'Theme of the design: dunkel, daemmer, glut, hell (BlueCollar only dunkel and hell).',
+  'einst.k.oberflaeche.thema': 'Theme of the design: dunkel, daemmer, glut, tauchgang, hell (BlueCollar only dunkel and hell).',
   'einst.k.oberflaeche.terminalFarben': 'Terminal colours: standard, or farbsicher for red-green colour blindness.',
   'einst.k.oberflaeche.terminalSchrift': 'Font size of the terminals in pixels.',
   'einst.k.oberflaeche.kopfBeschriftet': 'The header shows words next to the icons.',

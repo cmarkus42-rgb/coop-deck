@@ -51,14 +51,43 @@ const GROESSE_RUHE_MS = 250
  * Welche Farbe aus welchem Token kommt, steht in `terminalFarben` (src/core/thema.ts); test/farben.test.ts rechnet damit die Kontraste nach.
  */
 function themenAusTokens(): ITheme {
-  const stil = getComputedStyle(document.documentElement)
-  const v = (n: string) => stil.getPropertyValue(`--${n}`).trim()
-  const f = terminalFarben((document.documentElement.dataset.theme ?? 'night') as ThemaId, palette, v)
-  return {
+  const id = inhaltThema()
+  // Steht der Inhalt in einem anderen Thema als das Fenster (Tauchgang), liest eine unsichtbare Probe die Tokens dort.
+  let probe: HTMLElement | null = null
+  if (id !== document.documentElement.dataset.theme && document.body) {
+    probe = document.createElement('div')
+    probe.dataset.theme = id
+    probe.hidden = true
+    document.body.append(probe)
+  }
+  const stil = getComputedStyle(probe ?? document.documentElement)
+  const werte = new Map<string, string>()
+  const v = (n: string) => { if (!werte.has(n)) werte.set(n, stil.getPropertyValue(`--${n}`).trim()); return werte.get(n)! }
+  const f = terminalFarben(id, palette, v)
+  const thema: ITheme = {
     background: v('well'), foreground: v('ink'), cursor: v('cyan'), cursorAccent: v('well'), selectionBackground: v('cyan-wash'),
     black: f.black, red: f.red, green: f.green, yellow: f.yellow, blue: f.blue, magenta: f.magenta, cyan: f.cyan, white: f.white,
     brightBlack: f['bright-black'], brightRed: f['bright-red'], brightGreen: f['bright-green'], brightYellow: f['bright-yellow'], brightBlue: f['bright-blue'], brightMagenta: f['bright-magenta'], brightCyan: f['bright-cyan'], brightWhite: v('ink'),
   }
+  probe?.remove()
+  return thema
+}
+
+/** Thema des Inhalts (Terminal, Ansichten): steht am Wurzelelement in `data-inhalt`, sonst gilt das des Fensters. */
+function inhaltThema(): ThemaId {
+  const w = document.documentElement.dataset
+  return (w.inhalt || w.theme || 'night') as ThemaId
+}
+
+/**
+ * Terminal und Ansichten im Thema des Inhalts (R-85): im Tauchgang tragen sie `data-theme="scuba"` im gelben Fenster,
+ * sonst nichts Eigenes. Beim Anlegen und bei jedem Wechsel des Themas aufrufen.
+ */
+export function inhaltAn(el: HTMLElement | null): void {
+  if (!el) return
+  const id = inhaltThema()
+  if (id !== document.documentElement.dataset.theme) el.dataset.theme = id
+  else delete el.dataset.theme
 }
 
 const terminals = new Map<string, Eintrag>()

@@ -23,8 +23,8 @@ coop — connects a session to the Coop Deck
   coop inhalt [neu]                            Tables of contents of the project folders: paths, or regenerate
   coop anfordern "<title>" [--text "…"] [--art foto|ton|beides] [--warten]     photos or audio from the phone
   coop anfrage liste | zeige <id> | erledigt <id>
-  coop bild <artifact|file|url> [--breite 1280] [--hoehe 900] [--thema night|dusk|ember|bc-night]
-  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|ember|day|bc-night|bc-day]   the deck itself
+  coop bild <artifact|file|url> [--breite 1280] [--hoehe 900] [--thema night|dusk|ember|scuba|bc-night]
+  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|ember|scuba|scuba-day|day|bc-night|bc-day]   the deck itself
   coop roadmap liste | zeige <R-n> | status <R-n> <offen|in-arbeit|pruefen|erledigt|verworfen> [--notiz "…"]
   coop roadmap neu "<title>" [--meilenstein <id>] [--beschreibung "…"] [--abnahme "…"]…
   coop roadmap notiz <R-n> "<text>"            (all roadmap commands: [--artefakt <id>])
@@ -85,7 +85,7 @@ A session can write files with its shell just as you can, including the settings
 
 ## The core
 
-The core also runs without a window (see [First steps](01-start.md)). `coop kern status` tells whether it is running, with the machine's name and ID, port, build and whether a window is connected. `coop kern start` starts it, `coop kern stop` stops it; sessions keep running in tmux, services end.
+The core also runs without a window (see [First steps](01-start.md)). `coop kern status` tells whether it is running, with the machine's name and ID, port, build and whether a window is connected. `coop kern start` starts it, `coop kern stop` stops it; sessions keep running in tmux, and so do services, which the next core takes over.
 
 `coop kern dienst ein` sets the core up as a service at login: on macOS as a LaunchAgent (`~/Library/LaunchAgents/dev.coopdeck.kern.plist`), on Linux as a systemd user unit (`~/.config/systemd/user/coop-deck-kern.service`). It then starts at login and again after a crash, not after `coop kern stop`. The command records the search path at setup so the core finds the CLIs; set it up from a terminal in which they are found. If the CLIs move later, set it up again. `coop kern dienst aus` removes it, `--trocken` only shows what would happen. As a service, a core waits while another one is running and takes over when that one ends.
 

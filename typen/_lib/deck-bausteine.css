@@ -77,14 +77,14 @@
 .knopf:disabled::after { background: var(--nc-fill); }
 /* Tasten mit einem Satz statt einem Verb (Antwortoptionen): Text statt Versalien. */
 .knopf.satz { font-family: var(--font-text); font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; white-space: normal; text-align: left; justify-content: flex-start; }
-[data-theme='day'] .knopf { --nc-side: var(--ink); --nc-text: var(--ink); filter: drop-shadow(2px 2px 0 var(--ink)); }
-[data-theme='day'] .knopf:hover { filter: drop-shadow(3px 3px 0 var(--ink)); transform: translate(-1px, -1px); }
-[data-theme='day'] .knopf:active { filter: none; transform: translate(2px, 2px); }
-[data-theme='day'] .knopf.haupt { --nc-inset: var(--stroke-md); --nc-text: var(--on-neon); }
-[data-theme='day'] .knopf.gefahr, [data-theme='day'] .knopf.mikro.nimmt { --nc-inset: var(--stroke-md); --nc-text: var(--on-neon); }
-[data-theme='day'] .knopf.flach { --nc-side: transparent; filter: none; }
-[data-theme='day'] .knopf.flach:hover { --nc-side: var(--ink); transform: none; }
-[data-theme='day'] .knopf:disabled { --nc-side: var(--line); filter: none; transform: none; }
+:is([data-theme='day'], [data-theme='scuba-day']) .knopf { --nc-side: var(--ink); --nc-text: var(--ink); filter: drop-shadow(2px 2px 0 var(--ink)); }
+:is([data-theme='day'], [data-theme='scuba-day']) .knopf:hover { filter: drop-shadow(3px 3px 0 var(--ink)); transform: translate(-1px, -1px); }
+:is([data-theme='day'], [data-theme='scuba-day']) .knopf:active { filter: none; transform: translate(2px, 2px); }
+:is([data-theme='day'], [data-theme='scuba-day']) .knopf.haupt { --nc-inset: var(--stroke-md); --nc-text: var(--on-neon); }
+:is([data-theme='day'], [data-theme='scuba-day']) .knopf.gefahr, :is([data-theme='day'], [data-theme='scuba-day']) .knopf.mikro.nimmt { --nc-inset: var(--stroke-md); --nc-text: var(--on-neon); }
+:is([data-theme='day'], [data-theme='scuba-day']) .knopf.flach { --nc-side: transparent; filter: none; }
+:is([data-theme='day'], [data-theme='scuba-day']) .knopf.flach:hover { --nc-side: var(--ink); transform: none; }
+:is([data-theme='day'], [data-theme='scuba-day']) .knopf:disabled { --nc-side: var(--line); filter: none; transform: none; }
 @media (prefers-reduced-motion: reduce) { .knopf { transition: none; } }
 
 /* ---------- Feld (TextField): Mulde ---------- */
@@ -129,8 +129,8 @@ select.feld { padding: 0 var(--space-2); }
 .led.fehler { --nc-fill: var(--danger); }
 .led.ruhig, .led.beendet, .led.aus { background: none; filter: none; border: var(--stroke-md) solid var(--ink-faint); border-radius: var(--radius-pill); }
 .led.ruhig { border-color: var(--ink-muted); }
-[data-theme='day'] .led { filter: drop-shadow(1.5px 0 0 var(--ink)) drop-shadow(-1.5px 0 0 var(--ink)) drop-shadow(0 1.5px 0 var(--ink)) drop-shadow(0 -1.5px 0 var(--ink)); }
-[data-theme='day'] .led.ruhig, [data-theme='day'] .led.beendet, [data-theme='day'] .led.aus { filter: none; border-color: var(--ink); }
+:is([data-theme='day'], [data-theme='scuba-day']) .led { filter: drop-shadow(1.5px 0 0 var(--ink)) drop-shadow(-1.5px 0 0 var(--ink)) drop-shadow(0 1.5px 0 var(--ink)) drop-shadow(0 -1.5px 0 var(--ink)); }
+:is([data-theme='day'], [data-theme='scuba-day']) .led.ruhig, :is([data-theme='day'], [data-theme='scuba-day']) .led.beendet, :is([data-theme='day'], [data-theme='scuba-day']) .led.aus { filter: none; border-color: var(--ink); }
 
 /* ---------- Zähler: kleiner Stempel ---------- */
 .zaehler {
@@ -170,7 +170,7 @@ select.feld { padding: 0 var(--space-2); }
 .platte::before { inset: 0; background: var(--nc-edge); }
 .platte::after { inset: var(--stroke-md); background: var(--nc-face); }
 .platte.hoch { --nc-face: linear-gradient(160deg, var(--surface-overlay), var(--surface-raised)); }
-[data-theme='day'] .platte { --nc-edge: var(--ink); --nc-face: var(--surface-raised); filter: drop-shadow(6px 6px 0 var(--ink)); }
+:is([data-theme='day'], [data-theme='scuba-day']) .platte { --nc-edge: var(--ink); --nc-face: var(--surface-raised); filter: drop-shadow(6px 6px 0 var(--ink)); }
 
 /* ---------- Bildlaufleiste ---------- */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -186,7 +186,7 @@ select.feld { padding: 0 var(--space-2); }
   --kachel-balken: var(--edge-hi);
   --kachel-schatten: 0 3px 0 var(--edge-lo);
 }
-[data-theme='day'] {
+:is([data-theme='day'], [data-theme='scuba-day']) {
   --kachel-flaeche: var(--surface-raised);
   --kachel-kante: var(--ink);
   --kachel-balken: var(--ink);

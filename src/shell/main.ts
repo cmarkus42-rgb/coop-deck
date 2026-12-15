@@ -15,7 +15,7 @@ import type { BildAuftrag } from '../core/deck'
 import type { Oberflaeche } from '../core/oberflaeche'
 import { PFAD as KANAL_PFAD } from '../core/kanal-format'
 import { KERN_LOG, KernStartFehler, kernBeenden, kernSicherstellen, type KernZugang } from '../core/kernlauf'
-import { FASSUNG } from '../core/fassung'
+import { FASSUNG, fassungVergleich } from '../core/fassung'
 import { fensterLog, huelleBeobachten, oberflaecheBeobachten } from './fensterlog'
 import { KernVerbindung } from '../ui/kern'
 import { t, setzeSprache } from '../texte'
@@ -59,38 +59,59 @@ const huelle = new KernVerbindung(async () => adresse(await kernDa()))
 interface Anmeldung { fassung: string; pid: number; sprache?: string; dienste?: string[] }
 let ersteAnmeldung: (a: Anmeldung) => void = () => undefined
 const angemeldet = new Promise<Anmeldung>((ja) => { ersteAnmeldung = ja })
-let fassungGefragt = ''
+/** Fassung des Kerns, die dieses Fenster schon abgeglichen hat: je Fassung nur einmal, so pendeln zwei Fenster nicht. */
+let fassungGesehen = ''
+/** Wartet auf die nächste Anmeldung beim Kern, nach einem Neustart. */
+let naechsteAnmeldung: ((a: Anmeldung) => void) | null = null
+/** Hinweis für die Oberfläche, bis sie ihn abholt (`kernHinweis`); kein eigener Dialog. */
+let kernHinweis: string | null = null
+
+function hinweisen(text: string): void {
+  kernHinweis = text
+  fensterMelden('kern-hinweis')
+}
 
 huelle.bei((name) => {
   if (name !== 'kern-verbunden') return
   huelle.ruf<Anmeldung>('huelle', { fassung: FASSUNG }).then((a) => {
     if (a?.sprache) setzeSprache(a.sprache)
     ersteAnmeldung(a)
-    // Nach einem Neustart des Kerns, während das Fenster offen ist: auch dann nicht stillschweigend.
-    if (fenster && a.fassung !== FASSUNG) void fassungAnbieten(a)
+    naechsteAnmeldung?.(a)
+    // Nach einem Neustart des Kerns, während das Fenster offen ist (etwa `coop kern start` aus einem anderen Stand).
+    if (fenster && a.fassung !== FASSUNG) void fassungAbgleichen(a)
   }).catch((e) => console.error(`Anmeldung beim Kern: ${(e as Error).message}`))
 })
 
 /**
- * Der Kern ist eine andere Fassung als dieses Fenster (App getauscht, älterer Kern läuft weiter). Das Fenster
- * bietet den Neustart an und sagt, was er beendet; es startet nicht von selbst neu.
+ * Der Kern ist eine andere Fassung als dieses Fenster (App getauscht, älterer Kern läuft weiter). Seit R-84 überstehen
+ * Sessions und Dienste einen Neustart des Kerns: das Fenster startet einen älteren Kern ohne Frage neu und sagt danach
+ * kurz, was geschah. Einen neueren Kern (ältere App geöffnet) stuft es nicht herunter, es sagt nur, dass er neuer ist.
+ * `COOP_DECK_FASSUNG_WAHL=weiter` lässt für Prüfläufe den Kern, wie er ist; `neu` (früher: Neustart statt Frage) ist
+ * jetzt das Gewöhnliche.
  */
-async function fassungAnbieten(a: Anmeldung): Promise<void> {
-  if (fassungGefragt === a.fassung) return
-  fassungGefragt = a.fassung
-  const folgen = a.dienste?.length ? t('ui.kern.fassungFolgen', { dienste: a.dienste.join(', ') }) : t('ui.kern.fassungFolgenOhne')
-  const o = { type: 'question' as const, title: t('ui.kern.fassungTitel'), message: t('ui.kern.fassungText', { kern: a.fassung, fenster: FASSUNG }), detail: folgen, buttons: [t('ui.kern.neuStarten'), t('ui.kern.weiter')], defaultId: 0, cancelId: 1 }
-  // Für Prüfläufe ohne Hand am Dialog (wie COOP_DECK_DEBUG_PORT): `neu` oder `weiter` statt der Frage.
-  const wahl = process.env.COOP_DECK_FASSUNG_WAHL
-  const antwort = wahl === 'neu' ? 0 : wahl === 'weiter' ? 1 : (fenster ? await dialog.showMessageBox(fenster, o) : await dialog.showMessageBox(o)).response
-  console.error(`Fassung: Kern ${a.fassung}, Fenster ${FASSUNG}: ${antwort === 0 ? 'Kern wird neu gestartet' : 'weiter mit diesem Kern'}`)
-  if (antwort !== 0) return
+async function fassungAbgleichen(a: Anmeldung): Promise<void> {
+  if (a.fassung === FASSUNG || fassungGesehen === a.fassung) return
+  fassungGesehen = a.fassung
+  const werte = { kern: a.fassung, fenster: FASSUNG }
+  if (fassungVergleich(a.fassung, FASSUNG) > 0 || process.env.COOP_DECK_FASSUNG_WAHL === 'weiter') {
+    console.error(`Fassung: Kern ${a.fassung}, Fenster ${FASSUNG}: weiter mit diesem Kern`)
+    return hinweisen(t('ui.kern.neuerKern', werte))
+  }
+  console.error(`Fassung: Kern ${a.fassung}, Fenster ${FASSUNG}: Kern wird neu gestartet`)
+  const neu = new Promise<Anmeldung | null>((ja) => { naechsteAnmeldung = ja; setTimeout(() => ja(null), 15000) })
   try {
     await kernBeenden()
     await kernDa()
   } catch (e) {
+    naechsteAnmeldung = null
     dialog.showErrorBox('Coop Deck', t('ui.kern.startFehler', { grund: (e as Error).message, log: KERN_LOG }))
+    return
   }
+  // Ein Kern vor R-84 beendet seine Dienste beim Ende noch: welche fehlen, sagt der Hinweis.
+  const b = await neu
+  naechsteAnmeldung = null
+  const fehlen = b ? (a.dienste ?? []).filter((d) => !(b.dienste ?? []).includes(d)) : []
+  hinweisen(fehlen.length ? t('ui.kern.neuGestartetOhne', { ...werte, dienste: fehlen.join(', ') }) : t('ui.kern.neuGestartet', werte))
 }
 
 // --- Fensterfähigkeiten, nach denen der Kern fragt -------------------------
@@ -210,6 +231,8 @@ function fernSitzung(name: string): void {
 const fensterMethoden: Methoden = {
   /** Adresse und Schlüssel des Kanals zum Kern. Nur hier bekommt das Fenster den Schlüssel; läuft kein Kern, startet ihn die Hülle. */
   kernZugang: async () => { try { return adresse(await kernDa()) } catch { return null } },
+  /** Hinweis nach dem Abgleich der Fassung (R-84), einmal: die Oberfläche zeigt ihn als kurze Meldung. */
+  kernHinweis: () => { const h = kernHinweis; kernHinweis = null; return h },
   mikrofonFreigabe: async () => (MAC ? systemPreferences.askForMediaAccess('microphone') : true),
   /** Auswahl kopieren, wo der Mensch gerade ist: im Deck oder in der Ansicht rechts. */
   kopieren: () => (webContents.getFocusedWebContents() ?? fenster?.webContents)?.copy(),
@@ -414,7 +437,7 @@ if (!app.requestSingleInstanceLock()) {
     }
     huelle.start()
     const a = await angemeldet
-    if (a.fassung !== FASSUNG) await fassungAnbieten(a)
+    if (a.fassung !== FASSUNG) await fassungAbgleichen(a)
 
     const eigene = lokaleMethoden({ fenster: () => fenster }) as Record<string, (...args: unknown[]) => unknown>
     // Nur Fensterfähigkeiten; Kernaufrufe, Ereignisse und Terminalstrom gehen über den Kanal des Kerns (R-58).

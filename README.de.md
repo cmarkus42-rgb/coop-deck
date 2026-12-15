@@ -26,7 +26,8 @@ Dazu, seit Kurzem:
 
 - **Mehrere Rechner.** Einen anderen Mac oder Linux-Rechner über SSH anbinden und an seinen Projekten und Sessions von hier aus arbeiten. Jedes Projekt hat einen Heimatrechner, an beiden Fenstern vereinbart, damit nie zwei Rechner dieselben Dateien schreiben; auf Reisen zieht die Heimat mit, und an der Heimat geht alles auch ohne Netz.
 - **Werkzeuge auf jedem Rechner.** Ein Projekt als Werkzeug kennzeichnen: Jede seiner Arbeiten bekommt eine eigene Heimat, das Werkzeug und seine Dienste laufen auf jedem Rechner.
-- **Zwei Fenster, wenn du willst.** Den Artefaktbereich als eigenes Fenster lösen, auf einen zweiten Bildschirm ziehen und wieder magnetisch andocken.
+- **Zwei Fenster, wenn du willst.** Den Artefaktbereich als eigenes Fenster lösen, auf einen zweiten Bildschirm ziehen und wieder magnetisch andocken. Am Notebook holt ein Knopf das andere Fenster nach vorn.
+- **Fünf Farbschemen** aus dem Designsystem NeonCipher: Nacht, Dämmer, Glut, Tag und Tauchgang, ein gelbes Fenster um dunkle Terminals. Werkzeugprojekte tragen in jedem eine eigene Farbe.
 - **Dienste und Projekte per Rechtsklick verwalten.** Einen Dienst starten, stoppen, neu starten, ausschalten oder entfernen und seine letzte Ausgabe lesen; ein Projekt umbenennen, als Favorit markieren, ausblenden oder aus der Liste nehmen, ohne seine Dateien anzufassen.
 
 ## Coop Deck und cipher-mux
@@ -44,7 +45,7 @@ Das Deck ist eine neue Codebasis, kein Fork. Aus cipher-mux stammen der Parser f
 
 ## Stand
 
-Version 0.0.5, gebaut und täglich benutzt von einer Person. Entwickelt unter macOS; unter Linux laufen die Kerntests in der CI, das Fenster selbst ist dort noch nicht von Hand ausprobiert. Die App ist nicht mit einer Entwickler-Kennung signiert, einen Download gibt es noch nicht: gebaut wird aus dem Quelltext.
+Version 0.0.6, gebaut und täglich benutzt von einer Person. Entwickelt unter macOS; unter Linux laufen die Kerntests in der CI, das Fenster selbst ist dort noch nicht von Hand ausprobiert. Die App ist nicht mit einer Entwickler-Kennung signiert, einen Download gibt es noch nicht: gebaut wird aus dem Quelltext.
 
 ## Starten
 

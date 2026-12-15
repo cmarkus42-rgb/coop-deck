@@ -113,6 +113,31 @@ test('Leiste: Arbeiten stehen unter ihrem Werkzeug, auch die von einem anderen R
   assert.equal(g.lokal.find((x) => x.id === 'a2')?.getrennt, true)
 })
 
+test('Leiste: dieselbe Arbeit ohne eigene Kennung hier und dort steht einmal da, hier, ohne Zusatz; mit Heimat dort nur dort', () => {
+  const rechner = [{ name: 'dort', kennung: B, zustand: 'verbunden' }]
+  const W = 'werkzeug-456'
+  type Z = hr.LeisteProjekt & wr.WerkzeugZeile
+  const lokal: Z[] = [
+    { id: 'w', kennung: W, art: 'werkzeug' },
+    { id: 'a1', werkzeug: { id: 'w', kennung: W, unter: 'projekte/eins' } },
+    { id: 'a2', werkzeug: { id: 'w', kennung: W, unter: 'projekte/zwei' } },
+  ]
+  const fern: Z[] = [
+    { id: '@dort:w', rechner: 'dort', kennung: W, art: 'werkzeug' },
+    { id: '@dort:a1', rechner: 'dort', werkzeug: { id: '@dort:w', kennung: W, unter: 'projekte/eins' } },
+    { id: '@dort:a3', rechner: 'dort', werkzeug: { id: '@dort:w', kennung: W, unter: 'projekte/drei' } },
+  ]
+  const o = hr.leisteOrdnen(lokal, fern, rechner)
+  assert.deepEqual(o.lokal.map((x) => [x.id, x.marke?.auchDort]), [['w', undefined], ['a1', undefined], ['a2', undefined]])
+  assert.deepEqual(o.fern.map((x) => x.id), ['@dort:a3'], 'die Arbeit, die nur dort liegt, bleibt')
+  // Hat die Arbeit dort ihre Heimat, steht sie dort (über ihre Kennung, wie jedes Projekt).
+  const lokal2: Z[] = [lokal[0], { id: 'a1', kennung: 'arbeit-0009', werkzeug: { id: 'w', kennung: W, unter: 'projekte/eins' }, heimat: { lage: 'anderswo', festgelegt: true, heimat: B } }]
+  const fern2: Z[] = [fern[0], { id: '@dort:a1', rechner: 'dort', kennung: 'arbeit-0009', werkzeug: { id: '@dort:w', kennung: W, unter: 'projekte/eins' }, heimat: { lage: 'hier', festgelegt: true, heimat: B } }]
+  const o2 = hr.leisteOrdnen(lokal2, fern2, rechner)
+  assert.deepEqual(o2.lokal.map((x) => x.id), ['w'])
+  assert.deepEqual(o2.fern.map((x) => x.id), ['@dort:a1'])
+})
+
 // --- Kern -------------------------------------------------------------------
 
 test('Kern: Arbeiten aus dem Muster, je eine eigene Kennung, unter ihrem Werkzeug; ein Projekt ohne art wie bisher', () => {
@@ -133,7 +158,7 @@ test('Kern: Arbeiten aus dem Muster, je eine eigene Kennung, unter ihrem Werkzeu
   assert.ok(!liste.some((p) => p.pfad.startsWith(path.join(gewoehnlich, 'projekte'))), 'ohne art keine Arbeiten')
   const zwei = liste.find((p) => p.pfad === path.join(w, 'projekte', 'zwei'))!
   assert.equal(zwei.kennung, 'cad-zwei-1234')
-  assert.deepEqual(zwei.werkzeug, { id: wp.id, kennung: 'cad-werkzeug', name: 'Werkzeug cad' })
+  assert.deepEqual(zwei.werkzeug, { id: wp.id, kennung: 'cad-werkzeug', name: 'Werkzeug cad', unter: 'projekte/zwei' })
   // Eine Arbeit ohne .coop/ bekommt ihre eigene Kennung, wenn es eine braucht, in ihrem eigenen .coop/.
   const eins = liste.find((p) => p.pfad === path.join(w, 'projekte', 'eins'))!
   assert.equal(eins.kennung, undefined)

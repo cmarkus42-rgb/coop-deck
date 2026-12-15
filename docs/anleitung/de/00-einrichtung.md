@@ -128,7 +128,7 @@ Ohne Klick geht es nicht bei Freigaben des Systems: dem Mikrofon beim ersten Dik
 
 ## Später aktualisieren
 
-Im Quelltext `git pull`, dann `npm ci` und `npm run app` (Linux: `npm run app:linux` und `npm run build`). Ersetze die App am selben Ort. Läuft danach noch der alte Kern, fragt das Fenster, ob es ihn neu starten soll; Sessions überleben das.
+Im Quelltext `git pull`, dann `npm ci` und `npm run app` (Linux: `npm run app:linux` und `npm run build`). Ersetze die App am selben Ort. Läuft danach noch der alte Kern, startet das Fenster ihn neu und sagt es kurz; Sessions und Dienste überleben das.
 
 ## Wenn etwas nicht geht
 

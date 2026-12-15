@@ -25,7 +25,7 @@ function leuchte(hex: string): number {
 }
 const kontrast = (a: string, b: string) => { const [x, y] = [leuchte(a), leuchte(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
 
-test('NeonCipher: jeder Text, den das Deck setzt, hält 4.5:1 auf seiner Fläche, in jedem Theme (night, dusk, ember, day)', () => {
+test('NeonCipher: jeder Text, den das Deck setzt, hält 4.5:1 auf seiner Fläche, in jedem Theme (night, dusk, ember, scuba, scuba-day, day)', () => {
   // Schriftfarbe → Flächen, auf denen das Deck sie benutzt (Brücke in typen/_lib/deck-farben.css).
   const paare: [string, string[]][] = [
     ['ink', ['ground', 'surface', 'surface-raised', 'well', 'surface-overlay', 'cyan-wash']],
@@ -199,7 +199,15 @@ test('Terminal farbsicher: Rot und Grün bleiben bei Protanopie und Deuteranopie
 })
 
 test('Gestaltung und Thema: BlueCollar kennt dunkel und hell, ein fremdes Thema fällt auf dunkel; der Fenstergrund stimmt mit den Tokens', () => {
-  assert.deepEqual(th.themen('neoncipher'), ['dunkel', 'daemmer', 'glut', 'hell'])
+  assert.deepEqual(th.themen('neoncipher'), ['dunkel', 'daemmer', 'glut', 'tauchgang', 'hell'])
+  assert.equal(th.themaAus('bluecollar', 'tauchgang'), 'dunkel')
+  // Tauchgang (R-85): das Fenster gelb (scuba-day), Terminal und Seiten dunkel (scuba); das Fenster meldet dunkel.
+  assert.equal(th.themaId('neoncipher', 'tauchgang'), 'scuba-day')
+  assert.equal(th.inhaltId('neoncipher', 'tauchgang'), 'scuba')
+  assert.deepEqual(th.seitenThemen('neoncipher', 'tauchgang'), { dunkel: 'scuba', hell: 'scuba-day', hellAktiv: false })
+  assert.deepEqual(th.ausId('scuba'), { gestaltung: 'neoncipher', thema: 'tauchgang' })
+  // Sonst stehen Fenster und Inhalt im selben Thema.
+  for (const g of ['neoncipher', 'bluecollar'] as const) for (const t of th.themen(g)) if (t !== 'tauchgang') assert.equal(th.inhaltId(g, t), th.themaId(g, t), `${g} ${t}`)
   assert.deepEqual(th.themen('bluecollar'), ['dunkel', 'hell'])
   assert.equal(th.themaAus('bluecollar', 'glut'), 'dunkel')
   assert.equal(th.themaAus('bluecollar', 'hell'), 'hell')
@@ -212,7 +220,8 @@ test('Gestaltung und Thema: BlueCollar kennt dunkel und hell, ein fremdes Thema 
   assert.equal(th.themaId('neoncipher', 'daemmer'), 'dusk')
   for (const id of th.THEMA_IDS) {
     const { gestaltung, thema } = th.ausId(id)
-    assert.equal(th.themaId(gestaltung, thema), id)
+    // scuba ist nur noch Inhalt, nie Fenster: es gehört zum Tauchgang, dessen Fenster scuba-day ist.
+    assert.equal(th.themaId(gestaltung, thema), id === 'scuba' ? 'scuba-day' : id)
     assert.equal(th.GRUND[id], themaTokens(id)('ground'), id)
   }
   // Typseiten und Handyseite kennen die neuen Kennungen und wählen sie aus dem, was das Deck nennt.
@@ -220,5 +229,40 @@ test('Gestaltung und Thema: BlueCollar kennt dunkel und hell, ein fremdes Thema 
     const js = fs.readFileSync(path.join(wurzel, f), 'utf-8')
     assert.match(js, /'bc-night'/, f)
     assert.match(js, /'bc-day'/, f)
+    for (const id of [...th.DUNKLE_IDS, ...th.HELLE_IDS]) assert.match(js, new RegExp(`'${id}'`), `${f}: ${id}`)
   }
+  // Jedes Thema aus tokens.json hat eine Kennung im Deck.
+  for (const { id } of tokens.color.themes) assert.ok(th.THEMA_IDS.includes(id as th.ThemaId), id)
+})
+
+test('Volle Auswahl (R-85): Schrift auf der Auswahlfüllung hält 4.5:1, im Tauchgang Petrol statt Cyan', () => {
+  const fehler: string[] = []
+  for (const id of th.THEMA_IDS) {
+    const v = themaTokens(id)
+    const k = kontrast(v('auf-wahl-voll'), v('wahl-voll'))
+    if (k < 4.5) fehler.push(`${id}: ${k.toFixed(2)}:1`)
+  }
+  assert.deepEqual(fehler, [])
+  assert.equal(themaTokens('scuba-day')('wahl-voll'), themaTokens('scuba-day')('cyan-ink'))
+  assert.equal(themaTokens('day')('wahl-voll'), themaTokens('day')('cyan'))
+})
+
+test('Werkzeugzeilen (R-85): eigene Fläche je Thema aus den Tokens, Text darauf 4.5:1, verschieden von Auswahl und Hover', () => {
+  const farben = fs.readFileSync(path.join(wurzel, 'typen/_lib/deck-farben.css'), 'utf-8')
+  for (const [, wert] of farben.matchAll(/--werkzeug-flaeche:\s*([^;]+);/g)) assert.match(wert, /^var\(--[\w-]+\)$/, 'nur Verweise auf Tokens')
+  assert.match(fs.readFileSync(path.join(wurzel, 'src/ui/stil.css'), 'utf-8'), /\.projekt\.werkzeug:not\(\.aktiv\) \{ background: var\(--werkzeug-flaeche\); \}/)
+  const fehler: string[] = []
+  for (const id of th.THEMA_IDS) {
+    const v = themaTokens(id)
+    const f = v('werkzeug-flaeche')
+    if (!/^#[0-9a-f]{6}$/i.test(f)) { fehler.push(`${id}: keine Fläche (${f})`); continue }
+    const k = kontrast(v('ink'), f)
+    if (k < 4.5) fehler.push(`${id}: ink auf Werkzeugfläche ${k.toFixed(2)}:1`)
+    // Auswahl und Hover: nicht dieselbe Farbe, deutlicher Abstand im Farbraum.
+    for (const n of ['cyan-wash', 'wahl-voll', 'surface-overlay', 'surface', 'magenta-wash']) {
+      const d = abstand(f, v(n))
+      if (d < 12) fehler.push(`${id}: Werkzeugfläche zu nah an ${n} (ΔE ${d.toFixed(1)})`)
+    }
+  }
+  assert.deepEqual(fehler, [])
 })

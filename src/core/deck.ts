@@ -20,12 +20,14 @@ import * as of from './oberflaeche'
 import * as einst from './einstellungen'
 import { rechner, rechnerBenennen as rechnerNameSchreiben } from './rechner'
 import { anmeldeShell } from './plattform'
+import * as dl from './dienstlauf'
 import * as tg from './telegram'
 import * as ds from './design'
 import { Heimaten, type HeimatFrage } from './heimat'
 import * as hr from './heimat-regeln'
 import { NAME_MUSTER } from './fern/eingabe'
 import { t, setzeSprache, sprache, istSprache, type Sprache } from '../texte'
+import { THEMA_IDS, DUNKLE_IDS, type DunkelId, type HellId } from './thema'
 
 export interface Zeigen {
   projektId: string
@@ -159,14 +161,17 @@ export class Deck extends EventEmitter {
   fernSeiten = ''
   /** Nimmt Anfragen an Seiten anderer Rechner an (R-62, `fern/seiten.ts`); liefert, ob die Anfrage dorthin gehörte. */
   seitenWeiche: ((req: import('http').IncomingMessage, res: import('http').ServerResponse) => boolean) | null = null
-  /** Dunkles Thema der Oberfläche (NeonCipher night, dusk oder ember, BlueCollar bc-night); die Seiten des Decks folgen ihm. */
-  dunkelThema: 'night' | 'dusk' | 'ember' | 'bc-night' = 'night'
-  /** Helles Thema der Gestaltung (day oder bc-day); gilt für die Seiten, wenn das System hell meldet. */
-  hellThema: 'day' | 'bc-day' = 'day'
+  /** Dunkles Thema der Oberfläche (NeonCipher night, dusk, ember oder scuba, BlueCollar bc-night); die Seiten des Decks folgen ihm. */
+  dunkelThema: DunkelId = 'night'
+  /** Helles Thema (day, im Tauchgang scuba-day, oder bc-day); gilt für die Seiten, wenn das System hell meldet. */
+  hellThema: HellId = 'day'
   private waechter = new Map<string, fs.FSWatcher[]>()
-  private dienstProzesse = new Map<string, ChildProcess>()
-  /** Prozesse von Diensten, die jemand absichtlich anhält: ihr Ende ist kein Fehler (R-80). */
-  private dienstGestoppt = new WeakSet<ChildProcess>()
+  /** Laufende Dienste dieses Decks, je `${projekt}:${name}`: hier gestartet oder von einem früheren Kern übernommen (R-84). */
+  private dienstProzesse = new Map<string, DienstLauf>()
+  /** Dienste, die jemand absichtlich anhält: ihr Ende ist kein Fehler (R-80). */
+  private dienstGestoppt = new WeakSet<DienstLauf>()
+  /** Sieht nach übernommenen Diensten, ob sie noch laufen; nur solange es welche gibt (R-84). */
+  private dienstWache: ReturnType<typeof setInterval> | null = null
   /** Wie der Prozess eines Dienstes zuletzt unerwartet endete, je Projekt und Name (R-80). */
   private dienstFehler = new Map<string, string>()
   private entprellt = new Map<string, ReturnType<typeof setTimeout>>()
@@ -187,6 +192,8 @@ export class Deck extends EventEmitter {
     if (this.einstellungen.get().mobil?.an && !this.einstellungen.get().mobil?.schluessel) this.mobilEinstellen({})
     ensureDir(RUNS)
     this.projekte.suchen()
+    // Dienste, die ein früherer Kern gestartet hat, laufen weiter; dieser übernimmt sie (R-84).
+    this.dienstUebernehmen()
     await this.sitzungen.aufnehmen()
     this.sitzungen.on('ausgabe', (sid, data, seq) => this.emit('ausgabe', sid, data, seq))
     this.sitzungen.on('neu-verbunden', (sid) => this.emit('neu-verbunden', sid))
@@ -203,10 +210,19 @@ export class Deck extends EventEmitter {
     })
   }
 
-  stop(): void {
+  /**
+   * Hält das Deck an. Sessions laufen in tmux weiter. Dienste ebenso, wenn `dienste` 'lassen' ist (der Kernprozess beim
+   * Ende, R-84): sie stehen in `dienst-prozesse.json`, und der nächste Kern übernimmt sie. Sonst (Tests, Vorgabe)
+   * enden sie mit dem Deck.
+   */
+  stop(o: { dienste?: 'lassen' | 'beenden' } = {}): void {
     this.sitzungen.schliessen()
     for (const ws of this.waechter.values()) ws.forEach((w) => w.close())
-    for (const p of this.dienstProzesse.values()) { this.dienstGestoppt.add(p); prozessSignal(p, 'SIGTERM') }
+    if (this.dienstWache) { clearInterval(this.dienstWache); this.dienstWache = null }
+    if (o.dienste === 'lassen') { this.dienstLaeufeSchreiben(); return }
+    for (const l of this.dienstProzesse.values()) { this.dienstGestoppt.add(l); if (l.kind || dl.gehoertNoch(l)) dienstSignal(l, 'SIGTERM') }
+    this.dienstProzesse.clear()
+    this.dienstLaeufeSchreiben()
   }
 
   /**
@@ -1597,13 +1613,14 @@ export class Deck extends EventEmitter {
 
   // --- Dienste (PS-11, SI-07) --------------------------------------------
 
-  /** Dienste, die dieser Kern gestartet hat und die mit ihm enden (Projekt und Name). */
+  /** Dienste, die dieser Kern gestartet oder übernommen hat (Projekt und Name). Sie überleben sein Ende (R-84). */
   eigeneDienste(): string[] {
     return [...this.dienstProzesse.keys()].map((k) => { const [pid, ...name] = k.split(':'); return `${name.join(':')} (${this.projekte.get(pid)?.name ?? pid})` })
   }
 
   async dienste(pid: string): Promise<DienstZustand[]> {
     const p = this.projektZumNutzen(pid)
+    this.uebernommenePruefen()
     const ds = this.projekte.datei(p).dienste
     return Promise.all(ds.map(async (d): Promise<DienstZustand> => {
       const key = `${p.id}:${d.name}`
@@ -1659,8 +1676,8 @@ export class Deck extends EventEmitter {
     // Ein umbenannter Dienst behält seinen Prozess und seine Ausgabe.
     if (alt !== undefined && alt !== d.name) {
       const [vorher, nachher] = [`${p.id}:${alt}`, `${p.id}:${d.name}`]
-      const proc = this.dienstProzesse.get(vorher)
-      if (proc) { this.dienstProzesse.delete(vorher); this.dienstProzesse.set(nachher, proc) }
+      const lauf = this.dienstProzesse.get(vorher)
+      if (lauf) { this.dienstProzesse.delete(vorher); lauf.name = d.name; this.dienstProzesse.set(nachher, lauf); this.dienstLaeufeSchreiben() }
       this.dienstFehler.delete(vorher)
       try { fs.renameSync(this.dienstLog(p, alt), this.dienstLog(p, d.name)) } catch { /* keine Ausgabe */ }
       if (this.projekte.dienstSchaltung(p, alt)) this.projekte.dienstSchalten(p, alt, null, d.name)
@@ -1698,18 +1715,14 @@ export class Deck extends EventEmitter {
       fs.closeSync(out)
       const key = `${p.id}:${d.name}`
       this.dienstFehler.delete(key)
-      this.dienstProzesse.set(key, proc)
-      let beendet = false
-      proc.on('exit', (code, signal) => {
-        beendet = true
-        // Unter dem Namen, den er jetzt trägt: umbenannt bleibt er derselbe Prozess.
-        const k = [...this.dienstProzesse].find(([, v]) => v === proc)?.[0] ?? key
-        this.dienstProzesse.delete(k)
-        if (!this.dienstGestoppt.delete(proc)) this.dienstFehler.set(k, signal ? t('dienst.endeSignal', { signal }) : t('dienst.endeCode', { code: code ?? '?' }))
-        this.emit('dienste', p.id)
-      })
+      // Startzeit und Gruppe gleich jetzt: damit erkennt ein späterer Kern ihn wieder (R-84).
+      const kennung = gruppe && proc.pid ? dl.prozessKennung(proc.pid) : null
+      const lauf = dienstLauf({ projekt: p.id, name: d.name, pid: proc.pid ?? 0, pgid: gruppe ? (kennung?.pgid ?? proc.pid ?? 0) : 0, start: kennung?.start ?? '', seit: new Date().toISOString() }, proc)
+      this.dienstProzesse.set(key, lauf)
+      this.dienstLaeufeSchreiben()
+      proc.on('exit', (code, signal) => this.dienstEndet(lauf, signal ? t('dienst.endeSignal', { signal }) : t('dienst.endeCode', { code: code ?? '?' })))
       proc.on('error', () => undefined)
-      for (let i = 0; i < 40 && !beendet && !(await erreichbar(d.url)); i++) await new Promise((r) => setTimeout(r, 250))
+      for (let i = 0; i < 40 && !lauf.beendet && !(await erreichbar(d.url)); i++) await new Promise((r) => setTimeout(r, 250))
     }
     this.emit('dienste', p.id)
     return this.dienste(pid)
@@ -1744,6 +1757,7 @@ export class Deck extends EventEmitter {
   async dienstNeustarten(pid: string, name: string, freigeben = false, gesehen?: string): Promise<DienstZustand[]> {
     const p = this.projektZumNutzen(pid)
     const vorab = this.dienstFinden(p, name)
+    this.uebernommenePruefen()
     if (!this.dienstProzesse.has(`${p.id}:${vorab.name}`) && (await erreichbar(vorab.url))) throw new Error(t('dienst.nichtVonUns', { name: kurz(vorab.name, 60) }))
     const d = this.dienstBereit(p, name, freigeben, gesehen)
     await this.dienstAnhalten(p, d, true)
@@ -1815,19 +1829,90 @@ export class Deck extends EventEmitter {
    */
   private async dienstAnhalten(p: Projekt, d: Dienst, streng: boolean): Promise<void> {
     const key = `${p.id}:${d.name}`
-    const proc = this.dienstProzesse.get(key)
-    if (!proc) {
+    this.uebernommenePruefen()
+    const lauf = this.dienstProzesse.get(key)
+    if (!lauf) {
       if (streng && (await erreichbar(d.url))) throw new Error(t('dienst.nichtVonUns', { name: kurz(d.name, 60) }))
       return
     }
-    this.dienstGestoppt.add(proc)
+    this.dienstGestoppt.add(lauf)
     this.dienstFehler.delete(key)
-    const ende = new Promise<void>((ja) => { if (proc.exitCode !== null || proc.signalCode !== null) ja(); else proc.once('exit', () => ja()) })
-    const frist = (ms: number) => Promise.race([ende.then(() => true), new Promise<boolean>((ja) => setTimeout(() => ja(false), ms))])
-    prozessSignal(proc, 'SIGTERM')
-    if (!(await frist(DIENST_FRIST_MS))) { prozessSignal(proc, 'SIGKILL'); await frist(1000) }
+    // Übernommen (R-84): erst prüfen, dass die PID noch demselben Prozess gehört. Sonst nichts anfassen, nur vergessen.
+    if (!lauf.kind && !dl.gehoertNoch(lauf)) {
+      this.dienstEndet(lauf, '')
+      if (streng && (await erreichbar(d.url))) throw new Error(t('dienst.nichtVonUns', { name: kurz(d.name, 60) }))
+      return
+    }
+    const frist = (ms: number) => this.dienstEndeAbwarten(lauf, ms)
+    dienstSignal(lauf, 'SIGTERM')
+    if (!(await frist(DIENST_FRIST_MS))) { dienstSignal(lauf, 'SIGKILL'); await frist(1000) }
     // Andere Prozesse der Gruppe können den Port noch kurz halten.
     for (let i = 0; i < 20 && (await erreichbar(d.url)); i++) await new Promise((r) => setTimeout(r, 100))
+  }
+
+  // --- Dienste über das Ende des Kerns hinweg (R-84) ------------------------
+
+  /**
+   * Übernimmt die Dienste, die ein früherer Kern gestartet hat (`dienst-prozesse.json`). Gehört eine PID nicht mehr
+   * demselben Prozess (anderer Start, andere Gruppe) oder ist er weg, bleibt alles unberührt und der Eintrag fällt weg;
+   * der Dienst zeigt dann, dass er endete.
+   */
+  private dienstUebernehmen(): void {
+    if (process.platform === 'win32') return
+    for (const e of dl.laeufeLesen()) {
+      const key = `${e.projekt}:${e.name}`
+      if (this.dienstProzesse.has(key)) continue
+      if (!dl.gehoertNoch(e)) { this.dienstFehler.set(key, t('dienst.endeOhneKern')); continue }
+      this.dienstProzesse.set(key, dienstLauf(e))
+    }
+    this.dienstLaeufeSchreiben()
+    this.dienstWacheStellen()
+  }
+
+  /**
+   * Ohne eigenen Kindprozess gibt es kein Ereignis zum Ende: Übernommene prüft das Deck bei jeder Abfrage und, solange es
+   * welche gibt, alle paar Sekunden. Billig (Signal 0); die Startzeit prüft es erst, bevor es ein Signal schickt.
+   */
+  private uebernommenePruefen(): void {
+    for (const l of [...this.dienstProzesse.values()]) if (!l.kind && !dl.lebt(l.pid)) this.dienstEndet(l, t('dienst.endeUnbekannt'))
+  }
+
+  private dienstWacheStellen(): void {
+    const noetig = [...this.dienstProzesse.values()].some((l) => !l.kind)
+    if (noetig && !this.dienstWache) {
+      this.dienstWache = setInterval(() => this.uebernommenePruefen(), DIENST_WACHE_MS)
+      this.dienstWache.unref?.()
+    } else if (!noetig && this.dienstWache) { clearInterval(this.dienstWache); this.dienstWache = null }
+  }
+
+  /** Ein Dienst endete: vergessen, und wenn ihn niemand anhielt, mit `grund` als Fehler zeigen. */
+  private dienstEndet(l: DienstLauf, grund: string): void {
+    if (l.beendet) return
+    l.beendet = true
+    l.fertig()
+    // Unter dem Namen, den er jetzt trägt: umbenannt bleibt er derselbe Prozess.
+    const k = [...this.dienstProzesse].find(([, v]) => v === l)?.[0]
+    if (k) { this.dienstProzesse.delete(k); this.dienstLaeufeSchreiben(); this.dienstWacheStellen() }
+    if (!this.dienstGestoppt.delete(l) && k && grund) this.dienstFehler.set(k, grund)
+    this.emit('dienste', l.projekt)
+  }
+
+  /** Wartet höchstens `ms`, bis der Dienst endet; ein übernommener wird dazu alle 100 ms geprüft. */
+  private async dienstEndeAbwarten(l: DienstLauf, ms: number): Promise<boolean> {
+    if (l.kind) {
+      if (l.kind.exitCode !== null || l.kind.signalCode !== null) return true
+      return Promise.race([l.ende.then(() => true), new Promise<boolean>((ja) => setTimeout(() => ja(false), ms))])
+    }
+    for (const bis = Date.now() + ms; Date.now() < bis; await new Promise((r) => setTimeout(r, 100))) {
+      if (!dl.lebt(l.pid)) { this.dienstEndet(l, ''); return true }
+    }
+    return false
+  }
+
+  /** Schreibt, welche Dienste dieses Deck gestartet hat; nur die, die ein späterer Kern sicher wiedererkennt. */
+  private dienstLaeufeSchreiben(): void {
+    if (process.platform === 'win32') return
+    try { dl.laeufeSchreiben([...this.dienstProzesse.values()].filter((l) => l.pgid > 1 && l.start)) } catch { /* Zustandsordner nicht schreibbar */ }
   }
 
   // --- Befehle der Kommandozeile (CP-09, AG-03) --------------------------
@@ -2042,7 +2127,7 @@ export class Deck extends EventEmitter {
           const zeige = flag('zeige')
           const thema = flag('thema')
           if (zeige && !FENSTER_ZEIGE.includes(zeige)) throw new Error(t('befehl.bildZeige', { liste: FENSTER_ZEIGE.join(', ') }))
-          if (thema && !['night', 'dusk', 'ember', 'day', 'bc-night', 'bc-day'].includes(thema)) throw new Error(t('befehl.bildThema'))
+          if (thema && !(THEMA_IDS as readonly string[]).includes(thema)) throw new Error(t('befehl.bildThema'))
           writeFileAtomic(ziel, await this.fensterbild({ zeige, thema }))
           return ok(ziel)
         }
@@ -2055,10 +2140,10 @@ export class Deck extends EventEmitter {
         const url = a ? this.artefaktUrl(p, a) + (bezug ? `#${encodeURIComponent(bezug)}` : '') : z.url ?? this.dateiUrl(p, z.datei!)
         // Ein dunkles Thema für dieses eine Bild: die Seite liest es beim Laden aus /lib/texte.js. Hell oder dunkel meldet das System.
         const dunkel = flag('thema')
-        if (dunkel && !['night', 'dusk', 'ember', 'bc-night'].includes(dunkel)) throw new Error(t('befehl.bildThemaSeite'))
+        if (dunkel && !(DUNKLE_IDS as readonly string[]).includes(dunkel)) throw new Error(t('befehl.bildThemaSeite'))
         const vorher = { dunkel: this.dunkelThema, hell: this.hellThema }
         // Mit dem dunklen Thema wechselt auch das helle der Gestaltung, falls das System gerade hell meldet.
-        if (dunkel) { this.dunkelThema = dunkel as typeof vorher.dunkel; this.hellThema = dunkel === 'bc-night' ? 'bc-day' : 'day' }
+        if (dunkel) { this.dunkelThema = dunkel as typeof vorher.dunkel; this.hellThema = dunkel === 'bc-night' ? 'bc-day' : dunkel === 'scuba' ? 'scuba-day' : 'day' }
         let png: Buffer
         try { png = await this.bildgeber({ url: this.mitToken(url), breite: Number(flag('breite')) || 1280, hoehe: Number(flag('hoehe')) || 900 }) } finally { this.dunkelThema = vorher.dunkel; this.hellThema = vorher.hell }
         const ziel = path.join(coopDir(p), 'ansichten', `${(a?.id ?? 'ansicht').replace(/[^a-z0-9-]/gi, '-')}-${Date.now()}.png`)
@@ -2203,14 +2288,34 @@ const DIENST_AUSGABE_BYTES = 64 * 1024
 const DIENST_AUSGABE_ZEILEN = 400
 /** So lange darf ein Dienst nach SIGTERM aufräumen, bevor er hart beendet wird. */
 const DIENST_FRIST_MS = 4000
+/** So oft sieht das Deck nach, ob übernommene Dienste noch laufen (R-84). */
+const DIENST_WACHE_MS = 5000
+
+/**
+ * Ein laufender Dienst des Decks (R-84): hier gestartet (`kind`, mit Exit-Code) oder von einem früheren Kern übernommen
+ * (ohne `kind`; sein Ende bemerkt die Wache oder die nächste Abfrage, den Code kennt niemand mehr).
+ */
+interface DienstLauf extends dl.DienstEintrag {
+  kind?: ChildProcess
+  beendet: boolean
+  /** Erfüllt, sobald der Dienst endet. */
+  ende: Promise<void>
+  fertig: () => void
+}
+
+function dienstLauf(e: dl.DienstEintrag, kind?: ChildProcess): DienstLauf {
+  let fertig = () => undefined as void
+  const ende = new Promise<void>((ja) => { fertig = ja })
+  return { ...e, kind, beendet: false, ende, fertig }
+}
 
 /** Signal an den Prozess eines Dienstes und alles, was er startete (eigene Prozessgruppe, außer unter Windows). */
-function prozessSignal(proc: ChildProcess, signal: NodeJS.Signals): void {
+function dienstSignal(l: DienstLauf, signal: NodeJS.Signals): void {
   try {
-    if (process.platform !== 'win32' && proc.pid) process.kill(-proc.pid, signal)
-    else proc.kill(signal)
+    if (process.platform !== 'win32' && l.pgid > 1) process.kill(-l.pgid, signal)
+    else if (l.kind) l.kind.kill(signal)
   } catch {
-    try { proc.kill(signal) } catch { /* schon beendet */ }
+    try { l.kind?.kill(signal) } catch { /* schon beendet */ }
   }
 }
 

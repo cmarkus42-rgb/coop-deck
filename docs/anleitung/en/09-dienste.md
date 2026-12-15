@@ -38,7 +38,7 @@ For a project on [another computer](12-mehrere-rechner.md) the list shows the se
 
 ## Services and the window
 
-A service is started by the core of the deck, not by the window. It keeps running when you close the window or update the deck, for instance while a print is running. It ends when the core ends (`coop kern stop`, a restart after an update).
+A service is started by the core of the deck, not by the window. It keeps running when you close the window or update the deck, for instance while a print is running. It also survives the end of the core (`coop kern stop`, a restart after an update): the core records the process and start time of each service in `dienst-prozesse.json` in the state folder, and the next core takes it over. Stop and restart then hit everything its command started, as before. If the recorded process number now belongs to another program, the deck leaves it alone. If a service taken over ends by itself, the list shows it as an error, without exit code, which nobody knows by then. You can stop a service at any time in this list.
 
 ## Shared services
 
