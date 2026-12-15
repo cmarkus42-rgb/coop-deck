@@ -1,18 +1,19 @@
 {
   "name": "coop-deck",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "description": "Coop Deck — a workspace for working side by side with coding CLIs: session on the left, the artefact you talk about on the right.",
   "private": true,
   "main": "dist/shell/main.js",
   "scripts": {
     "build": "node build.mjs",
     "start": "node build.mjs && electron .",
+    "probedeck": "node build.mjs && node scripts/probedeck.mjs",
     "test": "node --test --import tsx test/*.test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "symbol": "node scripts/symbol.mjs",
-    "app": "node build.mjs && electron-builder --mac dir --arm64",
-    "dmg": "node build.mjs && electron-builder --mac dmg --arm64",
-    "app:linux": "node build.mjs && electron-builder --linux AppImage",
+    "app": "node build.mjs && node scripts/app.mjs --mac dir --arm64",
+    "dmg": "node build.mjs && node scripts/app.mjs --mac dmg --arm64",
+    "app:linux": "node build.mjs && node scripts/app.mjs --linux AppImage",
     "export": "node scripts/export.mjs",
     "anleitung": "node --import tsx scripts/anleitung.ts",
     "bildschirmfotos": "node build.mjs && node scripts/bildschirmfotos.mjs"

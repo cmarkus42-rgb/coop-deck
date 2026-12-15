@@ -40,6 +40,10 @@ The screenshots show a demo project, with a plain terminal standing in for a CLI
 - **From the phone**: a session asks for photos or a spoken note with `coop anfordern`; you deliver from a page on your phone and the session gets the file paths, with speech transcribed locally. The same page shows the inbox and lets you answer a question by picking an option. Off by default.
 - **Reports where you are**: with `coop melden` a session that has waited for a build or a test run tells you through a Telegram bot you set up, or as a notification on the computer.
 - **Voice**: dictation with local speech recognition, reading notes aloud with the system voice or a Piper voice of your own, an optional Bluetooth remote.
+- **Several computers**: take another Mac or Linux machine in over SSH and work on its projects and sessions from here. Each project has one home computer, agreed in the window on both sides, so two machines never write the same files; move the home when you travel, and work offline at home.
+- **Tools on every computer**: mark a project as a tool, and each of its works gets its own home while the tool and its services run on every machine.
+- **Two windows if you like**: detach the artifact area into a window of its own, move it to a second screen, and snap it back on.
+- **Services and projects managed by right-click**: start, stop, restart, switch off or remove a service and read its last output; rename, favour, hide or remove a project without touching its files.
 - **Search and command palette**, project templates, import of a finished HTML page as an artifact.
 
 Nothing is sent to a server of this project. If you set up a Telegram bot, the messages your sessions report go to Telegram. Speech recognition and speech output use programs installed on your machine.
@@ -60,10 +64,12 @@ The deck is a new code base, not a fork. It takes the tmux control-mode parser a
 
 ## Status
 
-Version 0.0.4, built and used daily by one person. It works for that person's projects; expect rough edges elsewhere.
+Version 0.0.5, built and used daily by one person. It works for that person's projects; expect rough edges elsewhere.
 
 - Developed on macOS. On Linux the core tests run in CI, but the window itself has not been tried by hand there yet. Windows only through WSL.
-- The app is not signed with a developer ID. There is no download yet; you build it from source.
+- If the project lives in a synced folder (iCloud, Dropbox, OneDrive), put the output elsewhere: one build writes well over a thousand files at once. `COOP_DECK_RELEASE=<folder> npm run app` sets it for one run; to keep it, write the folder into the first line of a file `release.lokal` in the project, which stays out of the repository.
+
+The app is not signed with a developer ID. There is no download yet; you build it from source.
 - Commands, file formats and status values are German words in both interface languages (`coop zeigen`, `in-arbeit`). `coop hilfe` and the briefing explain them.
 - Issues and pull requests are welcome in English or German. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -79,20 +85,17 @@ macOS or Linux, Node 22, tmux, and at least one of the four CLIs on your path. O
 
 ## Run
 
-The short way: paste this into the coding AI of your choice.
+The short way: paste this into the coding CLI of your choice (Claude Code, Codex, opencode, pi).
 
 ```text
-Install Coop Deck on this machine for me: https://github.com/cmarkus42-rgb/coop-deck
-
-1. Check the requirements first and tell me what is missing before you install anything: macOS or Linux, git, Node 22 or newer, tmux, and at least one of the CLIs Claude Code, Codex, opencode or pi in the path.
-2. Ask me where the source should live. Clone the repository there.
-3. In the folder run "npm install", then "npm test" and "npm run typecheck". If something fails, show me the output and stop.
-4. Start the deck with "npm start" in the background, so that the window stays open when you are done.
-5. On macOS, ask me whether I want it as an app. If so: "npm run app"; the app ends up in release/mac-arm64/.
-
-Rules: no sudo, and install missing requirements only after asking me. If something is unclear, read README.md in the repository.
-At the end, tell me how to start the deck again and where the guide is.
+Set up Coop Deck on this computer for me, with everything it can do.
+Source: https://github.com/cmarkus42-rgb/coop-deck
+First ask me only where the source should go, and clone it there.
+Then read SETUP.md in the root folder and follow it step by step.
+Talk to me in English.
 ```
+
+[SETUP.md](SETUP.md) is written for the agent. It checks the requirements, asks all its questions in one round, then builds and installs the app, starts the core at login, enters your project folders and, if you want them, sets up dictation, reading aloud, Telegram, phone access and further computers. It stops only where you are needed: a password, a permission, a secret, a click in the deck's window. The same setup for people, step by step, is the first chapter of the guide: [Setup](docs/anleitung/en/00-einrichtung.md).
 
 By hand:
 
@@ -126,7 +129,7 @@ Both come from one source (`anleitung/`). Names of buttons and the command list 
 |---|---|
 | `<project>/.coop/` | Artifacts, feedback, notes and questions of a project. Readable files, versionable with git. |
 | `~/Library/Application Support/coop-deck/` (Linux: `~/.local/share/coop-deck/`) | Runtime state: project and session registers, briefings per session, the `coop` command. |
-| `src/core/` | The core without Electron: projects, sessions (tmux), protocol, roadmap, local server. |
+| `src/core/` | The core without Electron, running as a process of its own: projects, sessions (tmux), protocol, roadmap, local server, other computers (`src/core/fern/`). |
 | `src/shell/` | The Electron shell and the marking layer that runs in every view. |
 | `src/ui/` | The interface (Preact, xterm.js). |
 | `src/cli/` | The `coop` command and the MCP server. |
@@ -144,6 +147,9 @@ coop frage "<title>" --option "A::Title::Explanation" … [--warten]
 coop bild <artifact|url>
 coop melden "<one or two sentences>"
 coop dienst liste | starte <name>
+coop rechner liste
+coop projekt heimat [hier|<computer>]
+coop einstellung liste | zeige <key> | setze <key> <value>
 coop anfordern "<what you need>" [--art foto|ton|beides] [--warten]
 coop roadmap liste | zeige R-3 | status R-3 in-arbeit --notiz "…" | neu "<title>"
 coop uebergabe "<state>" --offen "…" --naechster "…"

@@ -11,6 +11,18 @@ Ein Artefakt ist etwas, worüber du mit der Session sprichst und das bleibt: ein
 - Die Session öffnet Reiter mit `coop zeigen` und springt dabei an eine Stelle.
 - Ein Klick auf eine Adresse oder einen Dateipfad im Terminal öffnet sie als Reiter rechts, auch wenn die CLI sie als Verweis ausgibt. Das Deck öffnet dafür kein eigenes Fenster.
 
+## Eigenes Fenster für die Artefakte
+
+Für zwei Bildschirme oder das MacBook lässt sich der Artefaktbereich vom Fenster lösen. Der Knopf mit dem Pfeil nach außen in der Reiterleiste rechts macht daraus ein eigenes Fenster. Am Bildschirm ändert sich zuerst nichts: das Hauptfenster wird so schmal wie die Fläche links vom Bereich, und das Artefaktfenster steht genau dort, wo der Bereich war. Ab jetzt bewegst du beide getrennt und änderst ihre Größe, auch auf einen anderen Bildschirm.
+
+- **Andocken:** Ziehst du eines der Fenster mit einer Kante an die passende Kante des anderen (bis auf etwa 20 px), rastet es beim Loslassen bündig ein. Das geht an allen vier Seiten. Angedockt nimmt das Hauptfenster das Artefaktfenster mit, wenn du es bewegst oder seine Größe änderst; Höhe und Oberkante (oben und unten: Breite und linke Kante) übernimmt das Artefaktfenster. Ziehst du an der gemeinsamen Kante des Artefaktfensters, folgt das Hauptfenster wie einem Teiler. Im Kopf des Artefaktfensters steht, ob es **angedockt** oder **gelöst** ist.
+- **Wieder lösen:** Zieh das angedockte Artefaktfenster ein Stück weg.
+- **Zurückholen:** **Zurückholen** im Kopf eines der beiden Fenster, oder schließ das Artefaktfenster. Die Reiter kommen mit zurück. Stand es am Hauptfenster, nimmt das Hauptfenster die Fläche beider ein.
+
+Im Artefaktfenster gilt alles wie rechts im Hauptfenster: Reiter, `coop zeigen`, Verweise aus dem Terminal, Hinweise der Session, Markieren und Rückmeldung. Wechselst du im Hauptfenster das Projekt, wechseln die Reiter mit; ebenso Thema und Sprache. Sessions, Terminal, Eingang, Diktat und Vorlesen bleiben im Hauptfenster und laufen nicht doppelt. Lage, Größe und ob der Bereich eingebettet, gelöst oder angedockt ist, bleiben über einen Neustart erhalten; ist der Bildschirm von damals nicht mehr da, erscheint das Fenster auf dem Hauptbildschirm.
+
+Markierungen, die beim Lösen oder Zurückholen offen sind, gehen dabei verloren, denn die Ansichten laden im anderen Fenster neu. Ein Reiter, der eine Datei über ihre Adresse zeigt, kommt nach einem Neustart nicht wieder; das gilt auch für das eingebettete Fenster.
+
 ## Die Typen
 
 Typisierte Artefakte trennen Daten und Darstellung. Die Session ändert die Datendatei; die Ansicht lädt von selbst nach.
@@ -42,7 +54,7 @@ Der Knopf mit dem Ordner in der Reiterleiste rechts (Dateien des Projekts: Baum,
 - Markieren geht wie in jedem Artefakt. Ein Rahmen über mehrere Zeilen Quelltext ergibt einen Bezug wie `src/app.ts:13-16`; die Session bekommt Pfad und Zeilen, nicht den Inhalt.
 - Eine Session zeigt dir eine Stelle mit `coop zeigen src/app.ts --ref 12`. Ein Pfad mit Zeile im Terminal (`src/app.ts:12`) öffnet dieselbe Stelle per Klick.
 
-Nicht geöffnet werden `.git/` und Dateien, deren Name auf Zugangsdaten deutet (`.env`, `*.pem`, `*.key`, `id_rsa` …); sie stehen durchgestrichen im Baum. Dateien unter `.coop/` sind lesbar, geändert werden sie über ihre Artefakte. Text über 512 KB wird in Ausschnitten gezeigt und lässt sich nicht bearbeiten.
+Dateien, deren Name auf Zugangsdaten deutet (`.env`, `secrets.yaml`, `*.pem`, `id_rsa` …), tragen im Baum ein Schloss und stehen dort auch, wenn git sie ignoriert. Du kannst sie anlegen; ein Klick öffnet sie in TextEdit statt im Deck (unter Linux zeigt er sie im Dateimanager). So gerät ihr Inhalt nicht in Bildschirmfotos, Marken oder eine Session. Umbenennen, verschieben und löschen kannst du sie nur außerhalb des Decks. `.git/` bleibt ganz zu. Dateien unter `.coop/` sind lesbar, geändert werden sie über ihre Artefakte. Text über 512 KB wird in Ausschnitten gezeigt und lässt sich nicht bearbeiten.
 
 Im Baum arbeitest du wie im Finder:
 

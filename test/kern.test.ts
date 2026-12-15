@@ -166,7 +166,7 @@ test('Deck: Befehle der Kommandozeile legen Artefakte, Punkte, Fragen und Hinwei
   assert.deepEqual(eingang.map((e) => e.art).sort(), ['frage', 'hinweis'])
   const frage = eingang.find((e) => e.art === 'frage')!
   assert.deepEqual(frage.frage!.optionen[0], { id: 'A', titel: 'SQLite', beschreibung: 'eine Datei' })
-  deck.frageBeantworten(pid, frage.kennung, { option: 'A', text: 'reicht' })
+  deck.frageBeantworten(pid, frage.kennung, { option: 'A', text: 'reicht' }, 'deck')
   assert.match((await deck.befehl(['antwort', frage.kennung], k)).aus, /A — SQLite\. reicht/)
 
   // Briefing: Projektblatt, Artefakte, Typanleitung, Roadmap-Punkt.
@@ -316,8 +316,9 @@ test('tmux: Session starten, tippen, Ausgabe und Schnappschuss stimmen, Ende wir
 
 test('MCP: Tools übersetzen in die Argumente des Befehls; Pflichtfelder werden geprüft', async () => {
   const mcp = await import('../src/cli/mcp')
-  // Wenige Tools: jedes kostet Platz in jedem Kontext. `coop_sagen` kam als zwanzigstes dazu.
-  assert.ok(mcp.TOOLS.length <= 20)
+  // Wenige Tools: jedes kostet Platz in jedem Kontext. `coop_sagen` kam als zwanzigstes dazu,
+  // `coop_einstellung` als einundzwanzigstes, ein Tool für alle Einstellungen (R-71).
+  assert.ok(mcp.TOOLS.length <= 21)
   assert.deepEqual(mcp.TOOLS.find((x) => x.name === 'coop_sagen')!.argv({ text: 'Fertig.' }), ['sagen', 'Fertig.'])
   const rufe: string[][] = []
   const aus = async (argv: string[]) => { rufe.push(argv); return { code: 0, aus: 'gut' } }

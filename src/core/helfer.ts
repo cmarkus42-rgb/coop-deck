@@ -77,7 +77,9 @@ export async function satz(q: Quelle, eintrag: { rel: string; art: 'datei' | 'or
       body: JSON.stringify({
         model: q.modell,
         temperature: 0.2,
-        max_tokens: 80,
+        // Modelle, die vor der Antwort denken, zählen das Denken mit: mit 80 blieb für den Satz nichts übrig (gemessen: 50 von 70).
+        // Der Satz selbst wird in `saeubern` auf eine Zeile und 180 Zeichen gekürzt.
+        max_tokens: 600,
         messages: [{ role: 'system', content: ANWEISUNG[de ? 'de' : 'en'] }, { role: 'user', content: frage }],
       }),
     })

@@ -22,6 +22,13 @@ Das Deck hält diese Dinge als **Artefakte**: lesbare Dateien im Projekt unter `
 - **Der Agent meldet sich.** Mit dem Befehl `coop` (oder denselben Funktionen als MCP-Tools) öffnet er ein Artefakt an einer Stelle, setzt einen Hinweis, stellt eine Frage mit Optionen oder schreibt die Roadmap fort. Was auf dich wartet, steht in einem Eingang über alle Projekte.
 - **Alles ist Datei.** Keine Datenbank, kein Konto. Artefakte lassen sich lesen, vergleichen und versionieren wie der Rest des Projekts.
 
+Dazu, seit Kurzem:
+
+- **Mehrere Rechner.** Einen anderen Mac oder Linux-Rechner über SSH anbinden und an seinen Projekten und Sessions von hier aus arbeiten. Jedes Projekt hat einen Heimatrechner, an beiden Fenstern vereinbart, damit nie zwei Rechner dieselben Dateien schreiben; auf Reisen zieht die Heimat mit, und an der Heimat geht alles auch ohne Netz.
+- **Werkzeuge auf jedem Rechner.** Ein Projekt als Werkzeug kennzeichnen: Jede seiner Arbeiten bekommt eine eigene Heimat, das Werkzeug und seine Dienste laufen auf jedem Rechner.
+- **Zwei Fenster, wenn du willst.** Den Artefaktbereich als eigenes Fenster lösen, auf einen zweiten Bildschirm ziehen und wieder magnetisch andocken.
+- **Dienste und Projekte per Rechtsklick verwalten.** Einen Dienst starten, stoppen, neu starten, ausschalten oder entfernen und seine letzte Ausgabe lesen; ein Projekt umbenennen, als Favorit markieren, ausblenden oder aus der Liste nehmen, ohne seine Dateien anzufassen.
+
 ## Coop Deck und cipher-mux
 
 Das Deck hat ein Geschwister: [cipher-mux](https://github.com/cmarkus42-rgb/cipher-mux-electron), ein Cockpit, das viele Agenten-Sessions nebeneinander in einem Raster führt, mit Rollen, Entwicklungsprozess und Sprache.
@@ -37,24 +44,21 @@ Das Deck ist eine neue Codebasis, kein Fork. Aus cipher-mux stammen der Parser f
 
 ## Stand
 
-Version 0.0.4, gebaut und täglich benutzt von einer Person. Entwickelt unter macOS; unter Linux laufen die Kerntests in der CI, das Fenster selbst ist dort noch nicht von Hand ausprobiert. Die App ist nicht mit einer Entwickler-Kennung signiert, einen Download gibt es noch nicht: gebaut wird aus dem Quelltext.
+Version 0.0.5, gebaut und täglich benutzt von einer Person. Entwickelt unter macOS; unter Linux laufen die Kerntests in der CI, das Fenster selbst ist dort noch nicht von Hand ausprobiert. Die App ist nicht mit einer Entwickler-Kennung signiert, einen Download gibt es noch nicht: gebaut wird aus dem Quelltext.
 
 ## Starten
 
-Der kurze Weg: Füge das in die Coding-KI deiner Wahl ein.
+Der kurze Weg: Füge das in die Coding-CLI deiner Wahl ein (Claude Code, Codex, opencode, pi).
 
 ```text
-Installiere mir Coop Deck auf diesem Rechner: https://github.com/cmarkus42-rgb/coop-deck
-
-1. Prüfe zuerst die Voraussetzungen und sag mir, was fehlt, bevor du etwas installierst: macOS oder Linux, git, Node 22 oder neuer, tmux und mindestens eine der CLIs Claude Code, Codex, opencode oder pi im Pfad.
-2. Frag mich, wohin der Quelltext soll. Klone das Repository dorthin.
-3. Führe im Ordner „npm install“ aus, danach „npm test“ und „npm run typecheck“. Schlägt etwas fehl, zeig mir die Ausgabe und halte an.
-4. Starte das Deck mit „npm start“ im Hintergrund, damit das Fenster offen bleibt, wenn du fertig bist.
-5. Unter macOS: Frag mich, ob ich es als App will. Wenn ja: „npm run app“; die App liegt dann in release/mac-arm64/.
-
-Regeln: kein sudo, und fehlende Voraussetzungen installierst du erst nach Rückfrage. Ist etwas unklar, lies README.md im Repository.
-Sag mir am Ende, wie ich das Deck wieder starte und wo die Anleitung steht.
+Richte mir Coop Deck auf diesem Rechner ein, mit allem, was es kann.
+Quelltext: https://github.com/cmarkus42-rgb/coop-deck
+Frag mich zuerst nur, wohin der Quelltext soll, und klone ihn dorthin.
+Lies dann SETUP.md im Wurzelordner und folge ihr Schritt für Schritt.
+Sprich Deutsch mit mir.
 ```
+
+[SETUP.md](SETUP.md) ist für den Agenten geschrieben. Er prüft die Voraussetzungen, stellt alle Fragen in einer Runde, baut und installiert dann die App, startet den Kern beim Anmelden, trägt deine Projektordner ein und richtet auf Wunsch Diktat, Vorlesen, Telegram, den Zugang fürs Handy und weitere Rechner ein. Er hält nur an, wo es dich braucht: ein Passwort, eine Freigabe, ein Geheimnis, ein Klick im Fenster des Decks. Dieselbe Einrichtung für Menschen, Schritt für Schritt, ist das erste Kapitel der Anleitung: [Einrichtung](docs/anleitung/de/00-einrichtung.md).
 
 Von Hand:
 
@@ -76,6 +80,8 @@ npm run dmg        # Abbild zum Weitergeben
 npm run symbol     # zeichnet das App-Symbol neu (scripts/symbol.mjs)
 ```
 
+Liegt das Projekt in einem abgeglichenen Ordner (iCloud, Dropbox, OneDrive), leg die Ausgabe nach draußen: ein Build schreibt weit über tausend Dateien auf einmal. `COOP_DECK_RELEASE=<ordner> npm run app` nimmt den Ordner für einen Lauf; dauerhaft steht er in der ersten Zeile der Datei `release.lokal` im Projekt, die nicht ins Repository gehört.
+
 Die App bringt ihr eigenes Node mit; der Befehl `coop` läuft darüber. Sie ist nicht mit einer Entwickler-Kennung signiert: Auf einem fremden Mac öffnet man sie beim ersten Mal über Rechtsklick → Öffnen.
 
 Beim ersten Start kennt das Deck kein Projekt. „Verzeichnis hinzufügen“ nimmt ein einzelnes Projekt auf; in den Einstellungen nennt man die Ordner, in denen Projekte liegen.
@@ -92,7 +98,7 @@ Beide entstehen aus einer Quelle (`anleitung/`). Namen von Knöpfen und die Befe
 |---|---|
 | `<projekt>/.coop/` | Artefakte, Rückmeldungen, Hinweise, Fragen eines Projekts. Lesbare Dateien, mit git versionierbar. |
 | `~/Library/Application Support/coop-deck/` (Linux: `~/.local/share/coop-deck/`) | Laufzeit: Projektregister, Sitzungsregister, Briefings je Session (`runs/`), der Befehl `coop` (`bin/`). Außerhalb synchronisierter Ordner. |
-| `src/core/` | Kern ohne Electron: Projekte, Sessions (tmux), Protokoll, Roadmap, lokaler Server. |
+| `src/core/` | Kern ohne Electron, als eigener Prozess: Projekte, Sessions (tmux), Protokoll, Roadmap, lokaler Server, andere Rechner (`src/core/fern/`). |
 | `src/shell/` | Electron-Hülle und die Markier-Ebene, die in jeder Ansicht läuft. |
 | `src/ui/` | Oberfläche (Preact, xterm.js). |
 | `src/cli/` | Der Befehl `coop`. |
@@ -110,6 +116,10 @@ coop frage "<titel>" --option "A::Titel::Erläuterung" … [--warten]
 coop bild <artefakt|adresse>
 coop melden "<ein, zwei Sätze>"
 coop anfordern "<was du brauchst>" [--art foto|ton|beides] [--warten]
+coop dienst liste | starte <name>
+coop rechner liste
+coop projekt heimat [hier|<rechner>]
+coop einstellung liste | zeige <schlüssel> | setze <schlüssel> <wert>
 coop roadmap liste | zeige R-3 | status R-3 in-arbeit --notiz "…" | neu "<titel>"
 coop rueckmeldung erledigt <kennung> --notiz "…"
 ```

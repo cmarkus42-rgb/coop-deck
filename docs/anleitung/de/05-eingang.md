@@ -16,9 +16,15 @@ Im **Eingang** steht alles, was auf dich wartet, über alle Projekte hinweg. Die
 | **Vom Handy** | Vom Handy ist etwas gekommen, das noch keine Session abgeholt hat. | Ansehen |
 | **Dienst** | Ein Dienst soll allen Projekten angeboten werden und braucht deine Bestätigung. | **Ansehen und bestätigen** |
 
+## Wegklicken
+
+Jeder Posten lässt sich wegklicken: Fragen mit **Erledigt**, alle anderen mit **Gesehen**. Bei einer Session nimmt das die Markierung „fertig“ oder „wartet“ weg, wie ein Blick in ihren Reiter. Warteschlange, Dienst zur Bestätigung, Anfrage ans Handy und Frage zur Heimat bleiben dabei, wie sie sind; das Fenster blendet sie nur aus, bis sie sich neu melden. Ist danach nichts mehr da, schließt sich der Eingang von selbst.
+
 ## Fragen
 
-Eine Frage beantwortest du im Eingang; die Antwort wird in die Session getippt. Klärt ihr die Sache im Gespräch, räumt das Deck die Frage von selbst ab, sobald die Session weiterarbeitet. Die Session kann eine Frage auch zurückziehen. Mit **Erledigt** nimmst du sie ohne Antwort aus dem Eingang.
+Eine Frage beantwortest du im Eingang; die Antwort wird in die Session getippt. Es gilt die erste Antwort: Antwortet jemand ein zweites Mal, am Handy oder an einem anderen Rechner, bekommt er eine Meldung, und nichts geht an die Session. Klärt ihr die Sache im Gespräch, räumt das Deck die Frage von selbst ab, sobald die Session weiterarbeitet. Die Session kann eine Frage auch zurückziehen. Mit **Erledigt** nimmst du sie ohne Antwort aus dem Eingang.
+
+Möchte eine Session eine heikle Einstellung ändern, steht hier ebenfalls eine Frage: Session, Schlüssel, alter und neuer Wert. Sie gilt erst mit **Übernehmen** und klärt sich nicht im Gespräch, siehe [Der Befehl coop](10-befehl-coop.md).
 
 Viele Fragen auf einmal stellt eine Session besser als Fragebogen, siehe [Artefakte](03-artefakte.md).
 

@@ -1,10 +1,12 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
-import { ruf, type Artefakt, type Dienst, type ProjektMeta, type WeitererOrdner, type MobilLage, type TelegramLage, type Projekt, type Raum, type Sitzung, type SprachLage, type Zustand } from './bruecke'
-import { SPRACHEN, setzeSprache, t, type Sprache } from '../texte'
+import { ruf, fenster, dienstZustand, type Artefakt, type Dienst, type DienstZustandArt, type ProjektMeta, type WeitererOrdner, type MobilLage, type TelegramLage, type Projekt, type Raum, type Sitzung, type SprachLage, type Zustand } from './bruecke'
+import { SPRACHEN, setzeSprache, t, type Schluessel, type Sprache } from '../texte'
 import { I } from './icon'
+import { RechnerAbschnitt } from './rechner'
 import * as T from './terminal'
 import { themaAus, themen, type Gestaltung, type Palette, type Thema } from '../core/thema'
+import type { HeimatSicht } from '../core/heimat-regeln'
 
 interface HelferLage { an: boolean; jeLauf: number; lokal: { url: string; modell: string; schluesselDa: boolean }; gateway: { url: string; modell: string; schluesselDa: boolean }; zuletzt: { zeit: string; art?: 'lokal' | 'gateway'; modell?: string; saetze: number; ms: number } | null }
 interface Vorlage { id: string; name: string; zweck: string; git: boolean; artefakte: { typ: string; titel: string }[] }
@@ -12,12 +14,19 @@ interface Vorlage { id: string; name: string; zweck: string; git: boolean; artef
 export type DialogArt =
   | { art: 'sitzung'; roadmap?: { artefakt: string; punkt: string; titel: string }; auftrag?: string; titel?: string }
   | { art: 'artefakt' }
-  | { art: 'dienst' }
-  | { art: 'dienst-start'; dienst: Dienst; projektId: string }
+  // Ohne `dienst`: neu hinterlegen; mit: diesen bearbeiten (R-80). `zurueck`: danach wieder die Verwaltung.
+  | { art: 'dienst'; dienst?: Dienst; zurueck?: boolean }
+  | { art: 'dienst-start'; dienst: Dienst; projektId: string; neustart?: boolean }
+  // Verwaltung der Dienste (R-80); `auswahl`: dieser Dienst ist gewählt und zeigt seine Ausgabe.
+  | { art: 'dienste'; auswahl?: string }
+  | { art: 'dienst-weg'; dienst: Dienst; projektId: string; zurueck?: boolean }
   | { art: 'beenden'; sitzung: Sitzung }
   | { art: 'einstellungen' }
   | { art: 'projekt-neu' }
   | { art: 'projekt' }
+  // Aus der Projektleiste entfernen (R-82): fragt nach, löscht keine Datei.
+  | { art: 'projekt-weg'; projekt: Projekt }
+  | { art: 'heimat'; pid?: string; kennung?: string; name: string; werkzeug?: boolean }
 
 interface Props {
   dialog: DialogArt
@@ -35,6 +44,12 @@ interface Props {
   projektNeu: (p: Projekt) => Promise<void>
   /** Nach dem Wechsel der Anzeigesprache: offene Ansichten neu laden. */
   sprachwechsel: () => void
+  /** Öffnet einen anderen Dialog an Stelle dieses. */
+  oeffne: (d: DialogArt) => void
+  /** Kontextmenü eines Dienstes (R-80), am Zeiger; `verwaltung`: aus der Verwaltung gerufen. */
+  dienstMenue: (e: MouseEvent, d: Dienst, verwaltung?: boolean) => void
+  /** Ein Projekt ist aus der Liste genommen (R-82): neue Liste; war es offen, schließt die Oberfläche es. */
+  projektWeg: (pid: string, projekte: Projekt[]) => void
 }
 
 /** Setzt Elemente in eine Textvorlage ein: `{name}` wird durch `teile.name` ersetzt. */
@@ -51,10 +66,14 @@ export function Dialoge(p: Props) {
       {d.art === 'sitzung' && <SitzungDialog {...p} dialog={d} />}
       {d.art === 'artefakt' && <ArtefaktDialog {...p} />}
       {d.art === 'projekt-neu' && <ProjektNeuDialog {...p} />}
-      {d.art === 'dienst' && <DienstDialog {...p} />}
+      {d.art === 'dienst' && <DienstDialog {...p} dialog={d} />}
+      {d.art === 'dienste' && <DiensteDialog {...p} auswahl={d.auswahl} />}
+      {d.art === 'dienst-weg' && <DienstWeg {...p} dialog={d} />}
       {d.art === 'projekt' && <ProjektDialog {...p} />}
+      {d.art === 'projekt-weg' && <ProjektWeg {...p} dialog={d} />}
+      {d.art === 'heimat' && <HeimatDialog {...p} dialog={d} />}
       {d.art === 'einstellungen' && <Einstellungen {...p} />}
-      {d.art === 'dienst-start' && <DienstStart {...p} dienst={d.dienst} projektId={d.projektId} />}
+      {d.art === 'dienst-start' && <DienstStart {...p} dienst={d.dienst} projektId={d.projektId} neustart={d.neustart} />}
       {d.art === 'beenden' && (
         <div class="dialog">
           <header><h2>{t('ui.beenden.titel', { titel: d.sitzung.titel })}</h2></header>
@@ -135,7 +154,7 @@ function ProjektNeuDialog(p: Props) {
         <label>{t('ui.pn.ordner')}
           <span class="zeile">
             <input class="feld mono" style={{ flex: 1 }} value={ordner} spellcheck={false} onInput={(e) => { setOrdner((e.target as HTMLInputElement).value); setFehler('') }} />
-            <button class="knopf" onClick={async () => { const o = await ruf<string | null>('ordnerWaehlen'); if (o) setOrdner(o) }}>{t('ui.pn.waehlen')}</button>
+            <button class="knopf" onClick={async () => { const o = await fenster<string | null>('ordnerWaehlen'); if (o) setOrdner(o) }}>{t('ui.pn.waehlen')}</button>
           </span>
         </label>
         <label class="haken"><input type="checkbox" checked={git} onChange={(e) => setGit((e.target as HTMLInputElement).checked)} />{t('ui.pn.git')}</label>
@@ -261,7 +280,7 @@ function ProjektDialog(p: Props) {
           </div>
         ))}
         <div><button class="knopf" onClick={async () => {
-          const pfad = await ruf<string | null>('ordnerWaehlen')
+          const pfad = await fenster<string | null>('ordnerWaehlen')
           if (pfad && pfad !== pj.pfad && !ordner.some((x) => x.pfad === pfad)) setOrdner([...ordner, { pfad, rolle: 'lesen', da: true }])
         }}><I n="folder" />{t('ui.pj.ordnerDazu')}</button></div>
         {fehler && <span class="fehler">{fehler}</span>}
@@ -280,42 +299,251 @@ function ProjektDialog(p: Props) {
   )
 }
 
-function DienstDialog(p: Props) {
-  const [name, setName] = useState('')
-  const [start, setStart] = useState('')
-  const [url, setUrl] = useState('http://127.0.0.1:')
-  const [gemeinsam, setGemeinsam] = useState(false)
-  const [zweck, setZweck] = useState('')
-  const [hilfe, setHilfe] = useState('')
+interface HeimatOptionen {
+  kennung?: string
+  hier: { name: string; liegt: boolean; projekt?: { name: string; pfad: string }; sicht?: HeimatSicht }
+  rechner: { name: string; verbunden: boolean; liegt: boolean; projektName?: string; sicht?: HeimatSicht }[]
+}
+
+/**
+ * Heimat eines Projekts (R-63): Nur der Heimatrechner schreibt .coop/ und führt die Sessions. Festgelegt wird hier; wirksam
+ * wird es, wenn auch am anderen Rechner jemand im Deck zustimmt. Ohne erreichbaren Rechner gibt es nichts festzulegen.
+ */
+function HeimatDialog(p: Props & { dialog: Extract<DialogArt, { art: 'heimat' }> }) {
+  const d = p.dialog
+  const [o, setO] = useState<HeimatOptionen | null>(null)
+  const [fehler, setFehler] = useState('')
+  const [ergebnis, setErgebnis] = useState('')
+  const [mit, setMit] = useState('')
+  const laden = () => void ruf<HeimatOptionen>('heimatOptionen', { pid: d.pid, kennung: d.kennung }).then((x) => {
+    setO(x)
+    const moeglich = x.rechner.filter((r) => r.verbunden && r.liegt)
+    if (!mit && moeglich.length) setMit(moeglich[0].name)
+  }).catch((e) => setFehler(fehlerText(e)))
+  useEffect(laden, [])
+  const festlegen = async (ziel: string) => {
+    setFehler(''); setErgebnis('')
+    try {
+      setErgebnis(await ruf<string>('heimatFestlegen', { pid: d.pid, kennung: o?.kennung ?? d.kennung, ziel, mit: ziel === 'hier' ? mit || undefined : undefined }))
+      laden()
+    } catch (e) { setFehler(fehlerText(e)) }
+  }
+  const h = o?.hier.sicht
+  const lageText = !h ? '' : h.lage === 'widerspruch' ? t('ui.heimat.widerspruch')
+    : h.festgelegt ? t(h.lage === 'hier' ? 'ui.heimat.hier' : 'ui.heimat.dort', { name: h.heimatName ?? '', mit: h.gegenstelleName ?? '', seit: (h.seit ?? '').slice(0, 16).replace('T', ' ') })
+    : t('ui.heimat.frei')
+  const moeglich = o?.rechner.filter((r) => r.verbunden && r.liegt) ?? []
+  // Liegt das Projekt hier, gelten Name und Pfad von hier: geändert wird dieses Projekt. Namen von dort sind als solche
+  // gekennzeichnet, und weichen sie ab, sagt der Dialog es, bevor jemand bestätigt.
+  const hierName = o?.hier.projekt?.name
+  const titel = hierName ?? (o ? t('ui.heimat.nameVon', { name: d.name, rechner: o.rechner.find((r) => r.projektName)?.name ?? '' }) : d.name)
+  const abweichend = hierName ? o!.rechner.filter((r) => r.projektName && r.projektName !== hierName) : []
   return (
     <div class="dialog">
-      <header><h2>{t('ui.dienstHinterlegen')}</h2></header>
+      <header><h2>{t(d.werkzeug ? 'ui.heimat.werkzeugTitel' : 'ui.heimat.titel')} · {titel}</h2></header>
       <div class="rumpf">
-        <span class="leise">{t('ui.dd.text')}</span>
+        <span class="leise">{t(d.werkzeug ? 'ui.heimat.werkzeugText' : 'ui.heimat.text')}</span>
+        {o?.hier.projekt && <span class="mono leise">{o.hier.projekt.pfad}</span>}
+        {abweichend.map((r) => <span class="fehler">{t('ui.heimat.nameWeicht', { rechner: r.name, name: r.projektName ?? '', hier: hierName ?? '' })}</span>)}
+        {!o && !fehler && <span class="leise">{t('ui.heimat.laedt')}</span>}
+        {o && <span>{lageText}</span>}
+        {h?.wartet && (
+          <div class="reihe">
+            <span>{t('ui.heimat.wartet', { name: h.wartet.heimatName, mit: h.wartet.gegenstelleName })}</span>
+            <button class="knopf flach" onClick={async () => { try { await ruf('heimatZurueckziehen', o?.kennung); laden() } catch (e) { setFehler(fehlerText(e)) } }}>{t('ui.heimat.zurueckziehen')}</button>
+          </div>
+        )}
+        {o && !o.hier.liegt && <span class="leise">{t('heimat.liegtNichtHier', { projekt: titel })}</span>}
+        {o?.hier.liegt && o.rechner.length > 0 && (
+          <div class="reihe">
+            {(
+              <>
+                <button class="knopf" disabled={!moeglich.length} onClick={() => void festlegen('hier')}><I n="home" />{t('ui.heimat.hierSetzen')}</button>
+                {moeglich.length > 1 && (
+                  <select class="feld" value={mit} onChange={(e) => setMit((e.target as HTMLSelectElement).value)}>
+                    {moeglich.map((r) => <option value={r.name}>{t('ui.heimat.mit', { name: r.name })}</option>)}
+                  </select>
+                )}
+              </>
+            )}
+            {moeglich.map((r) => <button class="knopf" onClick={() => void festlegen(r.name)}><I n="server" />{t('ui.heimat.dortSetzen', { name: r.name })}</button>)}
+          </div>
+        )}
+        {o?.rechner.filter((r) => !r.verbunden || !r.liegt).map((r) => <span class="leise">{t(r.verbunden ? 'ui.heimat.liegtNicht' : 'ui.heimat.getrennt', { name: r.name })}</span>)}
+        {o && !o.rechner.length && <span class="leise">{t('heimat.ohneRechner')}</span>}
+        {ergebnis && <span>{ergebnis}</span>}
+        {fehler && <span class="fehler">{fehler}</span>}
+      </div>
+      <footer>
+        <button class="knopf" onClick={p.zu}>{t('ui.schliessen')}</button>
+      </footer>
+    </div>
+  )
+}
+
+function DienstDialog(p: Props & { dialog: Extract<DialogArt, { art: 'dienst' }> }) {
+  const alt = p.dialog.dienst
+  const [name, setName] = useState(alt?.name ?? '')
+  const [start, setStart] = useState(alt?.start ?? '')
+  const [url, setUrl] = useState(alt?.url ?? 'http://127.0.0.1:')
+  const [gemeinsam, setGemeinsam] = useState(alt?.gemeinsam ?? false)
+  const [zweck, setZweck] = useState(alt?.zweck ?? '')
+  const [hilfe, setHilfe] = useState(alt?.hilfe ?? '')
+  const [fehler, setFehler] = useState('')
+  return (
+    <div class="dialog">
+      <header><h2>{alt ? t('ui.dd.bearbeiten', { name: alt.name }) : t('ui.dienstHinterlegen')}</h2></header>
+      <div class="rumpf">
+        <span class="leise">{t(alt ? 'ui.dd.textBearbeiten' : 'ui.dd.text')}</span>
         <label>{t('ui.name')}<input class="feld" value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} /></label>
         <label>{t('ui.dd.start')}<input class="feld mono" value={start} placeholder="python3 werkzeuge/cockpit/server.py" onInput={(e) => setStart((e.target as HTMLInputElement).value)} /></label>
         <label>{t('ui.adresse')}<input class="feld mono" value={url} onInput={(e) => setUrl((e.target as HTMLInputElement).value)} /></label>
         <label>{t('ui.dd.zweck')}<input class="feld" value={zweck} maxLength={200} onInput={(e) => setZweck((e.target as HTMLInputElement).value)} /></label>
         <label>{t('ui.dd.hilfe')}<input class="feld mono" value={hilfe} placeholder="http://127.0.0.1:…/hilfe" onInput={(e) => setHilfe((e.target as HTMLInputElement).value)} /></label>
         <label class="haken"><input type="checkbox" checked={gemeinsam} onChange={(e) => setGemeinsam((e.target as HTMLInputElement).checked)} /><span>{t('ui.dd.gemeinsam')}</span></label>
+        {fehler && <span class="fehler">{fehler}</span>}
+      </div>
+      <footer>
+        <button class="knopf" onClick={() => (p.dialog.zurueck ? p.oeffne({ art: 'dienste', auswahl: alt?.name }) : p.zu())}>{t('ui.abbrechen')}</button>
+        <button class="knopf haupt" disabled={!name.trim() || !/^https?:\/\//.test(url)} onClick={async () => {
+          try {
+            await ruf('dienstSpeichern', p.raum.projekt.id, { name: name.trim(), start: start.trim(), url: url.trim(), gemeinsam, zweck, hilfe }, ...(alt ? [alt.name] : []))
+          } catch (e) { setFehler(fehlerText(e)); return }
+          await p.fertig()
+          if (p.dialog.zurueck) p.oeffne({ art: 'dienste', auswahl: name.trim() })
+        }}>{t(alt ? 'ui.dd.speichern' : 'ui.dd.hinterlegen')}</button>
+      </footer>
+    </div>
+  )
+}
+
+/** Lampe je Zustand, nach den Formen von NeonCipher (StatusTag): Kreis läuft, Dreieck wartet, Quadrat Fehler, Ring steht. */
+export const DIENST_LAMPE: Record<DienstZustandArt, string> = { laeuft: 'fertig', startet: 'arbeitet', steht: 'ruhig', fehler: 'fehler', unbestaetigt: 'wartet', aus: 'aus' }
+
+/**
+ * Verwaltung der Dienste eines Projekts (R-80): alle mit Zustand und Adresse, die letzte Ausgabe des gewählten.
+ * Die Handlungen stehen im Kontextmenü jeder Zeile (Rechtsklick oder der Knopf am Ende), wie in der Fußzeile.
+ */
+function DiensteDialog(p: Props & { auswahl?: string }) {
+  const dort = p.raum.rechner
+  const pid = p.raum.projekt.id
+  const dienste = p.raum.dienste
+  const [wahl, setWahl] = useState(p.auswahl ?? dienste[0]?.name ?? '')
+  const [ausgabe, setAusgabe] = useState<{ text: string; zeit: string | null; gekuerzt: boolean } | null>(null)
+  const [fehler, setFehler] = useState('')
+  const d = dienste.find((x) => x.name === wahl)
+  const z = d ? dienstZustand(d) : null
+  const laden = async () => {
+    if (!d) { setAusgabe(null); return }
+    try { setAusgabe(await ruf('dienstAusgabe', pid, d.name)); setFehler('') } catch (e) { setAusgabe(null); setFehler(fehlerText(e)) }
+  }
+  // Neu laden, wenn ein anderer gewählt ist oder sich sein Zustand ändert (gestartet, angehalten, gescheitert).
+  useEffect(() => { void laden() }, [wahl, z, d?.vonUns])
+  return (
+    <div class="dialog breit">
+      <header><h2>{t('ui.dv.titel')}</h2></header>
+      <div class="rumpf">
+        <span class="leise">{dort ? t('ui.dv.textDort', { name: dort }) : t('ui.dv.text')}</span>
+        {!dienste.length && <span class="leise">{t('ui.dv.keine')}</span>}
+        {dienste.length > 0 && (
+          <ul class="dienstliste">
+            {dienste.map((x) => {
+              const zx = dienstZustand(x)
+              return (
+                <li>
+                  <div class="eintrag" role="button" tabIndex={0} aria-selected={x.name === wahl} title={x.start || undefined}
+                    onClick={() => setWahl(x.name)}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setWahl(x.name) } }}
+                    onContextMenu={(e) => { e.preventDefault(); setWahl(x.name); p.dienstMenue(e, x, true) }}>
+                    <span class="text">
+                      <b>{x.name}</b>
+                      <span class="mono leise">{x.url || t('ui.dv.adresseDort')}{x.gemeinsam ? ` · ${t('ui.dv.gemeinsam')}` : ''}</span>
+                    </span>
+                    <span class="zustand"><span class={`led ${DIENST_LAMPE[zx]}`} />{t(`ui.dv.z.${zx}` as Schluessel)}</span>
+                    <button class="knopf icon flach" title={t('ui.dv.aktionen')} aria-label={t('ui.dv.aktionen')} onClick={(e) => { e.stopPropagation(); setWahl(x.name); p.dienstMenue(e, x, true) }}><I n="more" /></button>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        {d && (
+          <>
+            <h3>{t('ui.dv.ausgabe', { name: d.name })}</h3>
+            {d.fehler && <span class="fehler">{d.fehler}</span>}
+            <div class="vorschau dienstausgabe">{ausgabe?.text.trim() ? ausgabe.text : t('ui.dv.keineAusgabe')}</div>
+            {ausgabe?.zeit && <span class="leise mono">{t(ausgabe.gekuerzt ? 'ui.dv.standGekuerzt' : 'ui.dv.stand', { zeit: new Date(ausgabe.zeit).toLocaleString() })}</span>}
+          </>
+        )}
+        {fehler && <span class="fehler">{fehler}</span>}
+      </div>
+      <footer>
+        {d && <button class="knopf" onClick={() => void laden()}><I n="refresh" />{t('ui.dv.neuLaden')}</button>}
+        {!dort && <button class="knopf" onClick={() => p.oeffne({ art: 'dienst', zurueck: true })}><I n="plus" />{t('ui.dienstHinterlegen')}</button>}
+        <button class="knopf" onClick={p.zu}>{t('ui.schliessen')}</button>
+      </footer>
+    </div>
+  )
+}
+
+/** Entfernen fragt einmal nach: der Dienst verschwindet aus dem Projekt, mit seiner Bestätigung. */
+function DienstWeg(p: Props & { dialog: Extract<DialogArt, { art: 'dienst-weg' }> }) {
+  const d = p.dialog.dienst
+  const [fehler, setFehler] = useState('')
+  const zurueck = () => (p.dialog.zurueck ? p.oeffne({ art: 'dienste' }) : p.zu())
+  return (
+    <div class="dialog">
+      <header><h2>{t('ui.dv.wegTitel', { name: d.name })}</h2></header>
+      <div class="rumpf">
+        <span>{p.raum.rechner ? t('ui.dv.wegTextDort', { name: p.raum.rechner }) : t('ui.dv.wegText')}</span>
+        {d.start && <div class="vorschau">{d.start}</div>}
+        {fehler && <span class="fehler">{fehler}</span>}
+      </div>
+      <footer>
+        <button class="knopf" onClick={zurueck}>{t('ui.abbrechen')}</button>
+        <button class="knopf gefahr" onClick={async () => {
+          try { await ruf('dienstEntfernen', p.dialog.projektId, d.name) } catch (e) { setFehler(fehlerText(e)); return }
+          await p.fertig()
+          if (p.dialog.zurueck) p.oeffne({ art: 'dienste' })
+        }}><I n="trash" />{t('ui.dv.entfernen')}</button>
+      </footer>
+    </div>
+  )
+}
+
+/**
+ * Nachfrage vor dem Entfernen aus der Projektleiste (R-82). Der Kern weist ab, solange Sessions oder vom Deck
+ * gestartete Dienste laufen; die Meldung steht dann hier.
+ */
+function ProjektWeg(p: Props & { dialog: Extract<DialogArt, { art: 'projekt-weg' }> }) {
+  const pj = p.dialog.projekt
+  const [fehler, setFehler] = useState('')
+  return (
+    <div class="dialog">
+      <header><h2>{t('ui.pm.wegTitel', { name: pj.name })}</h2></header>
+      <div class="rumpf">
+        <span>{t('ui.pm.wegText')}</span>
+        <div class="vorschau">{pj.pfad}</div>
+        {fehler && <span class="fehler">{fehler}</span>}
       </div>
       <footer>
         <button class="knopf" onClick={p.zu}>{t('ui.abbrechen')}</button>
-        <button class="knopf haupt" disabled={!name.trim() || !/^https?:\/\//.test(url)} onClick={async () => {
-          await ruf('dienstSpeichern', p.raum.projekt.id, { name: name.trim(), start: start.trim(), url: url.trim(), gemeinsam, zweck, hilfe })
-          await p.fertig()
-        }}>{t('ui.dd.hinterlegen')}</button>
+        <button class="knopf gefahr" onClick={async () => {
+          let ps: Projekt[]
+          try { ps = await ruf<Projekt[]>('projektVergessen', pj.id) } catch (e) { setFehler(fehlerText(e)); return }
+          p.projektWeg(pj.id, ps)
+        }}><I n="trash" />{t('ui.pm.wegJa')}</button>
       </footer>
     </div>
   )
 }
 
 /** Bestätigt wird der Dienst des Projekts, aus dem er geladen wurde, und genau in der Fassung, die hier steht. */
-function DienstStart(p: Props & { dienst: Dienst; projektId: string }) {
+function DienstStart(p: Props & { dienst: Dienst; projektId: string; neustart?: boolean }) {
   const [laeuft, setLaeuft] = useState(false)
   return (
     <div class="dialog">
-      <header><h2>{t('ui.ds.titel', { name: p.dienst.name })}</h2></header>
+      <header><h2>{t(p.neustart ? 'ui.ds.titelNeu' : 'ui.ds.titel', { name: p.dienst.name })}</h2></header>
       <div class="rumpf">
         <span>{t('ui.ds.text')}</span>
         <div class="vorschau">{p.dienst.start || t('ui.ds.keinBefehl')}</div>
@@ -331,7 +559,7 @@ function DienstStart(p: Props & { dienst: Dienst; projektId: string }) {
         <button class="knopf" onClick={p.zu}>{t('ui.ds.nicht')}</button>
         <button class="knopf haupt" disabled={laeuft} onClick={async () => {
           setLaeuft(true)
-          try { await ruf('dienstStarten', p.projektId, p.dienst.name, true, p.dienst.kennung) } catch (e) { p.melde(fehlerText(e)) }
+          try { await ruf(p.neustart ? 'dienstNeustarten' : 'dienstStarten', p.projektId, p.dienst.name, true, p.dienst.kennung) } catch (e) { p.melde(fehlerText(e)) }
           await p.fertig()
         }}>{laeuft ? t('ui.ds.startet') : t(p.dienst.start ? 'ui.ds.ja' : 'ui.ds.jaOhneStart')}</button>
       </footer>
@@ -348,6 +576,7 @@ function Einstellungen(p: Props) {
   const [gespeichert, setGespeichert] = useState('')
   const [schrift, setSchrift] = useState(T.schriftGroesse())
   const [name, setName] = useState(p.z.kern.name)
+  const [rechnerName, setRechnerName] = useState(p.z.kern.rechner?.name ?? '')
   const s0 = p.z.kern.sprache ?? {}
   const [modell, setModell] = useState(s0.modell ?? '')
   const [ausgabe, setAusgabe] = useState(!!s0.ausgabe)
@@ -424,6 +653,17 @@ function Einstellungen(p: Props) {
         <label>{t('ui.einst.name')}
           <input class="feld" value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} onChange={async () => p.setZ({ ...p.z, kern: await ruf<Zustand['kern']>('kernEinstellen', { name }) })} />
         </label>
+        {/* Ein Kern älterer Fassung nennt keinen Rechner; die Einstellungen müssen trotzdem aufgehen. */}
+        {p.z.kern.rechner && <>
+          <label>{t('ui.einst.rechner')}
+            <input class="feld" value={rechnerName} onInput={(e) => setRechnerName((e.target as HTMLInputElement).value)} onChange={async () => {
+              const r = await ruf<Zustand['kern']['rechner']>('rechnerBenennen', rechnerName)
+              setRechnerName(r.name)
+              p.setZ({ ...p.z, kern: { ...p.z.kern, rechner: r } })
+            }} />
+          </label>
+          <span class="leise">{t('ui.einst.rechnerHinweis', { kennung: p.z.kern.rechner.kennung.slice(0, 8) })}</span>
+        </>}
         <div class="zeile">
           <label>{t('ui.einst.gestaltung')}
             <select class="feld" value={p.gestaltung} onChange={async (e) => {
@@ -580,6 +820,7 @@ function Einstellungen(p: Props) {
             </div>
           </>
         )}
+        <RechnerAbschnitt />
         <h3 style={{ margin: '8px 0 0' }}>{t('ui.einst.mobil')}</h3>
         {mobil && (
           <>

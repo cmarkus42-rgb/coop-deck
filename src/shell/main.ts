@@ -1,78 +1,124 @@
-/** Electron-Hülle: ein Fenster, die Brücke zur Oberfläche, Bildausgabe. Der Kern liegt in src/core. */
-import { bildAusDataUrl } from '../core/konnektor'
+/**
+ * Electron-Hülle: ein Fenster, die Brücke zur Oberfläche, was nur ein Fenster kann. Der Kern läuft seit R-59
+ * als eigener Prozess (`src/core/prozess.ts`); die Hülle findet ihn über seine Zugangsdatei, startet ihn, wenn
+ * keiner läuft, und meldet sich bei ihm als Fenster an. Der Kern überlebt das Fenster.
+ */
 import { lokaleMethoden } from '@lokal/shell'
 import { app, BrowserWindow, ipcMain, dialog, clipboard, webContents, shell, nativeTheme, session, Notification, systemPreferences } from 'electron'
 import * as th from '../core/thema'
 import { execFile } from 'child_process'
 import fs from 'fs'
 import path from 'path'
-import { HOME, ensureDir, readJson, writeJson, writeFileAtomic, stempel, innerhalb, nutzer, setzeNutzer, setzeSystemsprache } from '../core/basis'
-import { Deck, type BildAuftrag } from '../core/deck'
-import { serverStarten } from '../core/server'
-import { papierkorbSetzen } from '../core/dateien'
-import { Mobil } from '../core/mobil'
-import { coopDir } from '../core/projekte'
-import * as pk from '../core/protokoll'
-import * as sp from '../core/sprache'
-import { Silero, Zuhoerer, type HoerMeldung } from '../core/zuhoeren'
-import type { NeueRueckmeldung } from '../core/protokoll'
-import { t, sprache as anzeigesprache } from '../texte'
+import { setzeSystemsprache, sprachVorgabe } from '../core/basis'
+import { ELECTRON_ORDNER, platzhalterFreigeben } from '../core/fenstersperre'
+import type { BildAuftrag } from '../core/deck'
+import type { Oberflaeche } from '../core/oberflaeche'
+import { PFAD as KANAL_PFAD } from '../core/kanal-format'
+import { KERN_LOG, KernStartFehler, kernBeenden, kernSicherstellen, type KernZugang } from '../core/kernlauf'
+import { FASSUNG } from '../core/fassung'
+import { fensterLog, huelleBeobachten, oberflaecheBeobachten } from './fensterlog'
+import { KernVerbindung } from '../ui/kern'
+import { t, setzeSprache } from '../texte'
+import { Artefaktfenster, ARTEFAKT_FAEHIGKEITEN } from './artefaktfenster'
+import { MIN_ARTEFAKTE, MIN_HAUPT, type Rechteck } from '../core/andocken'
+import { abbrechen, anfrageKopf, antwortKopf, fernAufSchleife, fernErlaubt, fernVerweis, FERN_PARTITION, herkunft, PDF_ANZEIGE } from './cookie-grenze'
 
 app.setName('Coop Deck')
-app.setPath('userData', path.join(HOME, 'electron'))
+app.setPath('userData', ELECTRON_ORDNER)
 if (process.env.COOP_DECK_DEBUG_PORT) app.commandLine.appendSwitch('remote-debugging-port', process.env.COOP_DECK_DEBUG_PORT)
 
 const MAC = process.platform === 'darwin'
-const deck = new Deck()
-const mobil = new Mobil(deck)
-const fern = new sp.Fernbedienung()
-const sprache = (): sp.SprachEinstellung => deck.einstellungen.get().sprache ?? {}
+huelleBeobachten()
+/**
+ * Für Prüfläufe ohne Bildschirm (wie COOP_DECK_DEBUG_PORT): das Fenster wird nie gezeigt und ohne Bildschirm gerendert,
+ * das Programm erscheint nicht im Dock. Aufnahmen gehen weiter über `coop bild --fenster` und das Debug-Protokoll.
+ */
+const UNSICHTBAR = process.env.COOP_DECK_UNSICHTBAR === '1'
+if (UNSICHTBAR && MAC) app.setActivationPolicy('accessory')
 let fenster: BrowserWindow | null = null
-const EINSTELLUNGEN = path.join(HOME, 'oberflaeche.json')
 
-interface Oberflaeche {
-  /** NeonCipher oder BlueCollar, die schlichte Gestaltung mit einem dunklen und einem hellen Thema (R-54). */
-  gestaltung: th.Gestaltung
-  /** Nacht, Dämmerung (gedämpfte zweite Nacht), Glut (warme dritte Nacht) oder Tag: night, dusk, ember, day von NeonCipher. BlueCollar kennt nur dunkel und hell. */
-  thema: th.Thema
-  /** Die 16 Farben des Terminals: wie das Thema sie setzt, oder bei Rot-Grün-Schwäche unterscheidbar. */
-  terminalFarben: th.Palette
-  letztesProjekt?: string
-  /** In der Projektleiste ist die Liste aller Projekte aufgeklappt. */
-  alleProjekteOffen?: boolean
-  /** Kopfzeile und Leiste über dem Artefakt zeigen Worte neben den Symbolen. Vorgabe: nur Symbole. */
-  kopfBeschriftet?: boolean
-  leisteBeschriftet?: boolean
-  /** Schriftgröße der Terminals in Pixeln. */
-  terminalSchrift?: number
-  layout: Record<string, unknown>
-  fenster?: { width: number; height: number; x?: number; y?: number }
+// --- Den Kern finden und starten ------------------------------------------
+
+/** Zugang des Kerns, mit dem die Hülle zuletzt verbunden war; der Port ändert sich mit jedem Start des Kerns. */
+let zugang: KernZugang | null = null
+let sicherstellen: Promise<KernZugang> | null = null
+
+/** Sorgt dafür, dass ein Kern läuft; nach einem Absturz startet es ihn neu. Nur ein Start zugleich. */
+function kernDa(): Promise<KernZugang> {
+  sicherstellen ??= kernSicherstellen({ env: { COOP_DECK_SYSTEMSPRACHE: app.getPreferredSystemLanguages()[0] ?? '' } })
+    .then((z) => (zugang = z))
+    .finally(() => { sicherstellen = null })
+  return sicherstellen
 }
 
-/** Hält die Schriftgröße der Terminals im lesbaren Bereich; alles andere ist die Vorgabe. */
-function schriftGroesse(n: unknown): number {
-  return typeof n === 'number' && Number.isFinite(n) ? Math.min(28, Math.max(8, Math.round(n))) : 13
+const adresse = (z: KernZugang) => ({ adresse: `ws://127.0.0.1:${z.port}${KANAL_PFAD}`, schluessel: z.schluessel })
+
+/** Die Verbindung der Hülle zum Kern: Aufrufe der Hülle und Fragen des Kerns nach Fensterfähigkeiten. */
+const huelle = new KernVerbindung(async () => adresse(await kernDa()))
+
+interface Anmeldung { fassung: string; pid: number; sprache?: string; dienste?: string[] }
+let ersteAnmeldung: (a: Anmeldung) => void = () => undefined
+const angemeldet = new Promise<Anmeldung>((ja) => { ersteAnmeldung = ja })
+let fassungGefragt = ''
+
+huelle.bei((name) => {
+  if (name !== 'kern-verbunden') return
+  huelle.ruf<Anmeldung>('huelle', { fassung: FASSUNG }).then((a) => {
+    if (a?.sprache) setzeSprache(a.sprache)
+    ersteAnmeldung(a)
+    // Nach einem Neustart des Kerns, während das Fenster offen ist: auch dann nicht stillschweigend.
+    if (fenster && a.fassung !== FASSUNG) void fassungAnbieten(a)
+  }).catch((e) => console.error(`Anmeldung beim Kern: ${(e as Error).message}`))
+})
+
+/**
+ * Der Kern ist eine andere Fassung als dieses Fenster (App getauscht, älterer Kern läuft weiter). Das Fenster
+ * bietet den Neustart an und sagt, was er beendet; es startet nicht von selbst neu.
+ */
+async function fassungAnbieten(a: Anmeldung): Promise<void> {
+  if (fassungGefragt === a.fassung) return
+  fassungGefragt = a.fassung
+  const folgen = a.dienste?.length ? t('ui.kern.fassungFolgen', { dienste: a.dienste.join(', ') }) : t('ui.kern.fassungFolgenOhne')
+  const o = { type: 'question' as const, title: t('ui.kern.fassungTitel'), message: t('ui.kern.fassungText', { kern: a.fassung, fenster: FASSUNG }), detail: folgen, buttons: [t('ui.kern.neuStarten'), t('ui.kern.weiter')], defaultId: 0, cancelId: 1 }
+  // Für Prüfläufe ohne Hand am Dialog (wie COOP_DECK_DEBUG_PORT): `neu` oder `weiter` statt der Frage.
+  const wahl = process.env.COOP_DECK_FASSUNG_WAHL
+  const antwort = wahl === 'neu' ? 0 : wahl === 'weiter' ? 1 : (fenster ? await dialog.showMessageBox(fenster, o) : await dialog.showMessageBox(o)).response
+  console.error(`Fassung: Kern ${a.fassung}, Fenster ${FASSUNG}: ${antwort === 0 ? 'Kern wird neu gestartet' : 'weiter mit diesem Kern'}`)
+  if (antwort !== 0) return
+  try {
+    await kernBeenden()
+    await kernDa()
+  } catch (e) {
+    dialog.showErrorBox('Coop Deck', t('ui.kern.startFehler', { grund: (e as Error).message, log: KERN_LOG }))
+  }
 }
 
-function einstellungen(): Oberflaeche {
-  const e = readJson<Partial<Oberflaeche>>(EINSTELLUNGEN, {})
-  const gestaltung = th.gestaltungAus(e.gestaltung)
-  return { gestaltung, thema: th.themaAus(gestaltung, e.thema), terminalFarben: th.paletteAus(e.terminalFarben), letztesProjekt: e.letztesProjekt, alleProjekteOffen: e.alleProjekteOffen !== false, kopfBeschriftet: e.kopfBeschriftet === true, leisteBeschriftet: e.leisteBeschriftet === true, terminalSchrift: schriftGroesse(e.terminalSchrift), layout: e.layout ?? {}, fenster: e.fenster }
-}
+// --- Fensterfähigkeiten, nach denen der Kern fragt -------------------------
 
-/** Hell oder dunkel ans System melden; die Seiten des Decks lesen die beiden Kennungen aus /lib/texte.js und wählen danach selbst. */
+/** Hell oder dunkel ans System melden: das braucht das Fenster, nicht der Kern. */
 function themaAnwenden(e: Oberflaeche): void {
   nativeTheme.themeSource = e.thema === 'hell' ? 'light' : 'dark'
-  deck.dunkelThema = e.gestaltung === 'bluecollar' ? 'bc-night' : e.thema === 'daemmer' ? 'dusk' : e.thema === 'glut' ? 'ember' : 'night'
-  deck.hellThema = e.gestaltung === 'bluecollar' ? 'bc-day' : 'day'
 }
 
-function melden(name: string, ...args: unknown[]): void {
-  if (fenster && !fenster.isDestroyed()) fenster.webContents.send('ereignis', name, ...args)
+/**
+ * Ereignis, das nur das Fenster betrifft (neuer Reiter, Fensterbild). Ereignisse des Kerns gehen über den Kanal des Kerns.
+ * Ist der Artefaktbereich ein eigenes Fenster (R-81), geht ein neuer Reiter dorthin.
+ */
+function fensterMelden(name: string, ...args: unknown[]): void {
+  const ziel = name === 'neuer-reiter' && artefakte.geloest ? artefakte.fenster : fenster
+  if (ziel && !ziel.isDestroyed()) ziel.webContents.send('fenster-ereignis', name, ...args)
 }
+
+/** Artefaktbereich als eigenes Fenster (R-81); Lage und Zustand merkt sich der Kern. */
+const artefakte = new Artefaktfenster({
+  haupt: () => fenster,
+  erzeugen: (b, query) => neuesFenster(b, query, MIN_ARTEFAKTE),
+  speichern: (l) => huelle.senden('artefaktFensterSpeichern', l),
+  melden: (w, name, ...args) => { if (!w.isDestroyed()) w.webContents.send('fenster-ereignis', name, ...args) },
+})
 
 /** Rendert eine Adresse unsichtbar zu einem PNG: der Agent sieht, was der Mensch sieht (CP-06). */
-async function bild(a: BildAuftrag): Promise<Buffer> {
+async function bild(a: BildAuftrag): Promise<Uint8Array> {
   const w = new BrowserWindow({
     show: false, width: a.breite, height: a.hoehe,
     // Ohne Bildschirm gerendert: ein verstecktes Fenster malt macOS nicht, sobald das Deck nicht vorn ist,
@@ -87,7 +133,7 @@ async function bild(a: BildAuftrag): Promise<Buffer> {
       await w.webContents.executeJavaScript(`scrollTo(0, ${Math.max(0, Math.round(Number(a.scrollY) || 0))})`)
       await new Promise((r) => setTimeout(r, 200))
     }
-    return (await w.webContents.capturePage()).toPNG()
+    return new Uint8Array((await w.webContents.capturePage()).toPNG())
   } finally {
     w.destroy()
   }
@@ -100,292 +146,165 @@ async function bild(a: BildAuftrag): Promise<Buffer> {
  * Klick nicht ins Deck. Sauber wird das erst mit einer signierten App (R-13).
  */
 function benachrichtige(titel: string, text: string): void {
-  if (fenster?.isFocused()) return
+  if (fenster?.isFocused() || artefakte.fenster?.isFocused() || UNSICHTBAR) return
   app.dock?.bounce('informational')
   // Den Ersatz gibt es nur unter macOS; anderswo trägt das System die Mitteilung selbst (libnotify) oder sie entfällt.
   const ersatz = () => { if (MAC) execFile('/usr/bin/osascript', ['-e', `display notification ${JSON.stringify(text)} with title ${JSON.stringify(titel)}`], () => undefined) }
   if (!Notification.isSupported()) return void ersatz()
   const n = new Notification({ title: titel, body: text })
   n.on('failed', (_e, fehler) => { console.error(`Benachrichtigung abgelehnt (${fehler}); Ersatz über osascript.`); ersatz() })
-  n.on('show', () => console.error('Benachrichtigung gezeigt.'))
   n.on('click', () => { fenster?.show(); fenster?.focus() })
   n.show()
 }
 
-/** Zuletzt gemeldeter Zustand je Session: benachrichtigt wird nur beim Wechsel, nicht bei jedem Ereignis. */
-const gemeldet = new Map<string, string | undefined>()
+/** Was der Kern beim Fenster anfragt (R-59). */
+const fragen: Record<string, (...args: any[]) => unknown> = {
+  bild: (a: BildAuftrag) => bild(a),
+  fensterbild: async (o: { zeige?: string; thema?: string }) => {
+    if (!fenster || fenster.isDestroyed()) throw new Error(t('befehl.bildOhneFenster'))
+    // Für das Bild öffnet die Oberfläche kurz einen Dialog oder setzt ein Thema, danach stellt sie alles zurück.
+    const vorbereiten = !!(o?.zeige || o?.thema)
+    if (vorbereiten) { fensterMelden('fensterbild', o); await new Promise((r) => setTimeout(r, 700)) }
+    try { return new Uint8Array((await fenster.webContents.capturePage()).toPNG()) } finally { if (vorbereiten) fensterMelden('fensterbild', { fertig: true }) }
+  },
+  mitteilung: (titel: string, text: string) => { benachrichtige(String(titel), String(text)); return true },
+  thema: (hell: boolean) => { nativeTheme.themeSource = hell ? 'light' : 'dark' },
+  papierkorb: (pfad: string) => shell.trashItem(String(pfad)),
+  /** Datei in ihrem Ordner zeigen, wo es keinen festen Texteditor gibt (Zugangsdaten im Dateibrowser). */
+  ordnerZeigen: (pfad: string) => { shell.showItemInFolder(String(pfad)) },
+}
+huelle.beantworten((ruf, args) => {
+  const f = Object.hasOwn(fragen, ruf) ? fragen[ruf] : undefined
+  if (!f) throw new Error(t('fehler.methodeUnbekannt', { name: ruf }))
+  return f(...args)
+})
 
 type Methoden = Record<string, (...args: any[]) => unknown>
 
-/** Einstellungen des Kerns, wie die Oberfläche sie sieht: Name und Sprache sind immer gesetzt. */
-// Geheimnisse (Schlüssel des Handy-Zugangs, Token des Telegram-Bots) gehen nicht an die Oberfläche.
-const kern = () => ({ ...deck.einstellungen.get(), mobil: undefined, telegram: undefined, name: nutzer(), anzeigesprache: anzeigesprache() })
+/** Port des Kerns, mit dem die Hülle gerade verbunden ist; nach einem Neustart des Kerns ein anderer. */
+const deckPort = () => zugang?.port ?? null
 
-/** Was die Einstellungen zum Zugang fürs Handy zeigen. Die Adresse mit Schlüssel geht nur an das Fenster des Decks. */
-function mobilLage() {
-  const e = deck.mobilEinstellung()
-  return { an: e.an, port: e.port, adresse: e.adresse, laeuft: mobil.port > 0, fehler: mobil.fehler, link: e.an && e.schluessel ? deck.mobilAdresse(true) : '' }
+/** Name des Rechners, dessen Partition diese Sitzung ist; sonst nichts. */
+const fernSitzungen = new Map<Electron.Session, string>()
+
+/**
+ * Partition für die Seiten eines anderen Rechners (R-62), je Rechner eine. Sie lässt nur die eigene Herkunft zu
+ * (`fernErlaubt`), alles andere bricht ab, auch Anfragen ohne Rahmen (Worker) und Namen, die auf diesen Rechner zeigen.
+ * Keine Berechtigung (Mikrofon, Kamera, Mitteilungen …). Die Filter stehen, bevor die erste Ansicht darin lädt.
+ */
+function fernSitzung(name: string): void {
+  const ses = session.fromPartition(`persist:fern-${name}`)
+  if (fernSitzungen.has(ses)) return
+  fernSitzungen.set(ses, name)
+  ses.setPermissionRequestHandler((_wc, _e, cb) => cb(false))
+  ses.setPermissionCheckHandler(() => false)
+  ses.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !fernErlaubt(d.url, name, deckPort()) }))
+  ses.webRequest.onBeforeSendHeaders((d, cb) => cb({ requestHeaders: anfrageKopf(d.requestHeaders, d.url, deckPort()) }))
+  ses.webRequest.onHeadersReceived((d, cb) => cb(d.responseHeaders ? { responseHeaders: antwortKopf(d.responseHeaders, d.url, deckPort()) } : {}))
 }
 
-/** Zuhören (VO-01): die Oberfläche liefert Ton, hier entstehen daraus Sätze und Befehle. */
-const zuhoeren = new Zuhoerer({ modell: () => Silero.laden(), erkennen: (ton) => sp.erkennenSatz(ton, sprache()), liestVor: sp.liestVor })
-zuhoeren.on('meldung', (m: HoerMeldung) => melden('zuhoeren', m.art === 'text' ? { art: m.art, nr: m.nr, ...sp.satzDeuten(m.text, m.gestoert, sprache()) } : m))
-
-/** Vorlesen im Fenster: dort kennt die Echounterdrückung des Mikrofons die Stimme und zieht sie ab. */
-let vorleseNr = 0
-const vorleseEnde = new Map<number, () => void>()
-sp.abspielenImFenster((ton, fertig) => {
-  if (!fenster || fenster.isDestroyed()) return null
-  const nr = ++vorleseNr
-  vorleseEnde.set(nr, fertig)
-  melden('vorlesen', { nr, ton: new Uint8Array(ton) })
-  return () => { vorleseEnde.delete(nr); melden('vorlesen', { nr, aus: true }) }
-})
-
-const methoden: Methoden = {
-  zustand: () => ({
-    projekte: deck.projekte.liste(), clis: deck.clis(), typen: deck.projekte.typen(), basis: deck.basis(), token: deck.token,
-    startfehler: deck.startfehler(), einstellungen: einstellungen(), wurzeln: deck.projekte.wurzeln(), kern: kern(),
-  }),
-  kernEinstellen: (patch: { ohneRueckfragen?: boolean; name?: string; anzeigesprache?: string }) => {
-    if (typeof patch.ohneRueckfragen === 'boolean') deck.einstellungen.get().ohneRueckfragen = patch.ohneRueckfragen
-    if (typeof patch.name === 'string') { deck.einstellungen.get().name = patch.name.trim() || undefined; setzeNutzer(patch.name) }
-    deck.einstellungen.save()
-    if (patch.anzeigesprache) deck.spracheSetzen(patch.anzeigesprache)
-    return kern()
-  },
-  // --- Sprache und Fernbedienung (VO) ---
-  spracheLage: () => ({ ...sp.lage(sprache()), aktionen: sp.aktionen(), tastenVorgabe: sp.TASTEN_VORGABE, fernFehler: fern.fehler }),
+/**
+ * Fensterfähigkeiten (R-58): was nur das Fenster kann. Sie gehen über den Fensterkanal `fenster`; alles
+ * andere ruft die Oberfläche beim Kern über dessen Kanal (`src/core/kanal.ts`, `src/core/oberflaeche.ts`).
+ */
+const fensterMethoden: Methoden = {
+  /** Adresse und Schlüssel des Kanals zum Kern. Nur hier bekommt das Fenster den Schlüssel; läuft kein Kern, startet ihn die Hülle. */
+  kernZugang: async () => { try { return adresse(await kernDa()) } catch { return null } },
   mikrofonFreigabe: async () => (MAC ? systemPreferences.askForMediaAccess('microphone') : true),
-  spracheErkennen: async (ton: Uint8Array) => {
-    const text = await sp.erkennen(Buffer.from(ton), sprache())
-    return { text, befehl: sp.befehlAus(text, sprache()) }
-  },
-  zuhoerenAn: async () => {
-    const l = sp.lage(sprache())
-    if (!l.erkennung) throw new Error(l.fehlt.join(' '))
-    await zuhoeren.start()
-  },
-  zuhoerenAus: () => zuhoeren.stop(),
-  zuhoerenTon: (ton: Float32Array) => { if (ton instanceof Float32Array) zuhoeren.ton(ton) },
-  sprachEingabe: (sid: string, daten: string, o?: { absenden?: boolean; trotzdem?: boolean }) => deck.sitzungen.sprachEingabe(String(sid), String(daten), { absenden: o?.absenden === true, trotzdem: o?.trotzdem === true }),
   /** Auswahl kopieren, wo der Mensch gerade ist: im Deck oder in der Ansicht rechts. */
   kopieren: () => (webContents.getFocusedWebContents() ?? fenster?.webContents)?.copy(),
   ablageText: async () => {
     for (const item of await clipboard.read()) if (item.types.includes('text/plain')) return await ((await item.getType('text/plain')) as Blob).text()
     return ''
   },
-  sprechen: (text: string) => (sprache().ausgabe ? sp.sprechen(String(text), sprache()) : false),
-  schweigen: () => sp.schweigen(),
-  /** Das Fenster hat eine Ansage zu Ende gespielt (oder konnte sie nicht spielen). */
-  vorgelesen: (nr: number) => { const f = vorleseEnde.get(Number(nr)); vorleseEnde.delete(Number(nr)); f?.() },
-  /** Wohin Sprache gerade geht: nur diese Session darf mit `coop sagen` sprechen. */
-  sprachZiel: (sid: unknown) => { deck.sprachSitzung = typeof sid === 'string' && sid ? sid : null },
-  /** Probe aus den Einstellungen: spricht auch, wenn das Vorlesen sonst aus ist. */
-  sprechProbe: () => sp.sprechen(t('voice.probe'), sprache()),
-  spracheEinstellen: (patch: sp.SprachEinstellung) => {
-    const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
-    const tasten: Record<string, string> = {}
-    for (const [k, v] of Object.entries(patch.tasten ?? {})) if (/^[a-z0-9_-]{1,24}$/i.test(k) && v in sp.AKTIONEN) tasten[k.toLowerCase()] = v
-    deck.einstellungen.get().sprache = { modell: text(patch.modell), sprache: text(patch.sprache), kurzbefehle: patch.kurzbefehle === false ? false : undefined, selbstSenden: patch.selbstSenden === true || undefined, ausgabe: !!patch.ausgabe, sagen: patch.sagen === 'aus' || patch.sagen === 'alles' ? patch.sagen : undefined, stimme: text(patch.stimme), piper: text(patch.piper), lautstaerke: Number(patch.lautstaerke) > 0 && Number(patch.lautstaerke) !== 100 ? Math.min(150, Math.max(5, Math.round(Number(patch.lautstaerke)))) : undefined, bruecke: text(patch.bruecke), tasten: Object.keys(tasten).length ? tasten : undefined }
-    deck.einstellungen.save()
-    fern.start(sprache().bruecke)
-    return kern()
-  },
-  wurzelnSetzen: (w: string[]) => { deck.projekte.setWurzeln(w); deck.projekte.suchen(); return { wurzeln: deck.projekte.wurzeln(), projekte: deck.projekte.liste() } },
-  /** Laufende Sessions je Projekt: danach ordnet die Projektleiste. */
-  laufend: () => {
-    const n: Record<string, number> = {}
-    for (const s of deck.sitzungen.liste()) if (s.zustand !== 'beendet') n[s.projektId] = (n[s.projektId] ?? 0) + 1
-    return n
-  },
-  einstellen: (patch: Partial<Oberflaeche>) => {
-    const e = { ...einstellungen(), ...patch }
-    e.terminalSchrift = schriftGroesse(e.terminalSchrift)
-    e.gestaltung = th.gestaltungAus(e.gestaltung)
-    e.thema = th.themaAus(e.gestaltung, e.thema)
-    e.terminalFarben = th.paletteAus(e.terminalFarben)
-    writeJson(EINSTELLUNGEN, e)
-    themaAnwenden(e)
-    return e
-  },
-  layoutSpeichern: (pid: string, layout: unknown) => {
-    const e = einstellungen()
-    e.layout[pid] = layout
-    e.letztesProjekt = pid
-    writeJson(EINSTELLUNGEN, e)
-  },
-  projektOeffnen: async (pid: string) => {
-    const p = deck.oeffnen(pid)
-    return {
-      projekt: deck.projekt(pid),
-      artefakte: deck.projekte.artefakteMitEingebauten(p).map((a) => ({ ...a, adresse: deck.artefaktUrl(p, a) })),
-      sitzungen: deck.sitzungen.liste(pid).map((s) => ({ ...s, schlange: deck.sitzungen.schlangenlaenge(s.id) })),
-      dienste: await deck.dienste(pid),
-      hinweise: p.hatCoop ? pk.hinweise(p.pfad).filter((h) => !h.gesehen) : [],
-      rueckmeldungen: p.hatCoop ? pk.rueckmeldungen(p.pfad).slice(-30) : [],
-      layout: einstellungen().layout[pid] ?? null,
+  /** Bild aus der Zwischenablage; abgelegt wird es vom Kern (`ablageBildSpeichern`). */
+  ablageBild: async () => {
+    for (const item of await clipboard.read()) {
+      const typ = item.types.find((x) => x.startsWith('image/'))
+      if (!typ) continue
+      return { typ, daten: new Uint8Array(await ((await item.getType(typ)) as Blob).arrayBuffer()) }
     }
+    return null
   },
-  projektAendern: (pid: string, patch: object) => deck.projekte.aendern(pid, patch),
-  projektSpeichern: (pid: string, o: Parameters<typeof deck.projektSpeichern>[1]) => deck.projektSpeichern(pid, o),
-  projektHinzufuegen: async () => {
+  /** Aufnahme einer Ansicht rechts für eine Rückmeldung. */
+  ansichtBild: async (wcId: number) => {
+    try { return new Uint8Array((await webContents.fromId(Number(wcId))!.capturePage()).toPNG()) } catch { return null }
+  },
+  projektOrdnerWaehlen: async () => {
     const r = await dialog.showOpenDialog(fenster!, { properties: ['openDirectory', 'showHiddenFiles'], title: t('dialog.projektWaehlen') })
-    if (r.canceled || !r.filePaths[0]) return null
-    return deck.projekte.hinzufuegen(r.filePaths[0])
+    return r.canceled ? null : r.filePaths[0] ?? null
   },
-  vorlagen: () => deck.projekte.vorlagen(),
   ordnerWaehlen: async () => {
     const r = await dialog.showOpenDialog(fenster!, { properties: ['openDirectory', 'createDirectory'], title: t('dialog.ordnerWaehlen') })
     return r.canceled ? null : r.filePaths[0] ?? null
   },
-  projektAusVorlage: (o: Parameters<Deck['projektAusVorlage']>[0]) => deck.projektAusVorlage(o),
-  projekteSuchen: () => { deck.projekte.suchen(); return deck.projekte.liste() },
-
-  sitzungStarten: (o: Parameters<Deck['sitzungStarten']>[0]) => deck.sitzungStarten(o),
-  sitzungFortsetzen: (sid: string) => deck.sitzungFortsetzen(sid),
-  sitzungBeenden: (sid: string) => deck.sitzungen.beenden(sid),
-  sitzungEntfernen: (sid: string) => deck.sitzungen.entfernen(sid),
-  hilfeFenster: () => {
+  hilfeFenster: async () => {
+    const url = await huelle.ruf<string>('hilfeAdresse')
+    const basis = new URL(url).origin
     const w = new BrowserWindow({ width: 1100, height: 860, title: t('ui.hilfe'), backgroundColor: '#2b2a45', autoHideMenuBar: true, webPreferences: { partition: 'persist:coop', contextIsolation: true, nodeIntegration: false } })
     // Verweise nach außen gehören in den Browser des Systems, nicht in dieses Fenster.
-    w.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/i.test(url)) void shell.openExternal(url); return { action: 'deny' } })
-    w.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(deck.basis())) { e.preventDefault(); if (/^https?:/i.test(url)) void shell.openExternal(url) } })
-    void w.loadURL(deck.mitToken(`${deck.basis()}/hilfe/`))
-  },
-  sitzungBenennen: (sid: string, name: string) => deck.sitzungBenennen(sid, String(name ?? '')),
-  sitzungAendern: (sid: string, patch: object) => deck.sitzungen.aendern(sid, patch),
-  verbinden: (sid: string, cols: number, rows: number) => deck.sitzungen.verbinden(sid, cols, rows),
-  jetztZustellen: (sid: string) => deck.sitzungen.jetztZustellen(sid),
-  auftragSenden: (sid: string, text: string) => deck.sitzungen.zustellen(sid, text),
-  suche: (frage: string, hier?: string) => deck.suche(frage, hier),
-  briefingVorschau: (pid: string, s: { titel: string; zweck?: string; roadmap?: { artefakt: string; punkt: string } }) =>
-    deck.briefing(deck.projekt(pid), { id: 'vorschau', titel: s.titel || t('sitzung.neu'), zweck: s.zweck, roadmap: s.roadmap }),
-
-  artefaktNeu: (pid: string, o: Parameters<Deck['neuesArtefakt']>[1]) => {
-    const p = deck.projekt(pid)
-    const a = deck.neuesArtefakt(pid, o)
-    return { ...a, adresse: deck.artefaktUrl(p, a) }
-  },
-  designsysteme: () => deck.designsysteme().map((s) => ({ id: s.id, name: s.name, version: s.version, pfad: s.pfad })),
-  designOrdner: () => deck.designOrdner(),
-  designOrdnerSetzen: (o: string[]) => { const ordner = deck.designOrdnerSetzen(Array.isArray(o) ? o.map(String) : []); return { ordner, systeme: deck.designsysteme().length } },
-  dateiAdresse: (pid: string, rel: string) => deck.dateiUrl(deck.projekt(pid), rel),
-  /** Wohin ein Pfad aus Terminal oder Adresszeile führt: Markdown und HTML als Seite, alles andere in den Dateibrowser (R-47). `datei.ts:12` meint die Zeile. */
-  pfadZiel: (pid: string, pfad: string): { adresse?: string; ref?: string } | null => {
-    const p = deck.projekt(pid)
-    const finde = (x: string) => { const abs = innerhalb(p.pfad, path.isAbsolute(x) ? path.relative(p.pfad, x) : x); return abs && fs.existsSync(abs) ? abs : null }
-    let zeile = ''
-    let abs = finde(pfad)
-    const m = /^(.+?):(\d+)(?::\d+)?$/.exec(pfad)
-    if (!abs && m) { abs = finde(m[1]); zeile = m[2] }
-    if (!abs) return null
-    const rel = path.relative(p.pfad, abs).split(path.sep).join('/')
-    if (fs.statSync(abs).isFile() && /\.(md|markdown|html?)$/i.test(rel) && !zeile) return { adresse: deck.dateiUrl(p, rel) }
-    return { ref: rel ? `datei:${rel}${zeile ? `:${zeile}` : ''}` : '' }
-  },
-  pfadZuAdresse: (pid: string, pfad: string) => {
-    const p = deck.projekt(pid)
-    const abs = innerhalb(p.pfad, path.isAbsolute(pfad) ? path.relative(p.pfad, pfad) : pfad)
-    return abs && fs.existsSync(abs) && fs.statSync(abs).isFile() ? deck.dateiUrl(p, path.relative(p.pfad, abs)) : null
-  },
-
-  rueckmeldungVorschau: (_pid: string, n: NeueRueckmeldung) => deck.rueckmeldungVorschau(n),
-  rueckmeldungSenden: async (pid: string, n: NeueRueckmeldung, wcId: number | null, sofort: boolean, seitenBild?: string) => {
-    // Ein Bild, das ein angemeldetes Artefakt mitgegeben hat (Konnektor), geht vor die Aufnahme der Ansicht.
-    let bildPng: Buffer | undefined = bildAusDataUrl(seitenBild)
-    if (!bildPng && wcId != null) {
-      try { bildPng = (await webContents.fromId(wcId)!.capturePage()).toPNG() } catch { /* ohne Bild senden: der Text genügt */ }
-    }
-    return deck.rueckmeldungSenden(pid, { ...n, bildPng }, sofort)
-  },
-
-  eingang: () => deck.eingang(),
-  frageBeantworten: (pid: string, fid: string, antwort: { option?: string; text?: string }) => deck.frageBeantworten(pid, fid, antwort),
-  frageAbraeumen: (pid: string, fid: string) => deck.frageAbraeumen(pid, fid),
-  hinweisGesehen: (pid: string, hid: string) => { pk.hinweisGesehen(deck.projekt(pid).pfad, hid); melden('eingang') },
-  anfrageGesehen: (pid: string, aid: string) => deck.anfrageGesehen(pid, aid),
-  anfrageZurueckziehen: (pid: string, aid: string) => deck.anfrageZurueckziehen(pid, aid),
-  zeigeDatei: (pid: string, rel: string) => { deck.emit('zeigen', { projektId: pid, datei: String(rel) }) },
-  // --- Melden über Telegram (CP-13) ---
-  telegramLage: () => deck.telegramLage(),
-  helferLage: () => deck.helferLage(),
-  helferEinstellen: (patch: Parameters<typeof deck.helferEinstellen>[0]) => { deck.helferEinstellen(patch); return deck.helferLage() },
-  helferProbe: () => deck.helferProbe(),
-  telegramEinstellen: (patch: { an?: boolean; token?: string; chat?: string; tokenLoeschen?: boolean }) => { deck.telegramEinstellen(patch); return deck.telegramLage() },
-  telegramProbe: () => deck.telegramProbe(),
-  // --- Zugang für Handy und Tablet (CP-12) ---
-  mobilLage,
-  mobilEinstellen: async (patch: { an?: boolean; port?: number; adresse?: string; neuerSchluessel?: boolean }) => {
-    deck.mobilEinstellen(patch)
-    await mobil.anwenden()
-    return mobilLage()
-  },
-
-  dienste: (pid: string) => deck.dienste(pid),
-  dienstSpeichern: (pid: string, d: { name: string; start: string; url: string }) => deck.dienstSpeichern(pid, d),
-  dienstStarten: (pid: string, name: string, freigeben: boolean, gesehen?: string) => deck.dienstStarten(pid, name, freigeben, typeof gesehen === 'string' ? gesehen : undefined),
-
-  /** Bild aus der Zwischenablage im Projekt ablegen und den Pfad zurückgeben (QL-04). */
-  ablageBild: async (pid: string) => {
-    for (const item of await clipboard.read()) {
-      const typ = item.types.find((t) => t.startsWith('image/'))
-      if (!typ) continue
-      const blob = (await item.getType(typ)) as Blob
-      const endung = typ === 'image/jpeg' ? 'jpg' : typ.split('/')[1].replace(/[^a-z0-9]/g, '') || 'png'
-      const ziel = path.join(coopDir(deck.projekt(pid)), 'ablage', `${stempel()}.${endung}`)
-      writeFileAtomic(ziel, Buffer.from(await blob.arrayBuffer()))
-      return ziel
-    }
-    return null
-  },
-  /** Hineingezogene Datei: liegt sie schon im Projekt, genügt der Pfad; sonst Kopie in die Ablage (QL-03). */
-  ablageDatei: (pid: string, quelle: string) => {
-    const p = deck.projekt(pid)
-    if (path.resolve(quelle).startsWith(path.resolve(p.pfad) + path.sep)) return quelle
-    const ziel = path.join(coopDir(p), 'ablage', `${stempel()}-${path.basename(quelle)}`)
-    ensureDir(path.dirname(ziel))
-    fs.copyFileSync(quelle, ziel)
-    return ziel
+    w.webContents.setWindowOpenHandler(({ url: u }) => { if (/^https?:/i.test(u)) void shell.openExternal(u); return { action: 'deny' } })
+    w.webContents.on('will-navigate', (e, u) => { if (!u.startsWith(basis)) { e.preventDefault(); if (/^https?:/i.test(u)) void shell.openExternal(u) } })
+    void w.loadURL(url)
   },
   externOeffnen: (url: string) => { if (/^https?:\/\//.test(url)) void shell.openExternal(url) },
 }
 
-/** Kopfzeilen einer Anfrage ohne das Cookie des Decks; andere Cookies bleiben. */
-function ohneDeckCookie(kopf: Record<string, string>): Record<string, string> {
-  const aus: Record<string, string> = {}
-  for (const [k, v] of Object.entries(kopf)) {
-    if (k.toLowerCase() !== 'cookie') { aus[k] = v; continue }
-    const rest = v.split(';').map((c) => c.trim()).filter((c) => c && !/^coop_t=/i.test(c)).join('; ')
-    if (rest) aus[k] = rest
+/**
+ * Größe und Lage des Fensters merkt sich der Kern, kurz nach jeder Änderung: beim Beenden ist die Verbindung
+ * womöglich schon zu, und das Fenster soll nicht auf den Kern warten.
+ */
+function fensterMerken(f: BrowserWindow): void {
+  let uhr: ReturnType<typeof setTimeout> | null = null
+  const merken = () => {
+    if (uhr) clearTimeout(uhr)
+    uhr = setTimeout(() => { if (!f.isDestroyed()) huelle.senden('fensterSpeichern', f.getBounds()) }, 400)
   }
-  return aus
+  f.on('resize', merken)
+  f.on('move', merken)
 }
 
-async function fensterOeffnen(): Promise<void> {
-  const e = einstellungen()
-  themaAnwenden(e)
-  fenster = new BrowserWindow({
-    width: e.fenster?.width ?? 1560, height: e.fenster?.height ?? 980, x: e.fenster?.x, y: e.fenster?.y,
-    minWidth: 980, minHeight: 600, title: 'Coop Deck',
-    // Grund (ground) des Themas, damit beim Start nichts aufblitzt.
-    backgroundColor: th.GRUND[th.themaId(e.gestaltung, e.thema)],
+/** Grund (ground) des gerade gültigen Themas, damit beim Öffnen eines Fensters nichts aufblitzt. */
+let grund = '#2b2a45'
+
+/**
+ * Ein Fenster des Decks: das Hauptfenster oder das Artefaktfenster (R-81). Beide mit denselben Voreinstellungen und
+ * denselben Regeln für neue Fenster; was eingebettete Ansichten dürfen, regelt `web-contents-created` für alle.
+ */
+function neuesFenster(b: Partial<Rechteck>, query: Record<string, string>, min: { width: number; height: number } = { width: 980, height: 600 }): BrowserWindow {
+  const f = new BrowserWindow({
+    width: b.width ?? 1560, height: b.height ?? 980, x: b.x, y: b.y,
+    minWidth: min.width, minHeight: min.height, title: 'Coop Deck',
+    backgroundColor: grund,
     // macOS: eigene Kopfzeile mit den Ampelknöpfen darin. Sonst der Rahmen des Systems, die Menüleiste bleibt bis Alt verborgen.
     ...(MAC ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 14, y: 14 } } : { autoHideMenuBar: true, icon: path.join(__dirname, '..', '..', 'build', 'icon.png') }),
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, webviewTag: true, spellcheck: false },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, webviewTag: true, spellcheck: false, ...(UNSICHTBAR ? { offscreen: true, backgroundThrottling: false } : {}) },
+    ...(UNSICHTBAR ? { show: false } : {}),
   })
+  if (UNSICHTBAR) f.webContents.setFrameRate(30)
+  oberflaecheBeobachten(f.webContents)
   // Das Deck öffnet nie ein zweites Browserfenster: was die Oberfläche als neues Fenster verlangt, wird ein Reiter rechts.
-  fenster.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:/i.test(url)) melden('neuer-reiter', url)
+  f.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/i.test(url)) fensterMelden('neuer-reiter', url)
     return { action: 'deny' }
   })
-  fenster.on('close', () => {
-    if (!fenster) return
-    const b = fenster.getBounds()
-    writeJson(EINSTELLUNGEN, { ...einstellungen(), fenster: b })
-  })
-  fenster.on('closed', () => { fenster = null })
-  await fenster.loadFile(path.join(__dirname, '..', 'ui', 'index.html'))
+  if (Object.keys(query).length) void f.loadFile(path.join(__dirname, '..', 'ui', 'index.html'), { query })
+  return f
+}
+
+async function fensterOeffnen(e: Oberflaeche): Promise<void> {
+  themaAnwenden(e)
+  grund = th.GRUND[th.themaId(e.gestaltung, e.thema)]
+  // War der Artefaktbereich beim letzten Mal ein eigenes Fenster, beginnt das Hauptfenster ohne ihn (R-81).
+  const geloest = !!e.artefaktFenster && e.artefaktFenster.zustand !== 'eingebettet' && e.artefaktFenster.width !== undefined
+  const f = neuesFenster(e.fenster ?? {}, {}, geloest ? MIN_HAUPT : undefined)
+  fenster = f
+  fensterLog(`Fenster geöffnet, Fassung ${FASSUNG}`)
+  fensterMerken(f)
+  artefakte.hauptBeobachten(f)
+  f.on('closed', () => { if (fenster === f) fenster = null })
+  await f.loadFile(path.join(__dirname, '..', 'ui', 'index.html'), geloest ? { query: { artefakte: 'geloest' } } : {})
+  if (geloest && !artefakte.wiederherstellen(e.artefaktFenster)) fensterMelden('ausklinken', { geloest: false })
 
   // Selbstprüfung: Fensterbild in eine Datei, für Tests ohne Bildschirm.
   const bildArg = process.argv.find((a) => a.startsWith('--fensterbild='))
@@ -398,6 +317,9 @@ async function fensterOeffnen(): Promise<void> {
   }
 }
 
+// Ohne Fenster hält der Kern die Einzelinstanz-Sperre, damit kein älteres Deck daneben startet (R-76). Dieses Fenster
+// gibt sie frei und nimmt sie selbst; sonst bekäme es vom Kern die Antwort für ein zweites Deck und endete.
+platzhalterFreigeben()
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
@@ -410,85 +332,111 @@ if (!app.requestSingleInstanceLock()) {
       prefs.nodeIntegration = false
       prefs.contextIsolation = true
       delete (prefs as Record<string, unknown>).preloadURL
-      if (params.partition !== 'persist:coop' && params.partition !== 'persist:web') params.partition = 'persist:web'
+      const fern = FERN_PARTITION.exec(String(params.partition ?? ''))
+      if (fern) fernSitzung(fern[1])
+      else if (params.partition !== 'persist:coop' && params.partition !== 'persist:web') params.partition = 'persist:web'
     })
     if (wc.getType() === 'webview') {
-      wc.setWindowOpenHandler(({ url }) => {
-        melden('neuer-reiter', url)
+      /** Rechner, dessen Seiten diese Ansicht zeigt (eigene Partition), sonst nichts. */
+      const fern = () => fernSitzungen.get(wc.session)
+      /** Ein Verweis aus einer Seite eines anderen Rechners: eigene Herkunft als Reiter, außen im Browser des Systems (`fernVerweis`). */
+      const fernFolgen = (url: string, name: string) => {
+        const v = fernVerweis(url, name, deckPort())
+        if (v?.art === 'reiter') fensterMelden('neuer-reiter', v.url)
+        if (v?.art === 'extern') void shell.openExternal(v.url)
+      }
+      wc.setWindowOpenHandler(({ url, referrer }) => {
+        const name = fern()
+        if (name !== undefined) { fernFolgen(url, name); return { action: 'deny' } }
+        // Weiter geht nur eine geparste, normalisierte http(s)-Adresse; die Oberfläche öffnet sie als Adresse.
+        let ziel: string | null = null
+        try { const u = new URL(url); if (u.protocol === 'http:' || u.protocol === 'https:') ziel = u.href } catch { /* kein Ziel */ }
+        let herkunftHier: string | undefined
+        try { herkunftHier = wc.mainFrame.origin } catch { /* schon zu */ }
+        // Seiten anderer Rechner laufen nie hier; sollte doch eine Herkunft von dort auftauchen, öffnet sie nichts auf diesem Rechner.
+        if (ziel && fernAufSchleife(ziel, [wc.getURL(), herkunftHier, referrer?.url])) ziel = null
+        if (ziel) fensterMelden('neuer-reiter', ziel)
         return { action: 'deny' }
       })
+      // Seiten eines anderen Rechners: Navigation nur innerhalb der eigenen Herkunft; ein Verweis nach außen geht in den
+      // Browser des Systems, einer auf diesen Rechner nirgends hin. Weiterleitungen werden abgebrochen.
+      wc.on('will-frame-navigate', (d) => {
+        const name = fern()
+        if (name === undefined || fernErlaubt(d.url, name, deckPort())) return
+        d.preventDefault()
+        if (d.isMainFrame) fernFolgen(d.url, name)
+      })
+      wc.on('will-redirect', (d) => { const name = fern(); if (name !== undefined && !fernErlaubt(d.url, name, deckPort())) d.preventDefault() })
     }
   })
 
   app.whenReady().then(async () => {
+    if (UNSICHTBAR) app.dock?.hide()
     setzeSystemsprache(app.getPreferredSystemLanguages()[0])
-    await deck.start()
-    await serverStarten(deck)
-    await mobil.anwenden()
-    deck.bildgeber = bild
-    deck.fensterbild = async (o) => {
-      if (!fenster || fenster.isDestroyed()) throw new Error(t('befehl.bildOhneFenster'))
-      // Für das Bild öffnet die Oberfläche kurz einen Dialog oder setzt ein Thema, danach stellt sie alles zurück.
-      const vorbereiten = !!(o.zeige || o.thema)
-      if (vorbereiten) { melden('fensterbild', o); await new Promise((r) => setTimeout(r, 700)) }
-      try { return (await fenster.webContents.capturePage()).toPNG() } finally { if (vorbereiten) melden('fensterbild', { fertig: true }) }
-    }
-
+    setzeSprache(sprachVorgabe())
+    // Schutz der Ansichten zuerst, vor der Anmeldung beim Kern: Sobald die Hülle angemeldet ist, kann der Kern
+    // ein Bild einer Seite anfordern, und die Filter müssen dann schon stehen. Sie lesen den Zugang erst beim Aufruf.
     // Das Mikrofon bekommt nur das Fenster des Decks selbst (VO-01), keine Artefaktansicht.
     session.defaultSession.setPermissionRequestHandler((wc, erlaubnis, cb) => cb(erlaubnis === 'media' && wc === fenster?.webContents))
-    fern.on('taste', (taste: string) => melden('fernbedienung', (sprache().tasten ?? sp.TASTEN_VORGABE)[taste] ?? null, taste))
-    fern.start(sprache().bruecke)
-    app.on('before-quit', () => { fern.stop(); zuhoeren.stop(); sp.schweigen() })
-
-    // Der Dateibrowser löscht nie endgültig: was er entfernt, liegt im Papierkorb des Systems.
-    papierkorbSetzen((pfad) => shell.trashItem(pfad))
 
     // Eigene Seiten dürfen nichts aus dem Netz laden; das sichert zusätzlich zur CSP (SI-04).
     // Die eingebaute PDF-Anzeige lädt ihre eigenen Teile von zwei festen Adressen im Programm; das ist kein Netz.
     // Ohne sie bleibt ein PDF im Dateibrowser leer (gemessen am 03.12.2026). Mehr als diese beiden geht nicht durch.
-    const PDF_ANZEIGE = /^(chrome-extension:\/\/mhjfbmdgcfjbbpaeojofohoefgiehjai\/|chrome:\/\/resources\/)/
+    // Seiten anderer Rechner laufen nur in ihrer eigenen Partition (`fernSitzung`, R-62); hier und in den Web-Reitern
+    // wird jede Anfrage an *.fern.localhost abgebrochen.
     session.fromPartition('persist:coop').webRequest.onBeforeRequest((d, cb) => {
       const u = new URL(d.url)
-      const lokal = u.hostname === '127.0.0.1' || u.hostname === 'localhost' || u.protocol === 'data:' || u.protocol === 'blob:' || u.protocol === 'devtools:' || u.protocol === 'about:' || PDF_ANZEIGE.test(d.url)
+      const lokal = (u.hostname === '127.0.0.1' || u.hostname === 'localhost' || u.protocol === 'data:' || u.protocol === 'blob:' || u.protocol === 'devtools:' || u.protocol === 'about:' || PDF_ANZEIGE.test(d.url)) && herkunft(d.url, deckPort()) !== 'fern'
       cb({ cancel: !lokal })
     })
+    // In den Web-Reitern gilt das Netz, nur nie *.fern.localhost.
+    session.fromPartition('persist:web').webRequest.onBeforeRequest((d, cb) => cb({ cancel: abbrechen(d.url, deckPort()) || herkunft(d.url, deckPort()) === 'fern' }))
 
     // Cookies trennen nicht nach Port: das des Decks trägt den Schlüssel zur Schnittstelle und ginge sonst an jeden Dienst
-    // auf 127.0.0.1, den ein Artefakt zeigt (gemessen am 14.12.2026). Es geht nur an das Deck, und nur das Deck setzt es.
+    // auf 127.0.0.1, den ein Artefakt zeigt (gemessen am 14.12.2026). Es geht nur an das Deck, und nur das Deck setzt es;
+    // ebenso das Cookie der Seiten anderer Rechner (siehe cookie-grenze.ts).
+    // Der Port ist der des Kerns, mit dem die Hülle gerade verbunden ist; nach einem Neustart des Kerns ein anderer.
     for (const name of ['persist:coop', 'persist:web']) {
       const anfragen = session.fromPartition(name).webRequest
-      const fremd = (url: string) => { try { return new URL(url).host !== `127.0.0.1:${deck.port}` } catch { return true } }
-      anfragen.onBeforeSendHeaders((d, cb) => cb({ requestHeaders: fremd(d.url) ? ohneDeckCookie(d.requestHeaders) : d.requestHeaders }))
+      anfragen.onBeforeSendHeaders((d, cb) => cb({ requestHeaders: anfrageKopf(d.requestHeaders, d.url, deckPort()) }))
       anfragen.onHeadersReceived((d, cb) => {
-        if (!fremd(d.url) || !d.responseHeaders) return cb({})
-        cb({ responseHeaders: Object.fromEntries(Object.entries(d.responseHeaders).map(([k, v]) => [k, k.toLowerCase() === 'set-cookie' ? v.filter((c) => !/^\s*coop_t\s*=/i.test(c)) : v])) })
+        if (!d.responseHeaders) return cb({})
+        cb({ responseHeaders: antwortKopf(d.responseHeaders, d.url, deckPort()) })
       })
     }
 
-    const eigene = lokaleMethoden({ fenster: () => fenster, deck }) as Record<string, (...args: unknown[]) => unknown>
-    ipcMain.handle('deck', async (_e, name: string, ...args: unknown[]) => {
-      const m = methoden[name] ?? eigene[name]
+    // Den Kern finden oder starten. Ohne Kern gibt es kein Deck: dann sagen, warum, und enden.
+    try {
+      await kernDa()
+    } catch (e) {
+      dialog.showErrorBox('Coop Deck', t('ui.kern.startFehler', { grund: e instanceof KernStartFehler ? e.message : String(e), log: KERN_LOG }))
+      return app.quit()
+    }
+    huelle.start()
+    const a = await angemeldet
+    if (a.fassung !== FASSUNG) await fassungAnbieten(a)
+
+    const eigene = lokaleMethoden({ fenster: () => fenster }) as Record<string, (...args: unknown[]) => unknown>
+    // Nur Fensterfähigkeiten; Kernaufrufe, Ereignisse und Terminalstrom gehen über den Kanal des Kerns (R-58).
+    ipcMain.handle('fenster', async (e, name: string, ...args: unknown[]) => {
+      // Das Artefaktfenster (R-81) darf nur, was es braucht: Kernzugang, Zwischenablage, Aufnahme einer Ansicht, Hilfe, Ausklinken.
+      const ausArtefakten = artefakte.ist(e.sender)
+      if (e.sender !== fenster?.webContents && !ausArtefakten) throw new Error(t('fehler.methodeUnbekannt', { name }))
+      const ausklinken = artefakte.methoden(e.sender)
+      if (Object.hasOwn(ausklinken, name)) return ausklinken[name](...args)
+      if (ausArtefakten && !ARTEFAKT_FAEHIGKEITEN.has(name)) throw new Error(t('fehler.methodeUnbekannt', { name }))
+      const m = Object.hasOwn(fensterMethoden, name) ? fensterMethoden[name] : Object.hasOwn(eigene, name) ? eigene[name] : undefined
       if (!m) throw new Error(t('fehler.methodeUnbekannt', { name }))
       return m(...args)
     })
-    ipcMain.on('eingabe', (_e, sid: string, data: string) => deck.sitzungen.eingabe(sid, data))
-    ipcMain.on('groesse', (_e, sid: string, cols: number, rows: number) => deck.sitzungen.groesse(sid, cols, rows))
 
-    for (const name of ['ausgabe', 'neu-verbunden', 'sitzung', 'schlange', 'eingang', 'dateien', 'zeigen', 'hinweis', 'frage', 'aktion', 'dienste']) {
-      deck.on(name, (...args: unknown[]) => melden(name, ...args))
-    }
-    deck.on('sitzung', (s: { id: string; titel: string; achtung?: 'fertig' | 'wartet' }) => {
-      if (s.achtung && gemeldet.get(s.id) !== s.achtung) benachrichtige(`Coop Deck — ${s.titel}`, t(s.achtung === 'fertig' ? 'nachricht.fertig' : 'nachricht.wartet'))
-      gemeldet.set(s.id, s.achtung)
-    })
-    deck.on('frage', (_pid: string, f: { titel: string }) => benachrichtige(t('nachricht.frage'), f.titel))
-    deck.on('melden', (kopf: string, text: string) => benachrichtige(`Coop Deck — ${kopf}`, text))
-    // Was eine Session meldet, wird auch gesprochen, wenn das Vorlesen an ist: wer am Rechner sitzt, hört es, ohne hinzusehen.
-    deck.on('gemeldet', (kopf: string, text: string) => { if (sprache().ausgabe) sp.sprechen(`${kopf}. ${text}`, sprache()) })
-    deck.on('anfrage', (_pid: string, a: { titel: string; von: string }) => { if (a.von !== 'handy') benachrichtige(t('nachricht.anfrage'), a.titel) })
-    await fensterOeffnen()
+    let e: Oberflaeche | null = null
+    try { e = await huelle.ruf<Oberflaeche>('oberflaeche') } catch { /* Vorgaben des Fensters */ }
+    await fensterOeffnen(e ?? { gestaltung: 'neoncipher', thema: 'nacht', terminalFarben: 'thema', layout: {} } as unknown as Oberflaeche)
   })
 
+  // Das Fenster zu schließen beendet das Programm, nicht den Kern: Sessions, Dienste, Telegram und Handy laufen weiter.
   app.on('window-all-closed', () => app.quit())
-  app.on('before-quit', () => { void mobil.stop(); deck.stop() })
+  // Beim Beenden geht das Artefaktfenster mit; dass es gelöst war, bleibt für den nächsten Start gemerkt.
+  app.on('before-quit', () => { artefakte.endet = true; fensterLog('Fenster endet'); huelle.stop() })
 }

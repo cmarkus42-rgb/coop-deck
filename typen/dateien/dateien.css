@@ -35,6 +35,8 @@ body { overflow: hidden; }
 .db-reihe.ignoriert .db-name { font-style: italic; color: var(--leise); }
 .db-zusatz { font-size: 0.8em; color: var(--leise); border: 1px solid var(--kante); padding: 0 0.3em; }
 .db-reihe.gesperrt .db-name, .db-treffer.gesperrt .db-name { color: var(--leise); text-decoration: line-through; }
+/* Zugangsdaten lassen sich öffnen, nur nicht hier: Schloss ja, durchgestrichen nein. */
+.db-reihe.geheim .db-name, .db-treffer.geheim .db-name { color: inherit; text-decoration: none; }
 .db-wo { overflow: hidden; text-overflow: ellipsis; font-size: 0.85em; margin-left: auto; padding-left: 0.6em; }
 .db-hinweis { padding: 0.2em var(--space-2) 0.2em calc(var(--space-2) + (var(--tiefe, 1) - 1) * 1.1em + 1.4em); font-size: 0.87em; }
 .db-fuss { padding: var(--space-1) var(--space-2); font-size: 0.82em; border-top: var(--db-linie) solid var(--kante); min-height: 1.8em; }

@@ -15,10 +15,16 @@ import * as inhalt from './inhalt'
 import * as helfer from './helfer'
 import * as pk from './protokoll'
 import * as wt from './weitere'
-import { erkennenDatei, sprechen, sagenStufe, type SprachEinstellung } from './sprache'
+import { erkennenDatei, sprechen, sagenStufe, AKTIONEN, type SprachEinstellung } from './sprache'
+import * as of from './oberflaeche'
+import * as einst from './einstellungen'
+import { rechner, rechnerBenennen as rechnerNameSchreiben } from './rechner'
 import { anmeldeShell } from './plattform'
 import * as tg from './telegram'
 import * as ds from './design'
+import { Heimaten, type HeimatFrage } from './heimat'
+import * as hr from './heimat-regeln'
+import { NAME_MUSTER } from './fern/eingabe'
 import { t, setzeSprache, sprache, istSprache, type Sprache } from '../texte'
 
 export interface Zeigen {
@@ -30,7 +36,7 @@ export interface Zeigen {
 }
 
 export interface EingangPosten {
-  art: 'frage' | 'sitzung' | 'hinweis' | 'schlange' | 'anfrage' | 'lieferung' | 'dienst'
+  art: 'frage' | 'sitzung' | 'hinweis' | 'schlange' | 'anfrage' | 'lieferung' | 'dienst' | 'heimat'
   projektId: string
   projekt: string
   kennung: string
@@ -67,6 +73,22 @@ export interface MobilEinstellung {
 
 export const MOBIL_PORT = 8744
 
+/**
+ * Einstellungen des Kerns (`einstellungen.json`). Ein neues Feld gehört auch in `FELDER` in `einstellungen.ts`:
+ * mit einem Schlüssel im Verzeichnis, damit eine Session es lesen und setzen kann, oder ausdrücklich ohne.
+ * Sonst scheitert die Typprüfung.
+ */
+export interface KernEinstellungen {
+  ohneRueckfragen: boolean
+  name?: string
+  sprache?: SprachEinstellung
+  anzeigesprache?: Sprache
+  mobil?: MobilEinstellung
+  telegram?: tg.TelegramEinstellung
+  designOrdner?: string[]
+  helfer?: helfer.HelferEinstellung
+}
+
 export interface DienstZustand {
   name: string
   url: string
@@ -79,6 +101,27 @@ export interface DienstZustand {
   laeuft: boolean
   freigegeben: boolean
   vonUns: boolean
+  /** Deaktiviert (R-80): startet nicht und wird nicht angeboten, bleibt aber hinterlegt. */
+  aus: boolean
+  /**
+   * Zustand für die Verwaltung (R-80). `startet`: vom Deck gestartet, noch nicht erreichbar; `fehler`: der Prozess des
+   * Decks endete, ohne dass jemand ihn anhielt (`fehler` sagt wie). Ein Kern vor R-80 schickt das Feld nicht.
+   */
+  zustand: 'laeuft' | 'startet' | 'steht' | 'fehler' | 'unbestaetigt' | 'aus'
+  fehler?: string
+}
+
+/**
+ * Der Weg zu den anderen Rechnern für die Heimat (R-63, `fern/heimat.ts`). Ihn setzt der Kernprozess; ohne ihn
+ * (Tests, ein Deck ohne andere Rechner) gibt es keine Festlegung, und jedes Projekt ist dort beheimatet, wo es liegt.
+ */
+export interface HeimatWeg {
+  /** Legt die Heimat fest, nachdem der Mensch hier zugestimmt hat. Liefert die Zeile, die er liest. */
+  festlegen(o: { pid?: string; kennung?: string; ziel: string; mit?: string }): Promise<string>
+  /** Abgleich mit einer Gegenstelle (Rechnerkennung) oder allen verbundenen. */
+  abgleichen(gegenstelle?: string): void
+  /** Name eines anderen Rechners zu seiner Kennung, wenn er in der Liste steht. */
+  name(kennung: string): string | undefined
 }
 
 export interface BildAuftrag {
@@ -91,8 +134,11 @@ export interface BildAuftrag {
 export class Deck extends EventEmitter {
   projekte = new Projekte()
   sitzungen = new Sitzungen()
+  /** Heimat der Projekte (R-63): Zuordnung im Zustand dieses Rechners. */
+  heimat = new Heimaten()
+  heimatWeg: HeimatWeg | null = null
   /** Einstellungen des Kerns. Vorgabe wie im Mux: Sessions starten ohne Rückfragen. */
-  einstellungen = new Ablage<{ ohneRueckfragen: boolean; name?: string; sprache?: SprachEinstellung; anzeigesprache?: Sprache; mobil?: MobilEinstellung; telegram?: tg.TelegramEinstellung; designOrdner?: string[]; helfer?: helfer.HelferEinstellung }>(path.join(HOME, 'einstellungen.json'), 1, () => ({ ohneRueckfragen: true }))
+  einstellungen = new Ablage<KernEinstellungen>(path.join(HOME, 'einstellungen.json'), 1, () => ({ ohneRueckfragen: true }))
   port = 0
   token = ''
   /** Port des Zugangs fürs Handy, solange er läuft; setzt `Mobil`. */
@@ -101,15 +147,37 @@ export class Deck extends EventEmitter {
   bildgeber: ((a: BildAuftrag) => Promise<Buffer>) | null = null
   /** Von der Oberfläche gesetzt: nimmt das Fenster des Decks selbst auf (`coop bild --fenster`). */
   fensterbild: ((o: { zeige?: string; thema?: string }) => Promise<Buffer>) | null = null
+  /** Mitteilung am Rechner (CP-05): über das Fenster, sonst das System. Liefert, ob sie gezeigt wurde (R-59). */
+  mitteiler: ((titel: string, text: string) => Promise<boolean>) | null = null
+  /** Vom Kernprozess gesetzt: zeigt einen Ordner im Dateimanager des Systems, über das Fenster (R-82). */
+  ordnerZeiger: ((pfad: string) => Promise<void>) | null = null
+  /** Lage des Kernprozesses für `coop kern status` (R-59). */
+  kernInfo: (() => Record<string, unknown>) | null = null
+  /** Beweis für einen anderen Rechner, dass hier der Kern mit diesem Schlüssel antwortet (R-61, `fern/beweis.ts`). */
+  kernBeweis: ((zufall: string, frage: string) => string | null) | null = null
+  /** Mit diesem Wert reicht ein anderer Rechner die Seiten dieses Kerns durch (R-62, `fern/seiten.ts`); leer: niemand. */
+  fernSeiten = ''
+  /** Nimmt Anfragen an Seiten anderer Rechner an (R-62, `fern/seiten.ts`); liefert, ob die Anfrage dorthin gehörte. */
+  seitenWeiche: ((req: import('http').IncomingMessage, res: import('http').ServerResponse) => boolean) | null = null
   /** Dunkles Thema der Oberfläche (NeonCipher night, dusk oder ember, BlueCollar bc-night); die Seiten des Decks folgen ihm. */
   dunkelThema: 'night' | 'dusk' | 'ember' | 'bc-night' = 'night'
   /** Helles Thema der Gestaltung (day oder bc-day); gilt für die Seiten, wenn das System hell meldet. */
   hellThema: 'day' | 'bc-day' = 'day'
   private waechter = new Map<string, fs.FSWatcher[]>()
   private dienstProzesse = new Map<string, ChildProcess>()
+  /** Prozesse von Diensten, die jemand absichtlich anhält: ihr Ende ist kein Fehler (R-80). */
+  private dienstGestoppt = new WeakSet<ChildProcess>()
+  /** Wie der Prozess eines Dienstes zuletzt unerwartet endete, je Projekt und Name (R-80). */
+  private dienstFehler = new Map<string, string>()
   private entprellt = new Map<string, ReturnType<typeof setTimeout>>()
   /** Änderungen aus dem Betrachter, die noch keiner Session gemeldet sind, je Projekt und Roadmap. */
   private ungemeldet = new Map<string, Map<string, rm.Aenderung>>()
+
+  constructor() {
+    super()
+    // Die Leiste zeigt ein neues Projekt sofort, gleich wie es dazukam (auch über `coop` oder auf einem anderen Rechner).
+    this.projekte.beiNeu = () => this.emit('projekte')
+  }
 
   async start(): Promise<void> {
     ensureDir(HOME)
@@ -128,7 +196,8 @@ export class Deck extends EventEmitter {
       this.zugestellt.set(sid, Date.now())
       const s = this.sitzungen.get(sid)
       const p = s && this.projekte.get(s.projektId)
-      if (p && kennung.startsWith('rm:')) {
+      // Ist die Heimat inzwischen anderswo (R-63), schreibt dieser Kern auch hier nichts unter .coop/.
+      if (p && kennung.startsWith('rm:') && !this.heimatSperre(p)) {
         try { pk.rueckmeldungAendern(p.pfad, kennung.slice(3), { status: 'zugestellt' }) } catch { /* Datei von Hand entfernt */ }
       }
     })
@@ -137,7 +206,7 @@ export class Deck extends EventEmitter {
   stop(): void {
     this.sitzungen.schliessen()
     for (const ws of this.waechter.values()) ws.forEach((w) => w.close())
-    for (const p of this.dienstProzesse.values()) p.kill()
+    for (const p of this.dienstProzesse.values()) { this.dienstGestoppt.add(p); prozessSignal(p, 'SIGTERM') }
   }
 
   /**
@@ -153,26 +222,324 @@ export class Deck extends EventEmitter {
     return s
   }
 
+  // --- Einstellungen: dieselben Funktionen für Dialog und Sessions (R-71) ---
+
+  /**
+   * Einstellungen des Kerns, wie die Oberfläche sie sieht: Name und Sprache sind immer gesetzt. Geheimnisse gehen nicht
+   * mit: Schlüssel des Handy-Zugangs, Token des Telegram-Bots und, seit R-71, auch die Schlüssel des Hilfsmodells
+   * (die Oberfläche liest das Hilfsmodell ohnehin über `helferLage`).
+   */
+  kernSicht(): Omit<KernEinstellungen, 'mobil' | 'telegram' | 'helfer'> & { name: string; anzeigesprache: Sprache } {
+    const { mobil: _m, telegram: _t, helfer: _h, ...rest } = this.einstellungen.get()
+    return { ...rest, name: nutzer(), anzeigesprache: sprache() }
+  }
+
+  kernEinstellen(patch: { ohneRueckfragen?: boolean; name?: string; anzeigesprache?: string }): ReturnType<Deck['kernSicht']> {
+    if (typeof patch.ohneRueckfragen === 'boolean') this.einstellungen.get().ohneRueckfragen = patch.ohneRueckfragen
+    if (typeof patch.name === 'string') { this.einstellungen.get().name = patch.name.trim() || undefined; setzeNutzer(patch.name) }
+    this.einstellungen.save()
+    if (patch.anzeigesprache) this.spracheSetzen(patch.anzeigesprache)
+    return this.kernSicht()
+  }
+
+  /** Diktat, Vorlesen und Fernbedienung (VO). Die Hülle startet danach das Tastenprogramm neu (Ereignis `sprache-einstellung`). */
+  spracheEinstellen(patch: SprachEinstellung): ReturnType<Deck['kernSicht']> {
+    const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
+    const tasten: Record<string, string> = {}
+    for (const [k, v] of Object.entries(patch.tasten ?? {})) if (/^[a-z0-9_-]{1,24}$/i.test(k) && v in AKTIONEN) tasten[k.toLowerCase()] = v
+    this.einstellungen.get().sprache = { modell: text(patch.modell), sprache: text(patch.sprache), kurzbefehle: patch.kurzbefehle === false ? false : undefined, selbstSenden: patch.selbstSenden === true || undefined, ausgabe: !!patch.ausgabe, sagen: patch.sagen === 'aus' || patch.sagen === 'alles' ? patch.sagen : undefined, stimme: text(patch.stimme), piper: text(patch.piper), lautstaerke: Number(patch.lautstaerke) > 0 && Number(patch.lautstaerke) !== 100 ? Math.min(150, Math.max(5, Math.round(Number(patch.lautstaerke)))) : undefined, bruecke: text(patch.bruecke), tasten: Object.keys(tasten).length ? tasten : undefined }
+    this.einstellungen.save()
+    this.emit('sprache-einstellung')
+    return this.kernSicht()
+  }
+
+  oberflaeche(): of.Oberflaeche {
+    return of.lesen()
+  }
+
+  /** Gestaltung, Thema, Terminal. Die Hülle meldet hell oder dunkel ans System (Ereignis `oberflaeche`). */
+  oberflaecheEinstellen(patch: Partial<of.Oberflaeche>): of.Oberflaeche {
+    const e = of.einstellen(patch)
+    this.emit('oberflaeche', e)
+    return e
+  }
+
+  /** Ordner, unter denen das Deck nach Projekten sucht (PS-05). */
+  wurzelnSetzen(w: string[]): { wurzeln: string[]; projekte: Projekt[] } {
+    this.projekte.setWurzeln(w)
+    this.projekte.suchen()
+    return { wurzeln: this.projekte.wurzeln(), projekte: this.projektListe() }
+  }
+
+  /**
+   * Benennt diesen Rechner (R-60); leer gilt wieder der Name des Systems. Jede verbundene Oberfläche erfährt es
+   * (Ereignis `rechner`), ob der Dialog ihn umbenennt oder eine Session mit `coop einstellung setze rechner.name …`.
+   */
+  rechnerBenennen(name: string): { kennung: string; name: string } {
+    rechnerNameSchreiben(name)
+    const r = rechner()
+    this.emit('rechner', r)
+    return r
+  }
+
+  /** Vom Kern gesetzt (`kernMethoden`): bringt den Zugang fürs Handy auf den Stand der Einstellungen. */
+  mobilAnwenden: (() => Promise<void>) | null = null
+
+  /** Zugang fürs Handy umstellen und anwenden: dieselbe Funktion für Dialog und Session. */
+  async mobilStellen(patch: Parameters<Deck['mobilEinstellen']>[0]): Promise<void> {
+    this.mobilEinstellen(patch)
+    await this.mobilAnwenden?.()
+  }
+
+  /** Heikle Änderungen aus Sessions, die auf den Klick im Deck warten: Schlüssel ist Projekt und Frage. Nur im Speicher, nie in einer Datei des Projekts. */
+  private einstellungOffen = new Map<string, einst.Ausstehend>()
+  private einstellungLaeuft = new Set<string>()
+
+  /** `coop einstellung …` (R-71). Die Logik steht im Verzeichnis; hier hängen Fragen und Hinweise daran. */
+  private async einstellungBefehl(p: Projekt, s: Sitzung | undefined, von: string, rest: string[], flag: (n: string) => string | undefined): Promise<{ code: number; aus: string; warteAuf?: string }> {
+    return einst.befehl(this, { p, s, von }, rest, { json: flag('json') !== undefined, warten: flag('warten') !== undefined }, {
+      hinweis: (text) => {
+        const h = pk.hinweisAnlegen(p.pfad, { von, text })
+        this.emit('hinweis', p.id, h)
+        this.emit('eingang')
+      },
+      frage: (a) => {
+        const f = einst.frageText(a, s?.titel ?? von)
+        const { frage, datei } = pk.frageAnlegen(p.pfad, { von, ...f, wartend: a.wartend, einstellung: true })
+        this.einstellungOffen.set(`${p.id}:${frage.id}`, a)
+        this.emit('frage', p.id, frage)
+        this.emit('eingang')
+        return { id: frage.id, datei }
+      },
+    })
+  }
+
+  /** Eine Einstellung hat sich geändert, ob aus dem Dialog, einer Session oder nach einer Bestätigung: die Oberfläche lädt neu. */
+  einstellungGeaendert(schluessel: string[]): void {
+    this.emit('einstellungen', schluessel)
+  }
+
   startfehler(): string[] {
-    return [this.projekte.fehler, this.sitzungen.fehler].filter((x): x is string => !!x)
+    return [this.projekte.fehler, this.sitzungen.fehler, this.heimat.fehler].filter((x): x is string => !!x)
   }
 
   basis(): string {
     return `http://127.0.0.1:${this.port}`
   }
 
+  /**
+   * Das Projekt zu einer Kennung, wenn es hier bedient wird. Liegt seine Heimat auf einem anderen Rechner oder
+   * widersprechen sich die Kerne (R-63), scheitert jeder Weg, der hierüber geht, mit einer Meldung: Öffnen, Sessions,
+   * Artefakte, Fragen, Hinweise, Rückmeldungen, Dienste, Ablage. So schreibt dieser Kern nichts unter `.coop/`.
+   */
   projekt(pid: string): Projekt {
     const p = this.projekte.get(pid)
     if (!p) throw new Error(t('fehler.projektUnbekannt'))
+    const sperre = this.heimatSperre(p)
+    if (sperre) throw new Error(sperre)
     return p
+  }
+
+  /**
+   * Das Projekt zum Benutzen (R-74): wie `projekt`, aber ein Werkzeug geht an jedem Rechner, auch wenn seine
+   * Entwicklungs-Heimat anderswo ist. Für Öffnen und Dienste (ansehen, starten, anhalten, schalten), nie für Sessions
+   * und nie für Wege, die in sein `.coop/` schreiben.
+   */
+  projektZumNutzen(pid: string): Projekt {
+    const p = this.projekte.get(pid)
+    if (!p) throw new Error(t('fehler.projektUnbekannt'))
+    const sperre = this.nutzSperre(p)
+    if (sperre) throw new Error(sperre)
+    return p
+  }
+
+  /** Für Wege ohne Ausnahme (Server, Handy): das Projekt, wenn es hier bedient wird, sonst nichts. */
+  projektFrei(pid: string): Projekt | null {
+    const p = this.projekte.get(pid)
+    return p && !this.heimatSperre(p) ? p : null
+  }
+
+  // --- Heimat (R-63) ---------------------------------------------------------
+
+  private ich(): string {
+    return rechner().kennung
+  }
+
+  private rechnerName(kennung: string | undefined): string {
+    if (!kennung) return ''
+    if (kennung === this.ich()) return rechner().name
+    return this.heimatWeg?.name(kennung) ?? kennung.slice(0, 8)
+  }
+
+  /** Was die Oberfläche über die Heimat eines Projekts hier weiß. */
+  heimatSicht(p: Pick<Projekt, 'kennung'>): hr.HeimatSicht {
+    const e = this.heimat.eintrag(p.kennung)
+    const l = hr.lageAus(e, this.ich())
+    const w = e?.wirksam
+    const v = e?.erwartet
+    return {
+      lage: l.lage, festgelegt: !!w,
+      ...(w ? { heimat: w.heimat, heimatName: this.rechnerName(w.heimat), gegenstelle: w.gegenstelle, gegenstelleName: this.rechnerName(w.gegenstelle), seit: w.seit } : {}),
+      ...(v ? { wartet: { heimat: v.heimat, heimatName: this.rechnerName(v.heimat), gegenstelleName: this.rechnerName(v.gegenstelle), seit: v.seit } } : {}),
+    }
+  }
+
+  /**
+   * Warum dieses Projekt hier nicht bedient wird; `null`, wenn es hier beheimatet ist oder keine Heimat festgelegt hat.
+   * Bei einem Werkzeug (R-74) ist es seine Entwicklungs-Heimat: gesperrt sind dann Sessions im Werkzeugordner und
+   * alles, was in sein `.coop/` schreibt, nicht das Benutzen (`nutzSperre`).
+   */
+  heimatSperre(p: Pick<Projekt, 'kennung' | 'name'> & { art?: Projekt['art'] }): string | null {
+    const e = this.heimat.eintrag(p.kennung)
+    const l = hr.lageAus(e, this.ich())
+    if (l.lage === 'anderswo') return t(p.art === 'werkzeug' ? 'heimat.entwicklungAnderswo' : 'heimat.anderswo', { projekt: p.name, name: this.rechnerName(l.heimat) })
+    if (l.lage === 'widerspruch') return t('heimat.widerspruch', { projekt: p.name, name: this.rechnerName(e?.widerspruch?.gegenstelle) })
+    return null
+  }
+
+  /** Warum dieses Projekt hier nicht benutzt werden kann (R-74): ein Werkzeug geht überall, sonst wie `heimatSperre`. */
+  nutzSperre(p: Pick<Projekt, 'kennung' | 'name'> & { art?: Projekt['art'] }): string | null {
+    return p.art === 'werkzeug' ? null : this.heimatSperre(p)
+  }
+
+  /** Projekte für die Oberfläche und andere Rechner: mit der Lage ihrer Heimat. */
+  projektListe(): (Projekt & { heimat: hr.HeimatSicht })[] {
+    return this.projekte.liste().map((p) => ({ ...p, heimat: this.heimatSicht(p) }))
+  }
+
+  /** Das Projekt hier mit dieser Kennung aus `.coop/project.json`. */
+  projektMitKennung(kennung: string): Projekt | undefined {
+    return this.projekte.liste().find((p) => p.kennung === kennung)
+  }
+
+  /** Laufen hier Sessions des Projekts mit dieser Kennung? Dann zieht seine Heimat nicht weg. */
+  laufendMitKennung(kennung: string): boolean {
+    const p = this.projektMitKennung(kennung)
+    return !!p && this.sitzungen.liste(p.id).some((s) => s.zustand !== 'beendet')
+  }
+
+  /**
+   * Abgleich eines anderen Kerns (Seite der Gegenstelle, Methode `heimatAbgleich`). Was er vorschlägt, wartet auf den
+   * Menschen hier, außer der hat dieselbe Heimat schon festgelegt oder bestätigt.
+   */
+  heimatAnnehmen(absender: { kennung: string; name?: string }, meldungen: hr.Meldung[]): hr.Antwort[] {
+    const ich = this.ich()
+    if (!/^[a-f0-9]{16,64}$/.test(absender.kennung) || absender.kennung === ich) throw new Error(t('heimat.absender'))
+    const r = hr.annehmen(this.heimat.eintraege(), Array.isArray(meldungen) ? meldungen.slice(0, 500) : [], {
+      ich, absender: absender.kennung, jetzt: new Date().toISOString(),
+      liegtHier: (k) => !!this.projektMitKennung(k), laufendHier: (k) => this.laufendMitKennung(k), abgelehnt: (nr) => this.heimat.istAbgelehnt(nr),
+    })
+    const geaendert = this.heimat.setzen(r.eintraege)
+    // Der Name, den der Absender sich gibt: ist er hier nicht eingetragen, steht er (gekürzt, als seine Angabe) in der Frage.
+    const vonName = typeof absender.name === 'string' ? kurz(absender.name.replace(/[^\p{L}\p{N} ._-]+/gu, ''), 40).trim() || undefined : undefined
+    const neu = this.heimatFragen(absender.kennung, r.anfragen, vonName)
+    if (geaendert || neu) this.heimatGeaendert()
+    return r.antworten
+  }
+
+  /** Vorschläge eines anderen Rechners als Fragen an den Menschen hier; dieselbe noch einmal ergibt keine neue. */
+  private heimatFragen(von: string, anfragen: hr.Anfrage[], vonName?: string): boolean {
+    let neu = false
+    for (const a of anfragen.slice(0, 50)) {
+      if (this.heimat.istAbgelehnt(a.festlegung.nr)) continue
+      if ([...this.heimat.fragen.values()].some((f) => f.art === 'fern' && f.anfrage?.festlegung.nr === a.festlegung.nr)) continue
+      const name = this.projektMitKennung(a.projekt)?.name ?? kurz(String(a.name ?? a.projekt).replace(/[\u0000-\u001f]+/g, ' '), 60)
+      this.heimat.frageNeu({ art: 'fern', projekt: a.projekt, name, heimat: a.festlegung.heimat, gegenstelle: von, anfrage: a, ...(vonName ? { vonName } : {}) })
+      neu = true
+    }
+    return neu
+  }
+
+  /** Antworten der Gegenstelle auf den eigenen Abgleich (Seite des Absenders). */
+  heimatVerarbeiten(gegenstelle: string, antworten: hr.Antwort[], angefragt: ReadonlySet<string>): void {
+    const r = hr.verarbeiten(this.heimat.eintraege(), antworten, gegenstelle, this.ich(), new Date().toISOString(), angefragt)
+    const geaendert = this.heimat.setzen(r.eintraege)
+    if (this.heimatFragen(gegenstelle, r.anfragen) || geaendert) this.heimatGeaendert()
+  }
+
+  /** Eine Zuordnung hat sich geändert: Leiste und Eingang lesen neu. */
+  heimatGeaendert(): void {
+    this.emit('heimat')
+    this.emit('eingang')
+  }
+
+  /**
+   * Der Mensch beantwortet eine Frage zur Heimat. Nur im Fenster dieses Decks (`woher: 'deck'`): weder ein anderer
+   * Rechner noch das Handy noch eine Session bestätigt eine Heimat (R-63, wie heikle Einstellungen in R-71).
+   */
+  async heimatAntworten(fid: string, ja: boolean, woher: 'deck' | 'handy' | 'fern'): Promise<string> {
+    if (woher !== 'deck') throw new Error(t('heimat.nurAmDeck'))
+    const f = this.heimat.fragen.get(String(fid))
+    if (!f) return t('heimat.frageWeg')
+    this.heimat.fragen.delete(f.id)
+    let ergebnis: string
+    let gescheitert = false
+    try {
+      if (!ja) {
+        if (f.anfrage) this.heimat.ablehnen(f.anfrage.festlegung.nr)
+        ergebnis = t('heimat.abgelehnt', { projekt: f.name })
+        if (f.art === 'fern') this.heimatWeg?.abgleichen(f.gegenstelle)
+      } else if (f.art === 'fern' && f.anfrage) {
+        const a = f.anfrage.festlegung
+        const p = this.projektMitKennung(f.projekt)
+        if (a.heimat === this.ich() && !p) throw new Error(t('heimat.liegtNichtHier', { projekt: f.name }))
+        if (a.heimat !== this.ich() && this.laufendMitKennung(f.projekt)) throw new Error(t('heimat.sitzungenLaufen', { projekt: f.name }))
+        // Bestätigt heißt erwartet, mit der Nummer des Vorschlags: wirksam wird es, sobald beide Kerne sich abgleichen.
+        this.heimat.erwarten(f.projekt, { heimat: a.heimat, gegenstelle: a.gegenstelle, von: a.von, nr: a.nr }, p?.name ?? f.name)
+        this.heimatWeg?.abgleichen(f.gegenstelle)
+        ergebnis = t('heimat.bestaetigt', { projekt: f.name, name: this.rechnerName(a.heimat) })
+      } else if (f.befehl) {
+        if (!this.heimatWeg) throw new Error(t('heimat.ohneRechner'))
+        ergebnis = await this.heimatWeg.festlegen({ pid: f.befehl.pid, ziel: f.befehl.ziel, mit: f.befehl.mit })
+      } else ergebnis = t('heimat.frageWeg')
+    } catch (e) {
+      gescheitert = true
+      // Die Meldung kann Text von dort enthalten: sie steht im Fenster, nie in einer Session (V10).
+      ergebnis = (e as Error).message
+    }
+    // Wer den Auftrag gab, erfährt das Ergebnis: eine Session hier bekommt eine Zeile, die das Deck aus dem Stand hier
+    // zusammensetzt, mit dem Projektnamen hier und den hier eingetragenen Rechnernamen; nichts von dort wörtlich.
+    const s = f.befehl?.sitzung ? this.sitzungen.get(f.befehl.sitzung) : undefined
+    if (s && s.zustand !== 'beendet') {
+      try { this.sitzungen.zustellen(s.id, this.heimatZeile(f, ja, gescheitert), `hm:${f.id}`) } catch { /* Session inzwischen beendet */ }
+    }
+    this.heimatGeaendert()
+    return ergebnis
+  }
+
+  /** Ergebnis einer Frage aus `coop projekt heimat` für die Session: nur feste Texte mit Werten von hier. */
+  private heimatZeile(f: HeimatFrage, ja: boolean, gescheitert: boolean): string {
+    const p = f.befehl ? this.projekte.get(f.befehl.pid) : null
+    const projekt = p?.name ?? f.name
+    if (!ja) return t('heimat.abgelehnt', { projekt })
+    if (gescheitert) return t('heimat.sitzungFehler', { projekt })
+    const x = p?.kennung ? this.heimat.eintrag(p.kennung) : undefined
+    if (x?.erwartet) return t('heimat.wartetDort', { projekt, name: this.rechnerName(x.erwartet.heimat), dort: this.rechnerName(x.erwartet.gegenstelle) })
+    if (x?.wirksam && !x.widerspruch) return t('heimat.text.' + (x.wirksam.heimat === this.ich() ? 'hier' : 'dort') as 'heimat.text.hier', { projekt, name: this.rechnerName(x.wirksam.heimat), mit: this.rechnerName(x.wirksam.gegenstelle), seit: x.wirksam.seit.slice(0, 16).replace('T', ' ') })
+    return t('heimat.sitzungFehler', { projekt })
+  }
+
+  /** Die Lage in Worten, für `coop projekt heimat` ohne Ziel. */
+  heimatText(p: Projekt): string {
+    const h = this.heimatSicht(p)
+    const zeilen: string[] = []
+    if (h.lage === 'widerspruch') zeilen.push(this.heimatSperre(p) ?? '')
+    else if (h.festgelegt) zeilen.push(t(h.lage === 'hier' ? 'heimat.text.hier' : 'heimat.text.dort', { projekt: p.name, name: h.heimatName ?? '', mit: h.gegenstelleName ?? '', seit: (h.seit ?? '').slice(0, 16).replace('T', ' ') }))
+    else zeilen.push(t('heimat.text.frei', { projekt: p.name, name: rechner().name }))
+    if (h.wartet) zeilen.push(t('heimat.text.wartet', { name: h.wartet.heimatName, mit: h.wartet.gegenstelleName }))
+    if (!p.kennung) zeilen.push(t('heimat.text.ohneKennung'))
+    return zeilen.join('\n')
   }
 
   // --- Projekt öffnen, Dateien beobachten --------------------------------
 
   oeffnen(pid: string): Projekt {
-    const p = this.projekt(pid)
+    const p = this.projektZumNutzen(pid)
     this.projekte.aendern(pid, { zuletzt: Date.now() })
-    this.projekte.kennungFestschreiben(p)
+    // Ein Werkzeug, dessen Entwicklungs-Heimat anderswo ist (R-74), öffnet hier, ohne in sein .coop/ zu schreiben.
+    if (!this.heimatSperre(p)) this.projekte.kennungFestschreiben(p)
+    // Neue Arbeiten unter einem Werkzeug erscheinen spätestens beim Öffnen.
+    if (p.art === 'werkzeug') this.projekte.arbeitenSuchen()
     this.beobachten(p)
     void this.inhaltAuffrischen(p, INHALT_ALTER)
     return p
@@ -277,6 +644,38 @@ export class Deck extends EventEmitter {
     if (o.meta) this.projekte.metaSetzen(id, o.meta)
     if (o.ordner) this.projekte.ordnerSetzen(id, o.ordner)
     return this.projekt(id)
+  }
+
+  /**
+   * Nimmt ein Projekt aus der Liste (R-82); keine Datei wird angefasst (`Projekte.vergessen`). Laufen Sessions oder
+   * Dienste, die dieses Deck für das Projekt gestartet hat, bleibt es: sie hingen sonst an einem Projekt, das die Leiste
+   * nicht mehr zeigt, und ließen sich dort weder finden noch beenden.
+   */
+  projektVergessen(pid: string): void {
+    const p = this.projekte.get(pid)
+    if (!p) throw new Error(t('fehler.projektUnbekannt'))
+    // Ein Werkzeug nimmt seine Arbeiten mit (R-74): für sie gilt dasselbe.
+    const mit = [p.id, ...(p.art === 'werkzeug' ? this.projekte.arbeitenVon(p.id) : [])]
+    const n = mit.reduce((x, id) => x + this.sitzungen.liste(id).filter((s) => s.zustand !== 'beendet').length, 0)
+    if (n) throw new Error(t(n === 1 ? 'projekt.vergessenSitzung' : 'projekt.vergessenSitzungen', { projekt: p.name, n }))
+    const dienste = [...this.dienstProzesse.keys()].filter((k) => mit.some((id) => k.startsWith(`${id}:`))).map((k) => k.slice(k.indexOf(':') + 1))
+    if (dienste.length) throw new Error(t('projekt.vergessenDienste', { projekt: p.name, liste: dienste.join(', ') }))
+    for (const id of mit) {
+      this.waechter.get(id)?.forEach((w) => w.close())
+      this.waechter.delete(id)
+      clearTimeout(this.inhaltNachZug.get(id))
+      this.inhaltNachZug.delete(id)
+    }
+    this.projekte.vergessen(p.id)
+    this.emit('projekte')
+  }
+
+  /** Zeigt den Ordner des Projekts im Dateimanager (R-82). Nur dieser Rechner: der Ordner liegt hier. */
+  async projektZeigen(pid: string): Promise<void> {
+    const p = this.projekte.get(pid)
+    if (!p) throw new Error(t('fehler.projektUnbekannt'))
+    if (!this.ordnerZeiger) throw new Error(t('kern.ordnerOhneFenster'))
+    await this.ordnerZeiger(p.pfad)
   }
 
   private beobachten(p: Projekt): void {
@@ -622,10 +1021,15 @@ export class Deck extends EventEmitter {
         for (const o of p.ordner) z.push(t('briefing.ordnerZeile', { pfad: o.pfad, rolle: t(`briefing.rolle.${o.rolle}`), beschreibung: o.beschreibung ? ` — ${ein(o.beschreibung)}` : '', fehlt: o.da ? '' : t('briefing.ordnerFehlt') }))
       }
     }
+    // Eine Arbeit eines Werkzeugs (R-74): die Session läuft im Ordner der Arbeit; Claude Code liest die Anweisungen des
+    // Werkzeugs darüber selbst. Das Briefing sagt nur, wohin sie gehört und wo am Werkzeug selbst gearbeitet wird.
+    const werkzeug = p.werkzeug ? this.projekte.get(p.werkzeug.id) : null
+    if (werkzeug) z.push('', t('briefing.arbeit', { werkzeug: kurz(werkzeug.name.replace(/[\s`]+/g, ' ').trim(), 60), pfad: werkzeug.pfad }))
     if (s.zweck) z.push('', t('briefing.zweck', { zweck: s.zweck }))
     z.push('', t('briefing.zusammenarbeit'), '')
     z.push(t('briefing.coop'), '')
     for (const k of ['zeigen', 'hinweis', 'frage', 'bild', 'roadmap', 'artefakt', 'thema', 'ergebnis', 'uebergabe'] as const) z.push(t(`briefing.${k}`))
+    z.push(t('briefing.einstellung', { name: nutzer() }))
     // Nur nennen, was geht: ohne eingeschalteten Zugang gibt es niemanden, der liefert.
     if (this.mobilEinstellung().an) z.push(t('briefing.anfordern', { name: nutzer() }))
     z.push(t(tg.eingerichtet(this.einstellungen.get().telegram) ? 'briefing.meldenTelegram' : 'briefing.melden', { name: nutzer() }))
@@ -643,7 +1047,8 @@ export class Deck extends EventEmitter {
     {
       // Eigene Dienste des Projekts, die sagen, wozu sie taugen oder wo man nachliest: nur bestätigte, wie oben.
       const eins = (s: string | undefined, n: number) => kurz((s ?? '').replace(/[\s`]+/g, ' ').trim(), n)
-      const eigene = this.projekte.datei(p).dienste.filter((d) => !d.gemeinsam && (d.zweck || d.hilfe) && this.projekte.dienstFreigegeben(p, d))
+      // Bei einer Arbeit auch die des Werkzeugs (R-74): mit dessen Bestätigung und Schaltung an diesem Rechner.
+      const eigene = [p, ...(werkzeug ? [werkzeug] : [])].flatMap((q) => this.projekte.datei(q).dienste.filter((d) => !d.gemeinsam && !this.projekte.dienstAus(q, d) && (d.zweck || d.hilfe) && this.projekte.dienstFreigegeben(q, d)))
       if (eigene.length) {
         z.push('', t('briefing.diensteEigen'))
         for (const d of eigene) z.push(t(d.hilfe ? 'briefing.dienstEigenMitHilfe' : 'briefing.dienstEigen', { dienst: eins(d.name, 60), zweck: eins(d.zweck, 200) || '—', adresse: eins(d.url, 120), hilfe: eins(d.hilfe, 160) }))
@@ -784,11 +1189,46 @@ export class Deck extends EventEmitter {
 
   // --- Fragen, Hinweise, Eingang (CP) ------------------------------------
 
-  frageBeantworten(pid: string, fid: string, antwort: { option?: string; text?: string }): void {
+  /**
+   * Antwort auf eine Frage. `woher` ist `deck`, wenn der Mensch im Fenster des Decks geantwortet hat; nur dort
+   * wird eine heikle Einstellung bestätigt (R-71). Der Zugang fürs Handy reicht dafür nicht: sein Schlüssel steht
+   * in den Einstellungen, die eine Session mit ihrer Shell lesen könnte. Ebenso wenig ein anderer Rechner über die
+   * Fernverbindung (`fern`, R-62): dort sitzt vielleicht nicht der Mensch, der diesen Rechner verantwortet, und eine
+   * Session dort könnte den Weg nutzen. Ohne Vorgabe, damit jeder neue Weg zu dieser Methode sagen muss, wer er ist.
+   */
+  frageBeantworten(pid: string, fid: string, antwort: { option?: string; text?: string }, woher: 'deck' | 'handy' | 'fern'): void {
     const p = this.projekt(pid)
+    const key = `${p.id}:${fid}`
+    const offen = this.einstellungOffen.get(key)
+    const vorher = pk.fragen(p.pfad).find((x) => x.id === fid)
+    if (offen || vorher?.einstellung) {
+      if (woher !== 'deck') throw new Error(t('einst.nurAmDeck'))
+      // Schon beantwortet oder gerade dabei: ein zweiter Klick ändert nichts.
+      if (this.einstellungLaeuft.has(key) || (!offen && vorher?.antwort)) return
+      this.einstellungLaeuft.add(key)
+      this.einstellungOffen.delete(key)
+      void this.einstellungBestaetigen(p, fid, offen, antwort).finally(() => this.einstellungLaeuft.delete(key))
+      return
+    }
     const f = pk.frageBeantworten(p.pfad, fid, antwort)
     const s = this.sitzungen.get(f.von)
     if (s && s.zustand !== 'beendet' && !f.wartend) this.sitzungen.zustellen(s.id, pk.antwortAlsText(f), `fr:${f.id}`)
+    this.emit('eingang')
+  }
+
+  /** Der Mensch hat im Deck geantwortet: bei „Übernehmen“ setzen, was im Speicher wartet, und der Session sagen, was daraus wurde. */
+  private async einstellungBestaetigen(p: Projekt, fid: string, offen: einst.Ausstehend | undefined, antwort: { option?: string; text?: string }): Promise<void> {
+    let ergebnis: string
+    if (!offen) ergebnis = t('einst.abgelaufen')
+    else if (antwort.option !== 'ja') ergebnis = t('einst.abgelehnt')
+    else {
+      try { ergebnis = await einst.anwenden(this, offen) } catch (e) { ergebnis = t('einst.fehlerBeim', { text: (e as Error).message }) }
+    }
+    const f = pk.frageBeantworten(p.pfad, fid, { option: antwort.option, text: [antwort.text?.trim(), ergebnis].filter(Boolean).join(' ') })
+    // Wer die Antwort bekommt und was über der Antwort steht, kommt aus dem Speicher: die Datei kann eine Session umschreiben.
+    const s = this.sitzungen.get(offen ? offen.sitzung ?? '' : f.von)
+    const gezeigt = offen ? { ...f, ...einst.frageText(offen, s?.titel ?? offen.von), wartend: offen.wartend } : f
+    if (s && s.zustand !== 'beendet' && !gezeigt.wartend) this.sitzungen.zustellen(s.id, pk.antwortAlsText(gezeigt), `fr:${f.id}`)
     this.emit('eingang')
   }
 
@@ -827,9 +1267,11 @@ export class Deck extends EventEmitter {
   private fragenImGespraechGeklaert(s: Sitzung): void {
     if (Date.now() - (this.zugestellt.get(s.id) ?? 0) < 5000) return
     const p = this.projekte.get(s.projektId)
-    if (!p?.hatCoop) return
+    if (!p?.hatCoop || this.heimatSperre(p)) return
     let geaendert = false
     for (const f of pk.fragen(p.pfad)) {
+      // Eine heikle Einstellung klärt sich nicht im Gespräch: sie gilt erst mit dem Klick im Deck.
+      if (this.einstellungOffen.has(`${p.id}:${f.id}`) || f.einstellung) continue
       if (f.von === s.id && !f.antwort && !f.erledigt && Date.now() - Date.parse(f.zeit) > 1500) geaendert = !!pk.frageErledigen(p.pfad, f.id, 'session') || geaendert
     }
     if (geaendert) this.emit('eingang')
@@ -837,7 +1279,9 @@ export class Deck extends EventEmitter {
 
   /** Vom Menschen im Eingang abgeräumt. */
   frageAbraeumen(pid: string, fid: string): void {
-    pk.frageErledigen(this.projekt(pid).pfad, fid, 'mensch')
+    const p = this.projekt(pid)
+    this.einstellungOffen.delete(`${p.id}:${fid}`)
+    pk.frageErledigen(p.pfad, fid, 'mensch')
     this.emit('eingang')
   }
 
@@ -863,7 +1307,7 @@ export class Deck extends EventEmitter {
    * Meldung einer Session an den Menschen. Mit eingerichtetem Bot geht sie über Telegram, sonst
    * als Mitteilung des Systems. Liefert, wohin sie ging.
    */
-  async melden(p: Projekt, s: Sitzung | undefined, text: string): Promise<{ weg: 'telegram' | 'mitteilung'; fehler?: string }> {
+  async melden(p: Projekt, s: Sitzung | undefined, text: string): Promise<{ weg: 'telegram' | 'mitteilung'; fehler?: string; gezeigt?: boolean }> {
     const wer = s?.id ?? `extern:${p.id}`
     const jetzt = Date.now()
     const zeiten = (this.gemeldet.get(wer) ?? []).filter((z) => jetzt - z < 3600000)
@@ -876,11 +1320,14 @@ export class Deck extends EventEmitter {
     if (tg.eingerichtet(e)) {
       const fehler = this.telegramGrund(await tg.senden(e, `${kopf}\n${kurz(text.trim(), tg.TELEGRAM_LAENGE)}`))
       if (!fehler) return { weg: 'telegram' }
-      this.emit('melden', kopf, text)
-      return { weg: 'mitteilung', fehler }
+      return { weg: 'mitteilung', fehler, gezeigt: await this.mitteilen(`Coop Deck — ${kopf}`, text) }
     }
-    this.emit('melden', kopf, text)
-    return { weg: 'mitteilung' }
+    return { weg: 'mitteilung', gezeigt: await this.mitteilen(`Coop Deck — ${kopf}`, text) }
+  }
+
+  /** Mitteilung am Rechner, so weit es eine gibt. Scheitert nie. */
+  async mitteilen(titel: string, text: string): Promise<boolean> {
+    try { return (await this.mitteiler?.(titel, text)) ?? false } catch { return false }
   }
 
   /** Probenachricht aus den Einstellungen. */
@@ -1052,20 +1499,33 @@ export class Deck extends EventEmitter {
 
   eingang(): EingangPosten[] {
     const out: EingangPosten[] = []
+    // Fragen zur Heimat (R-63) stehen nur im Speicher; beantworten lassen sie sich nur im Fenster dieses Decks.
+    for (const f of this.heimat.fragen.values()) {
+      const text = f.art === 'fern'
+        ? t('heimat.frage.fern', { von: this.heimatWeg?.name(f.gegenstelle) ?? (f.vonName ? t('heimat.nennt', { name: f.vonName, kennung: f.gegenstelle.slice(0, 8) }) : f.gegenstelle.slice(0, 8)), name: f.heimat === this.ich() ? t('heimat.dieserRechner', { name: rechner().name }) : f.heimat === f.gegenstelle && !this.heimatWeg?.name(f.heimat) && f.vonName ? `„${f.vonName}“` : this.rechnerName(f.heimat) })
+        : t('heimat.frage.befehl', { von: f.befehl?.sitzung ? this.sitzungen.get(f.befehl.sitzung)?.titel ?? f.befehl.von : f.befehl?.von === 'extern' ? t('heimat.vonTerminal') : f.befehl?.von ?? '', ziel: f.befehl?.ziel === 'hier' ? t('heimat.dieserRechner', { name: rechner().name }) : f.befehl?.ziel ?? '' })
+      out.push({ art: 'heimat', projektId: f.befehl?.pid ?? this.projektMitKennung(f.projekt)?.id ?? '', projekt: f.name, kennung: f.id, titel: t('heimat.frage.titel', { projekt: f.name }), text, zeit: f.zeit })
+    }
     for (const p of this.projekte.liste()) {
+      // Ein Projekt, dessen Heimat anderswo ist, meldet seine Heimat; die Kopie hier zeigt nichts davon (R-63).
+      // Ein Werkzeug (R-74) meldet hier nur, dass ein Dienst auf Bestätigung wartet: benutzt wird es an jedem Rechner.
+      if (this.heimatSperre(p)) {
+        if (!this.nutzSperre(p) && p.hatCoop) out.push(...this.dienstPosten(p))
+        continue
+      }
       for (const s of this.sitzungen.liste(p.id)) {
         if (s.achtung) out.push({ art: 'sitzung', projektId: p.id, projekt: p.name, kennung: s.id, sitzung: s.id, titel: s.titel, text: t(s.achtung === 'fertig' ? 'eingang.fertig' : 'eingang.wartet'), zeit: new Date(s.aktiv).toISOString() })
         const n = this.sitzungen.schlangenlaenge(s.id)
         if (n) out.push({ art: 'schlange', projektId: p.id, projekt: p.name, kennung: `q:${s.id}`, sitzung: s.id, titel: s.titel, text: t(n === 1 ? 'eingang.schlange.eins' : 'eingang.schlange.viele', { n }), zeit: new Date().toISOString() })
       }
       if (!p.hatCoop) continue
-      for (const f of pk.fragen(p.pfad)) {
-        if (!f.antwort && !f.erledigt) out.push({ art: 'frage', projektId: p.id, projekt: p.name, kennung: f.id, titel: f.titel, text: f.text, zeit: f.zeit, frage: f, sitzung: f.von })
+      for (const f0 of pk.fragen(p.pfad)) {
+        if (f0.antwort || f0.erledigt) continue
+        // Eine Frage nach einer Einstellung zeigt, was im Speicher wartet, nicht was in der Datei steht: die kann eine Session ändern.
+        const f = this.einstellungsFrage(p, f0)
+        out.push({ art: 'frage', projektId: p.id, projekt: p.name, kennung: f.id, titel: f.titel, text: f.text, zeit: f.zeit, frage: f, sitzung: f.von })
       }
-      // Ein Dienst, den das Projekt allen anbieten will, wartet auf die Bestätigung: sonst sucht man den Knopf dafür.
-      for (const d of this.projekte.datei(p).dienste) {
-        if (d.gemeinsam && !this.projekte.dienstFreigegeben(p, d)) out.push({ art: 'dienst', projektId: p.id, projekt: p.name, kennung: `dienst:${d.name}`, titel: kurz(d.name.replace(/\s+/g, ' '), 60), text: t('eingang.dienst'), zeit: new Date().toISOString() })
-      }
+      out.push(...this.dienstPosten(p))
       for (const a of pk.anfragen(p.pfad)) {
         if (a.status === 'offen' && a.von !== 'handy') out.push({ art: 'anfrage', projektId: p.id, projekt: p.name, kennung: a.id, titel: a.titel, text: t('eingang.anfrage', { adresse: this.mobilAdresse() }), zeit: a.zeit, sitzung: a.von })
         // Geliefert, aber von niemandem abgeholt: keine Session lief. Die Frist des wartenden Befehls zählt noch nicht dazu.
@@ -1076,6 +1536,21 @@ export class Deck extends EventEmitter {
       }
     }
     return out.sort((a, b) => b.zeit.localeCompare(a.zeit))
+  }
+
+  /** Ein Dienst, den das Projekt allen anbieten will, wartet auf die Bestätigung: sonst sucht man den Knopf dafür. */
+  private dienstPosten(p: Projekt): EingangPosten[] {
+    return this.projekte.datei(p).dienste
+      .filter((d) => d.gemeinsam && !this.projekte.dienstAus(p, d) && !this.projekte.dienstFreigegeben(p, d))
+      .map((d) => ({ art: 'dienst' as const, projektId: p.id, projekt: p.name, kennung: `dienst:${d.name}`, titel: kurz(d.name.replace(/\s+/g, ' '), 60), text: t('eingang.dienst'), zeit: new Date().toISOString() }))
+  }
+
+  /** Titel, Text und Optionen einer Frage nach Einstellungen aus dem Speicher des Decks; andere Fragen bleiben, wie sie sind. */
+  einstellungsFrage(p: Projekt, f: pk.Frage): pk.Frage {
+    const a = this.einstellungOffen.get(`${p.id}:${f.id}`)
+    if (a) return { ...f, ...einst.frageText(a, this.sitzungen.get(a.sitzung ?? '')?.titel ?? a.von), einstellung: true }
+    if (f.einstellung) return { ...f, titel: t('einst.frageAlt'), text: t('einst.abgelaufen'), optionen: [] }
+    return f
   }
 
   // --- Suche (QL-09, UI-05) ----------------------------------------------
@@ -1097,6 +1572,7 @@ export class Deck extends EventEmitter {
       funde.push({ t: { ...t, text: t.text ? kurz(t.text.replace(/\s+/g, ' '), 140) : undefined }, rang: (imTitel ? 0 : 2) + (t.projektId === hier ? 0 : 1) })
     }
     for (const p of this.projekte.liste()) {
+      if (this.heimatSperre(p)) continue
       pruefe({ art: 'projekt', projektId: p.id, projekt: p.name, kennung: p.id, titel: p.name, text: p.pfad })
       for (const s of this.sitzungen.liste(p.id)) {
         pruefe({ art: 'sitzung', projektId: p.id, projekt: p.name, kennung: s.id, titel: s.titel, text: [s.zweck, s.ergebnis, s.roadmap?.punkt].filter(Boolean).join(' — ') })
@@ -1121,69 +1597,236 @@ export class Deck extends EventEmitter {
 
   // --- Dienste (PS-11, SI-07) --------------------------------------------
 
+  /** Dienste, die dieser Kern gestartet hat und die mit ihm enden (Projekt und Name). */
+  eigeneDienste(): string[] {
+    return [...this.dienstProzesse.keys()].map((k) => { const [pid, ...name] = k.split(':'); return `${name.join(':')} (${this.projekte.get(pid)?.name ?? pid})` })
+  }
+
   async dienste(pid: string): Promise<DienstZustand[]> {
-    const p = this.projekt(pid)
+    const p = this.projektZumNutzen(pid)
     const ds = this.projekte.datei(p).dienste
-    return Promise.all(ds.map(async (d) => ({
-      name: d.name, url: d.url, start: d.start, gemeinsam: !!d.gemeinsam, zweck: d.zweck ?? '', hilfe: d.hilfe ?? '', kennung: this.projekte.dienstKennung(p, d),
-      laeuft: await erreichbar(d.url),
-      freigegeben: this.projekte.dienstFreigegeben(p, d),
-      vonUns: this.dienstProzesse.has(`${p.id}:${d.name}`),
-    })))
+    return Promise.all(ds.map(async (d): Promise<DienstZustand> => {
+      const key = `${p.id}:${d.name}`
+      const laeuft = await erreichbar(d.url)
+      const freigegeben = this.projekte.dienstFreigegeben(p, d)
+      const vonUns = this.dienstProzesse.has(key)
+      const fehler = this.dienstFehler.get(key)
+      // Aus gilt je Rechner (R-74): die Schaltung hier, sonst `aus` der Projektdatei als Vorgabe.
+      const aus = this.projekte.dienstAus(p, d)
+      const zustand: DienstZustand['zustand'] = laeuft ? 'laeuft' : vonUns ? 'startet' : aus ? 'aus' : fehler ? 'fehler' : freigegeben ? 'steht' : 'unbestaetigt'
+      return {
+        name: d.name, url: d.url, start: d.start, gemeinsam: !!d.gemeinsam, zweck: d.zweck ?? '', hilfe: d.hilfe ?? '', kennung: this.projekte.dienstKennung(p, d),
+        laeuft, freigegeben, vonUns, aus, zustand, ...(fehler && zustand === 'fehler' ? { fehler } : {}),
+      }
+    }))
   }
 
   /**
    * Dienste, die allen Projekten offenstehen: von einem Projekt als gemeinsam hinterlegt und vom Menschen bestätigt.
    * Ohne Bestätigung nennt kein Briefing sie: was ein Projekt über sich schreibt, ist fremder Inhalt (V10).
+   * Ein deaktivierter Dienst (R-80) fehlt hier.
    */
   gemeinsameDienste(): { projekt: Projekt; dienst: Dienst }[] {
     const aus: { projekt: Projekt; dienst: Dienst }[] = []
     for (const p of this.projekte.liste()) {
-      if (!p.hatCoop) continue
-      for (const d of this.projekte.datei(p).dienste) if (d.gemeinsam && this.projekte.dienstFreigegeben(p, d)) aus.push({ projekt: p, dienst: d })
+      // Ein Werkzeug bietet seine Dienste an jedem Rechner an (R-74), sonst nur die Heimat des Projekts.
+      if (!p.hatCoop || this.nutzSperre(p)) continue
+      for (const d of this.projekte.datei(p).dienste) if (d.gemeinsam && !this.projekte.dienstAus(p, d) && this.projekte.dienstFreigegeben(p, d)) aus.push({ projekt: p, dienst: d })
     }
     return aus
   }
 
-  dienstSpeichern(pid: string, d: Dienst): void {
+  /**
+   * Hinterlegt einen Dienst oder ändert ihn. Mit `alt` wird der Dienst dieses Namens geändert (auch umbenannt) und
+   * behält seinen Platz und seinen Schalter `aus`; ohne ersetzt ein gleichnamiger den bisherigen, wie vor R-80.
+   */
+  dienstSpeichern(pid: string, d: Dienst, alt?: string): void {
     const p = this.projekt(pid)
     const datei = this.projekte.datei(p)
     const zeile = (s: string | undefined, n: number) => kurz((s ?? '').replace(/\s+/g, ' ').trim(), n) || undefined
+    const bisher = datei.dienste.findIndex((x) => x.name === (alt ?? d.name))
+    if (alt !== undefined && bisher < 0) throw new Error(t('dienst.fehlt', { name: kurz(alt, 60) }))
+    if (alt !== undefined && alt !== d.name && datei.dienste.some((x) => x.name === d.name)) throw new Error(t('dienst.nameVergeben', { name: kurz(d.name, 60) }))
     // Zweck und Hilfe-Adresse stehen im Briefing: bei einem gemeinsamen Dienst in jedem, sonst nur in dem des eigenen Projekts.
     const zweck = zeile(d.zweck, 200)
     const hilfe = /^https?:\/\/\S+$/.test(d.hilfe?.trim() ?? '') ? d.hilfe!.trim() : undefined
-    d = { name: d.name, start: d.start, url: d.url, ...(d.gemeinsam ? { gemeinsam: true } : {}), ...(zweck ? { zweck } : {}), ...(hilfe ? { hilfe } : {}) }
-    datei.dienste = [...datei.dienste.filter((x) => x.name !== d.name), d]
+    const aus = bisher >= 0 && datei.dienste[bisher].aus
+    d = { name: d.name, start: d.start, url: d.url, ...(d.gemeinsam ? { gemeinsam: true } : {}), ...(zweck ? { zweck } : {}), ...(hilfe ? { hilfe } : {}), ...(aus ? { aus: true } : {}) }
+    if (bisher >= 0) datei.dienste = datei.dienste.map((x, i) => (i === bisher ? d : x)).filter((x, i) => i === bisher || x.name !== d.name)
+    else datei.dienste = [...datei.dienste, d]
     this.projekte.dateiSchreiben(p, datei)
+    // Ein umbenannter Dienst behält seinen Prozess und seine Ausgabe.
+    if (alt !== undefined && alt !== d.name) {
+      const [vorher, nachher] = [`${p.id}:${alt}`, `${p.id}:${d.name}`]
+      const proc = this.dienstProzesse.get(vorher)
+      if (proc) { this.dienstProzesse.delete(vorher); this.dienstProzesse.set(nachher, proc) }
+      this.dienstFehler.delete(vorher)
+      try { fs.renameSync(this.dienstLog(p, alt), this.dienstLog(p, d.name)) } catch { /* keine Ausgabe */ }
+      if (this.projekte.dienstSchaltung(p, alt)) this.projekte.dienstSchalten(p, alt, null, d.name)
+    }
     this.emit('eingang')
+    this.emit('dienste', p.id)
+  }
+
+  /** Wohin die Ausgabe eines Dienstes geht: in den Zustandsordner, nicht ins Projekt. */
+  private dienstLog(p: Projekt, name: string): string {
+    return path.join(RUNS, 'dienste', `${p.id}-${name.replace(/[^a-z0-9]+/gi, '-')}.log`)
+  }
+
+  private dienstFinden(p: Projekt, name: string): Dienst {
+    const d = this.projekte.datei(p).dienste.find((x) => x.name === name)
+    if (!d) throw new Error(t('dienst.fehlt', { name: kurz(String(name), 60) }))
+    return d
   }
 
   /**
    * Startet einen Dienst. Mit `freigeben` bestätigt der Mensch ihn dabei; `gesehen` ist die Kennung dessen,
    * was ihm gezeigt wurde. Hat das Projekt die Angaben inzwischen geändert, gilt die Bestätigung nicht.
+   * Ein deaktivierter Dienst startet nicht (R-80).
    */
   async dienstStarten(pid: string, name: string, freigeben = false, gesehen?: string): Promise<DienstZustand[]> {
-    const p = this.projekt(pid)
-    const d = this.projekte.datei(p).dienste.find((x) => x.name === name)
-    if (!d) throw new Error(t('dienst.fehlt', { name }))
+    const p = this.projektZumNutzen(pid)
+    const d = this.dienstBereit(p, name, freigeben, gesehen)
+    if (!(await erreichbar(d.url)) && d.start.trim()) {
+      const log = this.dienstLog(p, d.name)
+      ensureDir(path.dirname(log))
+      const out = fs.openSync(log, 'a')
+      // Eine eigene Prozessgruppe: Stoppen trifft dann auch, was der Befehl unter der Shell startet (R-80).
+      const gruppe = process.platform !== 'win32'
+      const proc = spawn(anmeldeShell(process.platform, process.env), ['-lc', d.start], { cwd: p.pfad, env: { ...process.env, PATH: enhancedPath() }, stdio: ['ignore', out, out], detached: gruppe })
+      fs.closeSync(out)
+      const key = `${p.id}:${d.name}`
+      this.dienstFehler.delete(key)
+      this.dienstProzesse.set(key, proc)
+      let beendet = false
+      proc.on('exit', (code, signal) => {
+        beendet = true
+        // Unter dem Namen, den er jetzt trägt: umbenannt bleibt er derselbe Prozess.
+        const k = [...this.dienstProzesse].find(([, v]) => v === proc)?.[0] ?? key
+        this.dienstProzesse.delete(k)
+        if (!this.dienstGestoppt.delete(proc)) this.dienstFehler.set(k, signal ? t('dienst.endeSignal', { signal }) : t('dienst.endeCode', { code: code ?? '?' }))
+        this.emit('dienste', p.id)
+      })
+      proc.on('error', () => undefined)
+      for (let i = 0; i < 40 && !beendet && !(await erreichbar(d.url)); i++) await new Promise((r) => setTimeout(r, 250))
+    }
+    this.emit('dienste', p.id)
+    return this.dienste(pid)
+  }
+
+  /** Der Dienst, wenn er starten darf: hinterlegt, nicht deaktiviert, bestätigt (mit `freigeben` jetzt). */
+  private dienstBereit(p: Projekt, name: string, freigeben: boolean, gesehen?: string): Dienst {
+    const d = this.dienstFinden(p, name)
+    if (this.projekte.dienstAus(p, d)) throw new Error(t('dienst.aus', { name: kurz(name, 60) }))
     if (freigeben) {
       if (gesehen !== this.projekte.dienstKennung(p, d)) throw new Error(t('dienst.geaendert', { name: kurz(name, 60) }))
       this.projekte.dienstFreigeben(p, d)
       this.emit('eingang')
     }
     if (!this.projekte.dienstFreigegeben(p, d)) throw new Error(t('dienst.unbestaetigt'))
-    if (!(await erreichbar(d.url)) && d.start.trim()) {
-      const log = path.join(RUNS, 'dienste', `${p.id}-${d.name.replace(/[^a-z0-9]+/gi, '-')}.log`)
-      ensureDir(path.dirname(log))
-      const out = fs.openSync(log, 'a')
-      const proc = spawn(anmeldeShell(process.platform, process.env), ['-lc', d.start], { cwd: p.pfad, env: { ...process.env, PATH: enhancedPath() }, stdio: ['ignore', out, out] })
-      const key = `${p.id}:${d.name}`
-      this.dienstProzesse.set(key, proc)
-      proc.on('exit', () => { this.dienstProzesse.delete(key); this.emit('dienste', p.id) })
-      for (let i = 0; i < 40 && !(await erreichbar(d.url)); i++) await new Promise((r) => setTimeout(r, 250))
-    }
+    return d
+  }
+
+  /**
+   * Hält einen Dienst an, den dieses Deck gestartet hat, samt allem, was sein Befehl startete (Prozessgruppe).
+   * Einen, den jemand anderes startete, hält es nicht an: es weiß nicht, wem er gehört.
+   */
+  async dienstStoppen(pid: string, name: string): Promise<DienstZustand[]> {
+    const p = this.projektZumNutzen(pid)
+    const d = this.dienstFinden(p, name)
+    await this.dienstAnhalten(p, d, true)
     this.emit('dienste', p.id)
     return this.dienste(pid)
+  }
+
+  /** Anhalten und wieder starten; ein geänderter Befehl braucht wie beim Start eine neue Bestätigung (`freigeben`, `gesehen`). */
+  async dienstNeustarten(pid: string, name: string, freigeben = false, gesehen?: string): Promise<DienstZustand[]> {
+    const p = this.projektZumNutzen(pid)
+    const vorab = this.dienstFinden(p, name)
+    if (!this.dienstProzesse.has(`${p.id}:${vorab.name}`) && (await erreichbar(vorab.url))) throw new Error(t('dienst.nichtVonUns', { name: kurz(vorab.name, 60) }))
+    const d = this.dienstBereit(p, name, freigeben, gesehen)
+    await this.dienstAnhalten(p, d, true)
+    return this.dienstStarten(pid, name)
+  }
+
+  /**
+   * Deaktivieren (`an` falsch) hält einen laufenden Dienst des Decks auch an; Aktivieren startet nichts.
+   * Gilt an diesem Rechner (R-74): geschrieben wird der Zustand hier, nie die Projektdatei. So läuft die Druckschlange
+   * am Rechner mit dem Drucker und bleibt am anderen aus, und ein Werkzeug lässt sich auch dort schalten, wo seine
+   * Entwicklungs-Heimat nicht ist. Ein `aus` aus einer älteren Projektdatei bleibt dort stehen und gilt weiter als
+   * Vorgabe für Rechner, die nicht selbst geschaltet haben.
+   */
+  async dienstAktiv(pid: string, name: string, an: boolean): Promise<DienstZustand[]> {
+    const p = this.projektZumNutzen(pid)
+    const d = this.dienstFinden(p, name)
+    this.projekte.dienstSchalten(p, d.name, an)
+    if (!an) { await this.dienstAnhalten(p, d, false); this.dienstFehler.delete(`${p.id}:${d.name}`) }
+    this.emit('eingang')
+    this.emit('dienste', p.id)
+    return this.dienste(pid)
+  }
+
+  /** Entfernt einen Dienst aus dem Projekt: hält ihn an, vergisst seine Bestätigung und seine Ausgabe. */
+  async dienstEntfernen(pid: string, name: string): Promise<DienstZustand[]> {
+    const p = this.projekt(pid)
+    const d = this.dienstFinden(p, name)
+    await this.dienstAnhalten(p, d, false)
+    const datei = this.projekte.datei(p)
+    datei.dienste = datei.dienste.filter((x) => x.name !== d.name)
+    this.projekte.dateiSchreiben(p, datei)
+    this.projekte.dienstFreigabeVergessen(p, d, datei.dienste)
+    // Entfernen gilt für alle (aus der Projektdatei); die Schaltung hier hängt an nichts mehr.
+    if (this.projekte.dienstSchaltung(p, d.name)) this.projekte.dienstSchalten(p, d.name, null)
+    this.dienstFehler.delete(`${p.id}:${d.name}`)
+    try { fs.unlinkSync(this.dienstLog(p, d.name)) } catch { /* keine Ausgabe */ }
+    this.emit('eingang')
+    this.emit('dienste', p.id)
+    return this.dienste(pid)
+  }
+
+  /**
+   * Das Ende der Ausgabe eines Dienstes, wie sein Befehl sie schrieb, als reiner Text: ohne Farbcodes und Steuerzeichen.
+   * Der Inhalt kommt aus dem Projekt (V10) und wird nur angezeigt.
+   */
+  async dienstAusgabe(pid: string, name: string): Promise<{ text: string; zeit: string | null; gekuerzt: boolean }> {
+    const p = this.projektZumNutzen(pid)
+    const d = this.dienstFinden(p, name)
+    const datei = this.dienstLog(p, d.name)
+    let fd: number
+    try { fd = fs.openSync(datei, 'r') } catch { return { text: '', zeit: null, gekuerzt: false } }
+    try {
+      const st = fs.fstatSync(fd)
+      const n = Math.min(st.size, DIENST_AUSGABE_BYTES)
+      const buf = Buffer.alloc(n)
+      fs.readSync(fd, buf, 0, n, st.size - n)
+      let zeilen = reinerText(buf.toString('utf-8')).split('\n')
+      // Abgeschnitten: die erste Zeile ist nur ein Rest.
+      let gekuerzt = st.size > n
+      if (gekuerzt) zeilen = zeilen.slice(1)
+      if (zeilen.length > DIENST_AUSGABE_ZEILEN) { zeilen = zeilen.slice(-DIENST_AUSGABE_ZEILEN); gekuerzt = true }
+      return { text: zeilen.join('\n'), zeit: st.mtime.toISOString(), gekuerzt }
+    } finally { fs.closeSync(fd) }
+  }
+
+  /**
+   * Hält den Prozess eines Dienstes an, wenn dieses Deck ihn gestartet hat: erst freundlich, nach einer Frist hart,
+   * jeweils die ganze Gruppe. `streng`: einen laufenden Dienst, den jemand anderes startete, meldet es als Fehler.
+   */
+  private async dienstAnhalten(p: Projekt, d: Dienst, streng: boolean): Promise<void> {
+    const key = `${p.id}:${d.name}`
+    const proc = this.dienstProzesse.get(key)
+    if (!proc) {
+      if (streng && (await erreichbar(d.url))) throw new Error(t('dienst.nichtVonUns', { name: kurz(d.name, 60) }))
+      return
+    }
+    this.dienstGestoppt.add(proc)
+    this.dienstFehler.delete(key)
+    const ende = new Promise<void>((ja) => { if (proc.exitCode !== null || proc.signalCode !== null) ja(); else proc.once('exit', () => ja()) })
+    const frist = (ms: number) => Promise.race([ende.then(() => true), new Promise<boolean>((ja) => setTimeout(() => ja(false), ms))])
+    prozessSignal(proc, 'SIGTERM')
+    if (!(await frist(DIENST_FRIST_MS))) { prozessSignal(proc, 'SIGKILL'); await frist(1000) }
+    // Andere Prozesse der Gruppe können den Port noch kurz halten.
+    for (let i = 0; i < 20 && (await erreichbar(d.url)); i++) await new Promise((r) => setTimeout(r, 100))
   }
 
   // --- Befehle der Kommandozeile (CP-09, AG-03) --------------------------
@@ -1202,6 +1845,8 @@ export class Deck extends EventEmitter {
     const ok = (aus: string) => ({ code: 0, aus })
     if (!was || was === 'hilfe' || was === 'help') return ok(t('befehl.hilfe'))
 
+    // Für `coop kern status`: Lage des Kernprozesses als JSON, ohne Projekt.
+    if (was === '_kern') return ok(JSON.stringify(this.kernInfo?.() ?? {}))
     const s = kontext.sitzung ? this.sitzungen.get(kontext.sitzung) : undefined
     if (was === '_ereignis') {
       let antwort = ''
@@ -1219,9 +1864,16 @@ export class Deck extends EventEmitter {
       }
       return ok(antwort)
     }
-    const p = s ? this.projekte.get(s.projektId) : kontext.projektPfad ? this.projekte.hinzufuegen(kontext.projektPfad) : null
+    // `coop` aus einem Ordner nimmt ihn von selbst auf, aber nicht, wenn der Mensch ihn aus der Liste genommen hat (R-82).
+    const p = s ? this.projekte.get(s.projektId) : kontext.projektPfad ? this.projekte.hinzufuegen(kontext.projektPfad, { vonSelbst: true }) : null
+    if (!p && !s && kontext.projektPfad && this.projekte.vergessenIst(kontext.projektPfad)) throw new Error(t('befehl.projektVergessen'))
     if (!p) throw new Error(t('befehl.keinProjekt'))
     const von = s?.id ?? 'extern'
+    // Liegt die Heimat anderswo (R-63), schreibt `coop` hier nichts und reicht nichts weiter: es sagt, wo sie ist.
+    // Nur die Heimat selbst lässt sich hier ansehen und (mit Klick im Deck) festlegen.
+    // Ein Werkzeug, dessen Entwicklungs-Heimat anderswo ist (R-74), lässt hier seine Dienste benutzen: coop dienst.
+    const sperre = this.heimatSperre(p)
+    if (sperre && !(was === 'projekt' && rest[0] === 'heimat') && !(was === 'dienst' && !this.nutzSperre(p))) return { code: 1, aus: `${sperre}\n${t('heimat.befehlHinweis')}` }
 
     switch (was) {
       case 'artefakt': {
@@ -1268,6 +1920,7 @@ export class Deck extends EventEmitter {
           const f = pk.fragen(p.pfad).find((x) => x.id === rest[1])
           if (!f) throw new Error(t('frage.fehlt', { id: rest[1] }))
           pk.frageErledigen(p.pfad, f.id, 'zurueckgezogen')
+          this.einstellungOffen.delete(`${p.id}:${f.id}`)
           this.emit('eingang')
           return ok(t('befehl.frageZurueck', { id: f.id }))
         }
@@ -1280,6 +1933,23 @@ export class Deck extends EventEmitter {
         this.emit('frage', p.id, frage)
         this.emit('eingang')
         return { code: 0, aus: t(flag('warten') !== undefined ? 'befehl.frageWartet' : 'befehl.frageGestellt', { id: frage.id }), warteAuf: flag('warten') !== undefined ? datei : undefined }
+      }
+      case 'einstellung':
+        return this.einstellungBefehl(p, s, von, rest, flag)
+      case 'projekt': {
+        if (rest[0] !== 'heimat') throw new Error(t('heimat.aufruf'))
+        const ziel = rest[1]
+        if (!ziel) return ok(this.heimatText(p))
+        const mit = flag('mit')
+        if ((ziel !== 'hier' && !NAME_MUSTER.test(ziel)) || (mit !== undefined && !NAME_MUSTER.test(mit))) throw new Error(t('heimat.aufruf'))
+        if (ziel !== 'hier' && !p.kennung) throw new Error(t('heimat.ohneKennungDort', { projekt: p.name }))
+        if (ziel !== 'hier' && this.sitzungen.liste(p.id).some((x) => x.zustand !== 'beendet')) throw new Error(t('heimat.sitzungenLaufen', { projekt: p.name }))
+        // Heikel: Die Heimat bestimmt, welcher Kern schreibt. Sie gilt erst mit dem Klick im Fenster, und die Frage steht
+        // nur im Speicher, nie unter `.coop/`: auch am Rechner, an dem das Projekt gerade gesperrt ist.
+        const f = this.heimat.frageNeu({ art: 'befehl', projekt: p.kennung ?? '', name: p.name, heimat: '', gegenstelle: '', befehl: { ziel, mit, sitzung: s?.id, von, pid: p.id } })
+        this.emit('eingang')
+        void this.mitteilen(t('nachricht.frage'), t('heimat.frage.titel', { projekt: p.name }))
+        return ok(t('heimat.wartetAufKlick', { id: f.id }))
       }
       case 'design': {
         if (rest[0] && rest[0] !== 'liste') throw new Error(t('design.aufruf'))
@@ -1301,7 +1971,10 @@ export class Deck extends EventEmitter {
       }
       case 'dienst': {
         const eigene = this.projekte.datei(p).dienste.map((d) => ({ projekt: p, dienst: d }))
-        const alle = [...eigene, ...this.gemeinsameDienste().filter((g) => g.projekt.id !== p.id)]
+        // Eine Arbeit nutzt die Dienste ihres Werkzeugs (R-74), an diesem Rechner gestartet.
+        const w = p.werkzeug ? this.projekte.get(p.werkzeug.id) : null
+        const ausWerkzeug = w ? this.projekte.datei(w).dienste.map((d) => ({ projekt: w, dienst: d })) : []
+        const alle = [...eigene, ...ausWerkzeug, ...this.gemeinsameDienste().filter((g) => g.projekt.id !== p.id && g.projekt.id !== w?.id)]
         if (rest[0] === 'starte' && rest[1]) {
           const g = alle.find((x) => x.dienst.name === rest[1])
           if (!g) throw new Error(t('dienst.fehlt', { name: rest[1] }))
@@ -1312,7 +1985,7 @@ export class Deck extends EventEmitter {
         if (!alle.length) return ok(t('befehl.keineDienste'))
         // Dieselbe Kürzung wie im Briefing: einzeilig, begrenzt, ohne Auszeichnung.
         const eins = (s: string | undefined, n: number) => kurz((s ?? '').replace(/[\s`]+/g, ' ').trim(), n)
-        const zeilen = await Promise.all(alle.map(async (g) => `${eins(g.dienst.name, 60)}\t${(await erreichbar(g.dienst.url)) ? t('befehl.dienst.laeuft') : this.projekte.dienstFreigegeben(g.projekt, g.dienst) ? t('befehl.dienst.steht') : t('befehl.dienst.unbestaetigt')}\t${eins(g.dienst.url, 120)}\t${eins(g.dienst.hilfe, 160)}\t${eins(g.projekt.name, 60)}\t${eins(g.dienst.zweck, 200)}`))
+        const zeilen = await Promise.all(alle.map(async (g) => `${eins(g.dienst.name, 60)}\t${(await erreichbar(g.dienst.url)) ? t('befehl.dienst.laeuft') : this.projekte.dienstAus(g.projekt, g.dienst) ? t('befehl.dienst.aus') : this.projekte.dienstFreigegeben(g.projekt, g.dienst) ? t('befehl.dienst.steht') : t('befehl.dienst.unbestaetigt')}\t${eins(g.dienst.url, 120)}\t${eins(g.dienst.hilfe, 160)}\t${eins(g.projekt.name, 60)}\t${eins(g.dienst.zweck, 200)}`))
         return ok(zeilen.join('\n'))
       }
       case 'sagen': {
@@ -1322,7 +1995,10 @@ export class Deck extends EventEmitter {
       case 'melden': {
         if (!rest[0]?.trim()) throw new Error(t('befehl.meldenAufruf'))
         const r = await this.melden(p, s, rest[0])
-        return ok(r.weg === 'telegram' ? t('befehl.gemeldetTelegram') : r.fehler ? t('befehl.gemeldetErsatz', { grund: r.fehler }) : t('befehl.gemeldetMitteilung'))
+        if (r.weg === 'telegram') return ok(t('befehl.gemeldetTelegram'))
+        // Ohne Telegram und ohne Mitteilung kommt die Meldung nirgends an: das muss die Session erfahren.
+        if (!r.gezeigt) return { code: 1, aus: r.fehler ? t('befehl.gemeldetNirgendsTelegram', { grund: r.fehler }) : t('befehl.gemeldetNirgends') }
+        return ok(r.fehler ? t('befehl.gemeldetErsatz', { grund: r.fehler }) : t('befehl.gemeldetMitteilung'))
       }
       case 'anfordern': {
         if (!rest[0]) throw new Error(t('befehl.anfordernAufruf'))
@@ -1359,7 +2035,8 @@ export class Deck extends EventEmitter {
       case 'bild': {
         if (!this.bildgeber) throw new Error(t('befehl.bildOhneFenster'))
         // Das Deck selbst: wer an der Oberfläche arbeitet, sieht so, was der Mensch sieht.
-        if (flag('fenster') !== undefined && this.fensterbild) {
+        if (flag('fenster') !== undefined) {
+          if (!this.fensterbild) throw new Error(t('befehl.bildOhneFenster'))
           const ziel = path.join(coopDir(p), 'ansichten', `deck-${Date.now()}.png`)
           const zeige = flag('zeige')
           const thema = flag('thema')
@@ -1520,6 +2197,37 @@ export function ohneNetz(html: string): { html: string; entfernt: string[] } {
   return { html: out, entfernt: [...entfernt].sort() }
 }
 
+/** Wie viel vom Ende der Ausgabe eines Dienstes die Verwaltung zeigt (R-80). */
+const DIENST_AUSGABE_BYTES = 64 * 1024
+const DIENST_AUSGABE_ZEILEN = 400
+/** So lange darf ein Dienst nach SIGTERM aufräumen, bevor er hart beendet wird. */
+const DIENST_FRIST_MS = 4000
+
+/** Signal an den Prozess eines Dienstes und alles, was er startete (eigene Prozessgruppe, außer unter Windows). */
+function prozessSignal(proc: ChildProcess, signal: NodeJS.Signals): void {
+  try {
+    if (process.platform !== 'win32' && proc.pid) process.kill(-proc.pid, signal)
+    else proc.kill(signal)
+  } catch {
+    try { proc.kill(signal) } catch { /* schon beendet */ }
+  }
+}
+
+/** Ausgabe eines Programms als reiner Text: Farb- und Steuerfolgen fallen weg, ein Wagenrücklauf überschreibt die Zeile. */
+export function reinerText(roh: string): string {
+  return roh
+    // eslint-disable-next-line no-control-regex
+    .replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)?/g, '')
+    // eslint-disable-next-line no-control-regex
+    .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '')
+    // eslint-disable-next-line no-control-regex
+    .replace(/\x1b[@-_]?/g, '')
+    .replace(/\r\n/g, '\n')
+    .split('\n').map((z) => z.slice(z.lastIndexOf('\r') + 1)).join('\n')
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '')
+}
+
 async function erreichbar(url: string): Promise<boolean> {
   try {
     const ctl = new AbortController()
@@ -1537,7 +2245,7 @@ async function erreichbar(url: string): Promise<boolean> {
 /** Verzeichnisse, die jünger sind, werden beim Öffnen und vor einem Start nicht neu erzeugt. */
 const INHALT_ALTER = 10 * 60 * 1000
 
-export const FENSTER_ZEIGE = ['eingang', 'palette', 'einstellungen', 'artefakt', 'sitzung', 'projekt-neu', 'projekt', 'dienst', 'rueck', 'menue-sitzung', 'menue-artefakt', 'reiterliste', 'beenden', 'dienst-start', 'fehlerbericht']
+export const FENSTER_ZEIGE = ['eingang', 'palette', 'einstellungen', 'artefakt', 'sitzung', 'projekt-neu', 'projekt', 'dienst', 'rueck', 'menue-sitzung', 'menue-artefakt', 'reiterliste', 'beenden', 'dienst-start', 'fehlerbericht', 'heimat']
 
 export function argumente(argv: string[]): { pos: string[]; flag: (n: string) => string | undefined; alle: (n: string) => string[] } {
   const pos: string[] = []

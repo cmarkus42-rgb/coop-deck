@@ -4,9 +4,9 @@
  * noch nicht in die veröffentlichte Fassung gehört.
  */
 import type { BrowserWindow } from 'electron'
-import type { Deck } from '../core/deck'
 
-export interface LokalKontext { fenster: () => BrowserWindow | null; deck: Deck }
+/** Seit R-59 läuft der Kern in einem eigenen Prozess: eine Erweiterung der Hülle sieht nur das Fenster. */
+export interface LokalKontext { fenster: () => BrowserWindow | null }
 export type LokaleMethoden = Record<string, (...args: never[]) => unknown>
 
 export function lokaleMethoden(_k: LokalKontext): LokaleMethoden {

@@ -14,6 +14,9 @@ import * as wt from './weitere'
 import * as ds from './design'
 import * as dt from './dateien'
 import { metaRegeln } from './projekte'
+import { BEWEIS_PFAD } from './fern/beweis'
+import { rechner } from './rechner'
+import { FASSUNG } from './fassung'
 import { readJson, nutzer } from './basis'
 import { t, sprache, typTexte, gebiet } from '../texte'
 
@@ -71,6 +74,9 @@ export async function serverStarten(deck: Deck): Promise<http.Server> {
   })
 
   const server = http.createServer((req, res) => {
+    // Seiten eines anderen Rechners (R-62) kommen unter eigenem Rechnernamen und gehen vor allem anderen dorthin.
+    // Was dabei scheitert, beendet nur diese Anfrage, nie den Kern.
+    try { if (deck.seitenWeiche?.(req, res)) return } catch { res.destroy(); return }
     handle(deck, sse, req, res).catch((err) => {
       if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' })
       res.end(t('server.fehler', { text: (err as Error).message }))
@@ -79,25 +85,35 @@ export async function serverStarten(deck: Deck): Promise<http.Server> {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   deck.port = (server.address() as { port: number }).port
 
+  cliZugangSchreiben(deck)
+  deck.on('sprache', () => verbindungSchreiben(deck))
+  return server
+}
+
+/** Die Sprache steht dabei, damit der Befehl `coop` seine eigenen Meldungen in derselben schreibt. */
+function verbindungSchreiben(deck: Deck): void {
+  writeFileAtomic(VERBINDUNG, JSON.stringify({ port: deck.port, token: deck.token, pid: process.pid, sprache: sprache() }) + '\n', 0o600)
+}
+
+/**
+ * `verbindung.json` und `bin/coop` für diesen Kern. Auch nachträglich (R-76): Ein älteres Deck daneben schreibt beide
+ * auf sich um; ist es wieder weg, stellt die Wache des Kerns sie hiermit wieder her.
+ */
+export function cliZugangSchreiben(deck: Deck): void {
   ensureDir(BIN)
-  // Die Sprache steht dabei, damit der Befehl `coop` seine eigenen Meldungen in derselben schreibt.
-  const verbindungSchreiben = () => {
-    writeFileAtomic(VERBINDUNG, JSON.stringify({ port: deck.port, token: deck.token, pid: process.pid, sprache: sprache() }) + '\n')
-    fs.chmodSync(VERBINDUNG, 0o600)
-  }
-  verbindungSchreiben()
-  deck.on('sprache', verbindungSchreiben)
+  verbindungSchreiben(deck)
   // Der Befehl `coop` läuft mit dem Node, das im Deck steckt: kein System-Node nötig.
   const shim = `#!/bin/sh\nELECTRON_RUN_AS_NODE=1 exec "${process.execPath}" "${path.join(APP_ROOT, 'dist', 'cli', 'coop.js')}" "$@"\n`
   writeFileAtomic(path.join(BIN, 'coop'), shim)
   fs.chmodSync(path.join(BIN, 'coop'), 0o755)
-  return server
 }
 
 function erlaubt(deck: Deck, req: http.IncomingMessage, url: URL): { ok: boolean; setzen: boolean } {
   const tk = url.searchParams.get('t')
   if (tk && sicherGleich(tk, deck.token)) return { ok: true, setzen: true }
   if (sicherGleich(String(req.headers['x-coop-token'] ?? ''), deck.token)) return { ok: true, setzen: false }
+  // Ein anderer Rechner reicht die Seiten dieses Kerns durch (R-62). `/api/cli` verlangt weiter das Token selbst.
+  if (deck.fernSeiten && sicherGleich(String(req.headers['x-coop-seiten'] ?? ''), deck.fernSeiten)) return { ok: true, setzen: false }
   const cookie = /(?:^|;\s*)coop_t=([a-f0-9]+)/.exec(String(req.headers.cookie ?? ''))?.[1] ?? ''
   return { ok: sicherGleich(cookie, deck.token), setzen: false }
 }
@@ -166,7 +182,8 @@ async function handle(deck: Deck, sse: Map<string, Set<http.ServerResponse>>, re
       return datei(res, ziel, cspFremd(deck))
     }
     const [, kennung, , pid, art, ...rest] = teile
-    const p = pid ? deck.projekte.get(pid) : null
+    // Ein Projekt, dessen Heimat anderswo ist (R-63), liefert dieser Kern nicht aus: keine lesende Kopie.
+    const p = pid ? deck.projektFrei(pid) : null
     if (!p || teile[2] !== 'p' || !sicherGleich(String(kennung), leseKennung(deck, p.id))) return senden(res, 403, t('server.keinZugriff'))
     if (art === 'f') return datei(res, innerhalb(p.pfad, rest.join('/')), cspFremd(deck))
     if (art === 'a') {
@@ -175,6 +192,12 @@ async function handle(deck: Deck, sse: Map<string, Set<http.ServerResponse>>, re
       return datei(res, innerhalb(deck.projekte.artefaktDir(p, a.id), rest.slice(1).join('/') || a.einstieg || 'index.html'), cspFremd(deck))
     }
     return senden(res, 404, t('server.nichtGefunden'))
+  }
+
+  // Beweis für den Tunnel eines anderen Rechners (R-61): ohne Token, aber nur für den, der den Schlüssel kennt.
+  if (url.pathname === BEWEIS_PFAD && methode === 'GET') {
+    const b = deck.kernBeweis?.(url.searchParams.get('n') ?? '', url.searchParams.get('f') ?? '') ?? null
+    return b ? json(res, 200, { beweis: b }) : senden(res, 403, t('server.keinZugriff'))
   }
 
   const auth = erlaubt(deck, req, url)
@@ -194,6 +217,9 @@ async function handle(deck: Deck, sse: Map<string, Set<http.ServerResponse>>, re
     return text === null ? json(res, 404, { fehler: [t('server.nichtGefunden')] }) : json(res, 200, { text })
   }
 
+  // Der Rechner des Kerns (R-60): nur nach der Anmeldung oben, wie jeder Weg unter /api. Mehr als das gibt es nicht preis.
+  if (teile[0] === 'api' && teile[1] === 'rechner' && teile.length === 2 && methode === 'GET') return json(res, 200, { ...rechner(), fassung: FASSUNG })
+
   if (teile[0] === 'api' && teile[1] === 'cli' && methode === 'POST') {
     // Nur mit dem Token im Kopf: das kann die Kommandozeile, eine Seite im Browser nicht.
     if (!sicherGleich(String(req.headers['x-coop-token'] ?? ''), deck.token)) return senden(res, 403, t('server.nurCli'))
@@ -204,8 +230,12 @@ async function handle(deck: Deck, sse: Map<string, Set<http.ServerResponse>>, re
   const api = teile[0] === 'api'
   const weg = api ? teile.slice(1) : teile
   if (weg[0] !== 'p' || !weg[1]) return senden(res, 404, t('server.nichtGefunden'))
-  const p = deck.projekte.get(weg[1])
-  if (!p) return senden(res, 404, t('fehler.projektUnbekannt'))
+  const roh = deck.projekte.get(weg[1])
+  if (!roh) return senden(res, 404, t('fehler.projektUnbekannt'))
+  // Heimat anderswo (R-63): weder Seiten noch Daten noch Schreiben, auch nicht über die Schnittstelle der Seiten.
+  const sperre = deck.heimatSperre(roh)
+  if (sperre) return api ? json(res, 409, { fehler: [sperre] }) : senden(res, 409, sperre)
+  const p = roh
   const [, , art, ...rest] = weg
 
   if (!api) {

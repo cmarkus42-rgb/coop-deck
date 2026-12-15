@@ -138,7 +138,7 @@ export class Mobil {
 
     if (url.pathname === '/api/neu') {
       const b = JSON.parse(await text(req)) as { projekt?: string; sitzung?: string; titel?: string }
-      const p = this.deck.projekte.get(String(b.projekt ?? ''))
+      const p = this.deck.projektFrei(String(b.projekt ?? ''))
       if (!p) return json(404, { fehler: t('fehler.projektUnbekannt') })
       const s = b.sitzung ? this.deck.sitzungen.get(String(b.sitzung)) : undefined
       const a = this.deck.anfrageNeu(p, { von: 'handy', an: s && s.projektId === p.id ? s.id : undefined, titel: String(b.titel ?? '').trim() || t('mobil.ohneTitel'), art: 'beides' })
@@ -148,14 +148,16 @@ export class Mobil {
     // --- Eingang des Decks (UI-10): antworten nur durch Wahl einer Option, die die Session selbst vorgegeben hat.
     if (url.pathname === '/api/antwort' || url.pathname === '/api/gesehen') {
       const b = JSON.parse((await text(req)) || '{}') as { option?: string; art?: string }
-      const p = this.deck.projekte.get(url.searchParams.get('p') ?? '')
+      const p = this.deck.projektFrei(url.searchParams.get('p') ?? '')
       const kennung = url.searchParams.get('id') ?? ''
       if (!p) return json(404, { fehler: t('fehler.projektUnbekannt') })
       if (url.pathname === '/api/antwort') {
         const f = pk.fragen(p.pfad).find((x) => x.id === kennung)
         if (!f || f.antwort || f.erledigt) return json(404, { fehler: t('frage.fehlt', { id: kennung }) })
+        // Heikle Einstellungen bestätigt nur das Fenster des Decks (R-71); der Kern lehnt es von hier ohnehin ab.
+        if (this.deck.einstellungsFrage(p, f).einstellung) return json(403, { fehler: t('einst.nurAmDeck') })
         if (!f.optionen.some((o) => o.id === b.option)) return json(400, { fehler: t('mobil.optionFehlt') })
-        this.deck.frageBeantworten(p.id, f.id, { option: String(b.option) })
+        this.deck.frageBeantworten(p.id, f.id, { option: String(b.option) }, 'handy')
         return json(200, { ok: true })
       }
       if (b.art === 'hinweis') {
@@ -209,7 +211,7 @@ export class Mobil {
   }
 
   private ziel(url: URL): { p: NonNullable<ReturnType<Deck['projekte']['get']>>; a: pk.Anfrage } | null {
-    const p = this.deck.projekte.get(url.searchParams.get('p') ?? '')
+    const p = this.deck.projektFrei(url.searchParams.get('p') ?? '')
     const a = p ? pk.anfrage(p.pfad, url.searchParams.get('id') ?? '') : null
     return p && a && a.status !== 'erledigt' ? { p, a } : null
   }
@@ -220,6 +222,7 @@ export class Mobil {
     const anfragen: object[] = []
     const projekte: { id: string; name: string; zuletzt: number; sitzungen: { id: string; titel: string }[] }[] = []
     for (const p of this.deck.projekte.liste()) {
+      if (this.deck.heimatSperre(p)) continue
       const laufend = this.deck.sitzungen.liste(p.id).filter((s) => s.zustand !== 'beendet')
       if ((p.hatCoop && !p.ausgeblendet) || laufend.length) projekte.push({ id: p.id, name: p.name, zuletzt: laufend.length ? jetzt : p.zuletzt || 0, sitzungen: laufend.map((s) => ({ id: s.id, titel: s.titel })) })
       if (!p.hatCoop) continue
@@ -240,7 +243,7 @@ export class Mobil {
       return {
         art: e.art, projektId: e.projektId, projekt: e.projekt, kennung: e.kennung, titel: e.titel, text: e.art === 'hinweis' ? '' : e.text ?? '', zeit: e.zeit,
         sitzung: s?.titel ?? null, ergebnis: e.art === 'sitzung' ? s?.ergebnis ?? '' : '',
-        optionen: e.frage ? e.frage.optionen.map((o) => ({ id: o.id, titel: o.titel, beschreibung: o.beschreibung ?? '' })) : [],
+        optionen: e.frage && !e.frage.einstellung ? e.frage.optionen.map((o) => ({ id: o.id, titel: o.titel, beschreibung: o.beschreibung ?? '' })) : [],
       }
     })
     return { nutzer: nutzer(), eingang, anfragen, projekte: projekte.slice(0, 30).map(({ zuletzt: _z, ...rest }) => rest) }

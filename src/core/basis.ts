@@ -62,11 +62,15 @@ export function readJsonStreng<T>(file: string, fallback: T): T {
   }
 }
 
-/** Schreibt über eine Nachbardatei und benennt um: nie eine halbe Datei. */
-export function writeFileAtomic(file: string, data: string | Buffer): void {
+/**
+ * Schreibt über eine Nachbardatei und benennt um: nie eine halbe Datei. Mit `modus` entsteht schon die
+ * Nachbardatei mit diesen Rechten; sonst wäre ein Geheimnis kurz für andere lesbar.
+ */
+export function writeFileAtomic(file: string, data: string | Buffer, modus?: number): void {
   ensureDir(path.dirname(file))
   const tmp = `${file}.${process.pid}.${id(4)}.tmp`
-  fs.writeFileSync(tmp, data)
+  fs.writeFileSync(tmp, data, modus === undefined ? undefined : { mode: modus })
+  if (modus !== undefined) fs.chmodSync(tmp, modus)
   fs.renameSync(tmp, file)
 }
 

@@ -4,6 +4,8 @@ import path from 'path'
 import { VERBINDUNG, readJson, verpasstDatei } from '../core/basis'
 import { antwortAlsText, type Frage } from '../core/protokoll'
 import { mcpLaufen } from './mcp'
+import { kernBefehl } from './kern'
+import { rechnerBefehl } from './rechner'
 import { t, setzeSprache } from '../texte'
 import { sprachVorgabe } from '../core/basis'
 
@@ -80,6 +82,10 @@ async function main(): Promise<number> {
     await mcpLaufen(anKern)
     return 0
   }
+  // Den Kern starten, anhalten, als Dienst einrichten: auch und gerade, wenn keiner läuft (R-59).
+  if (argv[0] === 'kern') return kernBefehl(argv.slice(1))
+  // Andere Rechner (R-61): über den Kanal des Kerns, nicht über das Token der Sessions.
+  if (argv[0] === 'rechner') return rechnerBefehl(argv.slice(1))
   const v = readJson<{ port: number; token: string } | null>(VERBINDUNG, null)
   if (!v) {
     if (argv[0] === '_ereignis') { ereignisAblegen(argv[1]); return 0 }

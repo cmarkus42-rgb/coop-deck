@@ -8,7 +8,8 @@
  * Schutz, in dieser Reihenfolge geprüft, erst am genannten Pfad, dann an seinem wirklichen Ziel (Symlinks):
  *   ausserhalb  der Pfad verlässt den Projektordner (`..`, absolut, Symlink hinaus oder ins Leere)
  *   git         `.git/` wird weder gelesen noch geschrieben
- *   geheim      Namen, die auf Zugangsdaten deuten: stehen im Baum, werden nie ausgeliefert oder geschrieben
+ *   geheim      Namen, die auf Zugangsdaten deuten: stehen im Baum, ihr Inhalt wird nie ausgeliefert oder geschrieben.
+ *               Leer anlegen und im Texteditor des Systems öffnen geht (`anlegen`, `extern`): der Inhalt bleibt draußen.
  *   verwaltung  `.coop/` wird gelesen, aber nicht geschrieben (dafür gibt es die Artefakte)
  */
 import fs from 'fs'
@@ -32,7 +33,7 @@ export const GRENZEN = {
   ablage: 100 * 1024 * 1024,
 }
 
-export type Grund = 'ausserhalb' | 'git' | 'geheim' | 'verwaltung' | 'fehlt' | 'keinOrdner' | 'keineDatei' | 'keinText' | 'kodierung' | 'zuGross' | 'name' | 'gibtEs' | 'hinein' | 'keinPapierkorb' | 'enthaelt'
+export type Grund = 'ausserhalb' | 'git' | 'geheim' | 'verwaltung' | 'fehlt' | 'keinOrdner' | 'keineDatei' | 'keinText' | 'kodierung' | 'zuGross' | 'name' | 'gibtEs' | 'hinein' | 'keinPapierkorb' | 'keinEditor' | 'enthaelt'
 export type Art = 'text' | 'bild' | 'audio' | 'video' | 'pdf' | 'binaer'
 
 export class DateiFehler extends Error {
@@ -119,9 +120,10 @@ export function gesperrterName(rel: string): 'git' | 'geheim' | null {
   return null
 }
 
-function sperre(rel: string, schreiben: boolean): Grund | null {
+/** `ohneInhalt`: es geht nur um den Eintrag, nicht um seinen Inhalt; dann sperrt der Name von Zugangsdaten nicht. */
+function sperre(rel: string, schreiben: boolean, ohneInhalt = false): Grund | null {
   const name = gesperrterName(rel)
-  if (name) return name
+  if (name && !(ohneInhalt && name === 'geheim')) return name
   if (schreiben && gleich(rel.split(/[\\/]+/).filter(Boolean)[0] ?? '') === '.coop') return 'verwaltung'
   return null
 }
@@ -129,7 +131,7 @@ function sperre(rel: string, schreiben: boolean): Grund | null {
 interface Ort { rel: string; abs: string; real: string; gibtEs: boolean }
 
 /** Löst `rel` im Projektordner auf und prüft den Schutz; wirft `DateiFehler`. */
-function ort(wurzel: string, rel: unknown, schreiben = false): Ort {
+function ort(wurzel: string, rel: unknown, schreiben = false, ohneInhalt = false): Ort {
   if (typeof rel !== 'string' || rel.includes('\0') || path.isAbsolute(rel)) throw new DateiFehler('ausserhalb')
   // Kein `..`, auch wenn der Pfad danach wieder im Projekt landet: Pfade nennt der Baum, niemand rechnet sie aus.
   if (rel.split(/[\\/]/).includes('..')) throw new DateiFehler('ausserhalb')
@@ -137,7 +139,7 @@ function ort(wurzel: string, rel: unknown, schreiben = false): Ort {
   const abs = path.resolve(r, rel)
   if (abs !== r && !abs.startsWith(r + path.sep)) throw new DateiFehler('ausserhalb')
   const relNorm = path.relative(r, abs).split(path.sep).join('/')
-  const hier = sperre(relNorm, schreiben)
+  const hier = sperre(relNorm, schreiben, ohneInhalt)
   // Am wirklichen Ziel noch einmal. Gibt es den Pfad noch nicht, zählt der tiefste Eintrag, den es gibt, und zwar
   // der Eintrag selbst, nicht sein Ziel: ein Symlink ins Leere legte sonst eine Datei außerhalb an.
   const da = (p: string) => { try { fs.lstatSync(p); return true } catch { return false } }
@@ -149,7 +151,7 @@ function ort(wurzel: string, rel: unknown, schreiben = false): Ort {
   try { real = fs.realpathSync(tief) } catch { throw new DateiFehler('ausserhalb') }
   real = path.join(real, path.relative(tief, abs))
   if (real !== realWurzel && !real.startsWith(realWurzel + path.sep)) throw new DateiFehler('ausserhalb')
-  const dort = sperre(path.relative(realWurzel, real), schreiben)
+  const dort = sperre(path.relative(realWurzel, real), schreiben, ohneInhalt)
   // Ein Verweis hinaus wiegt schwerer als sein Name; unter den Sperren gilt die erste am Pfad, sonst die am Ziel.
   const grund = hier ?? dort
   if (grund) throw new DateiFehler(grund)
@@ -231,7 +233,8 @@ export function liste(wurzel: string, rel: string, o: { ignoriertes?: boolean } 
   for (const e of roh) {
     const ignoriert = IMMER.test(e.name) || (mitGit ? weg.has(e.art === 'ordner' ? `${e.pfad}/` : e.pfad) : FEST.test(e.name))
     if (ignoriert) {
-      if (!o.ignoriertes) { verborgen++; continue }
+      // Zugangsdaten ignoriert git fast immer. Verborgen sähe es so aus, als gäbe es die Datei nicht.
+      if (!o.ignoriertes && !(e.gesperrt === 'geheim' && e.art === 'datei')) { verborgen++; continue }
       e.ignoriert = true
     }
     eintraege.push(e)
@@ -445,17 +448,23 @@ function zielOrdner(wurzel: string, rel: string): Ort {
   return o
 }
 
-/** Legt eine leere Datei oder einen Ordner an. Was es gibt, bleibt; mit `frei` bekommt das Neue den nächsten freien Namen. */
+/**
+ * Legt eine leere Datei oder einen Ordner an. Was es gibt, bleibt; mit `frei` bekommt das Neue den nächsten freien Namen.
+ * Eine Datei mit dem Namen von Zugangsdaten entsteht auch, lesbar nur für den Besitzer, und nie unter einem zweiten Namen:
+ * `secrets 2.yaml` wäre nicht mehr gesperrt.
+ */
 export function anlegen(wurzel: string, ordner: string, name: unknown, art: 'datei' | 'ordner', o: { frei?: boolean } = {}): { pfad: string } {
   const eltern = zielOrdner(wurzel, ordner)
   const gut = nameGut(name)
-  const n = o.frei ? frei(eltern.real, gut, art === 'ordner') : gut
+  const geheim = art === 'datei' && gesperrterName(gut) === 'geheim'
+  const n = o.frei && !geheim ? frei(eltern.real, gut, art === 'ordner') : gut
   const rel = eltern.rel ? `${eltern.rel}/${n}` : n
-  ort(wurzel, rel, true)
+  if (geheim && gibtEsEintrag(path.join(eltern.real, n))) throw new DateiFehler('gibtEs')
+  ort(wurzel, rel, true, geheim)
   const pfad = path.join(eltern.real, n)
   try {
     if (art === 'ordner') fs.mkdirSync(pfad)
-    else fs.writeFileSync(pfad, '', { flag: 'wx' })
+    else fs.writeFileSync(pfad, '', { flag: 'wx', ...(geheim ? { mode: 0o600 } : {}) })
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === 'EEXIST') throw new DateiFehler('gibtEs')
     throw e
@@ -496,6 +505,31 @@ export function verschieben(wurzel: string, von: string, nachOrdner: string, nam
   fs.renameSync(quelle.pfad, ziel)
   suchMerk.delete(path.resolve(wurzel))
   return { pfad: rel }
+}
+
+type Extern = 'editor' | 'ordner'
+let editor: ((pfad: string) => Promise<Extern>) | null = null
+/** Das Programm nennt, wie eine Datei außerhalb aufgeht: im Texteditor oder, wo es keinen festen gibt, als Eintrag in ihrem Ordner. */
+export function editorSetzen(fn: ((pfad: string) => Promise<Extern>) | null): void { editor = fn }
+
+/**
+ * Öffnet eine Datei im Texteditor des Systems. So kommt der Mensch an Zugangsdaten, ohne dass ihr Inhalt durch das Deck
+ * läuft: die Antwort nennt nur, wo sie aufging. Nie über die Zuordnung der Endung, sonst startete ein Skript.
+ */
+export async function extern(wurzel: string, rel: string): Promise<{ ok: true; wo: Extern }> {
+  const hier = ort(wurzel, rel, true, true)
+  if (!hier.rel) throw new DateiFehler('keineDatei')
+  if (hier.rel.includes('/')) ort(wurzel, hier.rel.slice(0, hier.rel.lastIndexOf('/')), true)
+  let st: fs.Stats
+  try { st = fs.statSync(hier.real) } catch { throw new DateiFehler('fehlt') }
+  if (!st.isFile()) throw new DateiFehler('keineDatei')
+  // Ein Schlüsselspeicher (`.p12`) ist kein Text; ein Texteditor zerstörte ihn beim Sichern.
+  const kopf = Buffer.alloc(Math.min(8192, st.size))
+  const fd = fs.openSync(hier.real, 'r')
+  try { fs.readSync(fd, kopf, 0, kopf.length, 0) } finally { fs.closeSync(fd) }
+  if (istBinaer(kopf)) throw new DateiFehler('keinText')
+  if (!editor) throw new DateiFehler('keinEditor')
+  return { ok: true, wo: await editor(hier.real) }
 }
 
 let papierkorb: ((pfad: string) => Promise<void>) | null = null
@@ -548,7 +582,7 @@ export function staende(wurzel: string, pfade: string[]): Record<string, { zeit:
 
 // --- Einbindung in den Server ----------------------------------------------
 
-const STATUS: Record<Grund, number> = { ausserhalb: 403, git: 403, geheim: 403, verwaltung: 403, fehlt: 404, keinOrdner: 400, keineDatei: 400, keinText: 415, kodierung: 422, zuGross: 413, name: 422, gibtEs: 409, hinein: 422, keinPapierkorb: 501, enthaelt: 403 }
+const STATUS: Record<Grund, number> = { ausserhalb: 403, git: 403, geheim: 403, verwaltung: 403, fehlt: 404, keinOrdner: 400, keineDatei: 400, keinText: 415, kodierung: 422, zuGross: 413, name: 422, gibtEs: 409, hinein: 422, keinPapierkorb: 501, keinEditor: 501, enthaelt: 403 }
 /** Rohdaten laufen in leerer Herkunft und laden nichts nach: ein SVG mit Skript führt nichts aus. */
 const ROH_CSP = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:"
 
@@ -598,7 +632,7 @@ function roh(req: http.IncomingMessage, res: http.ServerResponse, wurzel: string
 /**
  * Beantwortet eine Anfrage an den Dateibrowser eines Projekts. Der Server ruft das auf, nachdem er Zugang und
  * Herkunft geprüft hat: `teil` ist der Pfadteil hinter `…/dateien/` (`liste`, `inhalt`, `roh`, `suche`, `stand`, `neu`, `verschieben`,
- * `loeschen`, `ablage`).
+ * `loeschen`, `ablage`, `extern`).
  */
 export async function anfrage(req: http.IncomingMessage, res: http.ServerResponse, wurzel: string, teil: string, url: URL): Promise<void> {
   const methode = req.method ?? 'GET'
@@ -620,6 +654,7 @@ export async function anfrage(req: http.IncomingMessage, res: http.ServerRespons
       const b = JSON.parse(await koerper(req, 16384)) as { nach?: unknown; name?: unknown }
       return antworten(res, 200, verschieben(wurzel, pfad, typeof b.nach === 'string' ? b.nach : '', b.name ?? undefined))
     }
+    if (teil === 'extern' && methode === 'POST') return antworten(res, 200, await extern(wurzel, pfad))
     if (teil === 'loeschen' && methode === 'POST') return antworten(res, 200, await loeschen(wurzel, pfad))
     if (teil === 'ablage' && methode === 'PUT') {
       if (Number(req.headers['content-length']) > GRENZEN.ablage) throw new DateiFehler('zuGross')

@@ -11,6 +11,18 @@ An artifact is something you talk about with the session and that stays: a roadm
 - The session opens tabs with `coop zeigen` and jumps to a place while doing so.
 - A click on a URL or a file path in the terminal opens it as a tab on the right, also when the CLI prints it as a hyperlink. The deck opens no window of its own for it.
 
+## A window of its own for the artifacts
+
+For two screens or a MacBook you can detach the artifact area from the window. The button with the outward arrow in the tab bar on the right turns it into a window of its own. At first nothing changes on screen: the main window becomes as narrow as the space left of the area, and the artifact window stands exactly where the area was. From then on you move and resize both separately, also onto another screen.
+
+- **Docking:** Drag one of the windows with an edge against the matching edge of the other (to within about 20 px) and it snaps on flush when you let go. This works on all four sides. Docked, the main window takes the artifact window along when you move or resize it; the artifact window takes over height and top edge (above and below: width and left edge). Dragging the shared edge of the artifact window resizes the main window like a divider. The header of the artifact window says whether it is **docked** or **detached**.
+- **Detaching again:** Drag the docked artifact window a little away.
+- **Bringing it back:** **Bring back** in the header of either window, or close the artifact window. The tabs come back with it. If it stood against the main window, the main window takes the space of both.
+
+In the artifact window everything works as on the right of the main window: tabs, `coop zeigen`, links from the terminal, notes from the session, marking and feedback. When you switch projects in the main window, the tabs switch along; so do theme and language. Sessions, terminal, inbox, dictation and reading aloud stay in the main window and never run twice. Position, size and whether the area is embedded, detached or docked survive a restart; if the screen from back then is gone, the window appears on the main screen.
+
+Marks that are open when you detach or bring back the area are lost, because the views reload in the other window. A tab showing a file by its address does not return after a restart; that applies to the embedded area too.
+
 ## The types
 
 Typed artifacts separate data from presentation. The session changes the data file; the view reloads by itself.
@@ -42,7 +54,7 @@ The button with the folder in the tab bar on the right (Files of the project: tr
 - Marking works as in every artifact. A frame across several lines of source gives a reference like `src/app.ts:13-16`; the session gets path and lines, not the content.
 - A session shows you a place with `coop zeigen src/app.ts --ref 12`. A path with a line in the terminal (`src/app.ts:12`) opens the same place on click.
 
-Not opened are `.git/` and files whose name suggests credentials (`.env`, `*.pem`, `*.key`, `id_rsa` …); they are struck through in the tree. Files under `.coop/` can be read; they are changed through their artifacts. Text above 512 KB is shown in sections and cannot be edited.
+Files whose name suggests credentials (`.env`, `secrets.yaml`, `*.pem`, `id_rsa` …) carry a lock in the tree and are listed even when git ignores them. You can create them; a click opens them in TextEdit instead of the deck (on Linux it shows them in the file manager). Their content therefore does not end up in screenshots, marks or a session. Renaming, moving and deleting them is only possible outside the deck. `.git/` stays closed altogether. Files under `.coop/` can be read; they are changed through their artifacts. Text above 512 KB is shown in sections and cannot be edited.
 
 In the tree you work as in Finder:
 

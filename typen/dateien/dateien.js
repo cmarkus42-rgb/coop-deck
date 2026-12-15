@@ -121,7 +121,7 @@
     const auf = ordner && z.offen.has(e.pfad)
     const zusatz = [e.gesperrt ? grundText(e.gesperrt) : '', e.ignoriert ? t('typ.dateien.ignoriert') : ''].filter(Boolean).join(', ')
     return el('div', {
-      class: `db-reihe${e.ignoriert ? ' ignoriert' : ''}${e.gesperrt ? ' gesperrt' : ''}${z.datei && z.datei.pfad === e.pfad ? ' gewaehlt' : ''}`,
+      class: `db-reihe${e.ignoriert ? ' ignoriert' : ''}${e.gesperrt ? ' gesperrt' : ''}${e.gesperrt === 'geheim' && !ordner ? ' geheim' : ''}${z.datei && z.datei.pfad === e.pfad ? ' gewaehlt' : ''}`,
       role: 'treeitem', 'aria-level': String(r.tiefe), 'aria-expanded': ordner && !e.gesperrt ? String(auf) : null,
       'aria-selected': String(!!z.datei && z.datei.pfad === e.pfad), 'aria-label': zusatz ? `${e.name} (${zusatz})` : e.name,
       tabindex: e.pfad === z.wahl ? '0' : '-1', style: `--tiefe:${r.tiefe}`, title: zusatz ? `${e.pfad} (${zusatz})` : e.pfad,
@@ -143,8 +143,8 @@
       baumEl.setAttribute('role', 'list')
       baumEl.replaceChildren(...(z.treffer.treffer.length
         ? z.treffer.treffer.map((f) => el('div', { role: 'listitem' }, el('button', {
-          class: `db-treffer${f.gesperrt ? ' gesperrt' : ''}`, type: 'button', title: f.pfad, 'data-coop-ref': `datei:${f.pfad}`, 'data-coop-label': f.pfad, 'data-coop-datei': f.pfad,
-          onclick: () => void oeffne(f.pfad),
+          class: `db-treffer${f.gesperrt ? ' gesperrt' : ''}${f.gesperrt === 'geheim' ? ' geheim' : ''}`, type: 'button', title: f.pfad, 'data-coop-ref': `datei:${f.pfad}`, 'data-coop-label': f.pfad, 'data-coop-datei': f.pfad,
+          onclick: () => void (f.gesperrt === 'geheim' ? oeffneExtern(f.pfad) : oeffne(f.pfad)),
         }, icon(f.gesperrt ? 'lock' : 'file'), el('span', { class: 'db-name', text: f.name }), el('span', { class: 'db-wo leise', text: elternVon(f.pfad) }))))
         : [el('div', { class: 'db-hinweis leise', style: '--tiefe:1', text: t('typ.dateien.keineTreffer') })]))
       baumFuss.textContent = z.treffer.mehr ? t('typ.dateien.mehrTreffer') : ''
@@ -180,7 +180,16 @@
       zeichneBaum()
       return fokusAuf(e.pfad)
     }
+    if (e.gesperrt === 'geheim') return oeffneExtern(e.pfad)
     await oeffne(e.pfad)
+  }
+
+  /** Zugangsdaten gehen im Texteditor des Systems auf; rechts steht nur, warum. Nur auf eine Handlung des Menschen hin. */
+  async function oeffneExtern(pfad) {
+    if (!geaendert()) await oeffne(pfad)
+    const { status, wert } = await sende('extern', pfad)
+    if (status !== 200) return gehtNicht(wert)
+    melde(t(wert.wo === 'editor' ? 'typ.dateien.externOffen' : 'typ.dateien.externOrdner', { name: pfad.split('/').pop() }))
   }
 
   // Wohin der Fokus auch kommt (Tabulator, Screenreader): die Tasten gelten der Zeile, die ihn hat.
@@ -309,6 +318,8 @@
     z.wahl = wert.pfad
     zeichneBaum()
     fokusAuf(wert.pfad)
+    const neu = eintragVon(wert.pfad)
+    if (neu && neu.gesperrt === 'geheim') return oeffneExtern(wert.pfad)
     if (ein.art === 'datei' && !geaendert()) {
       await oeffne(wert.pfad)
       if (z.datei && z.datei.pfad === wert.pfad && z.datei.art === 'text' && z.datei.schreibbar) beginneBearbeiten()
@@ -441,6 +452,7 @@
       { icon: 'folder', text: t('typ.dateien.neuerOrdner'), klick: () => void beginneNeu(o, 'ordner') },
       { icon: 'upload', text: t('typ.dateien.hinzufuegen'), klick: () => { dateiWahlOrdner = o; dateiWahl.click() } },
     ]
+    if (e && e.gesperrt === 'geheim' && e.art !== 'ordner') aus.push({ trenner: true }, { icon: 'external', text: t('typ.dateien.extern'), klick: () => void oeffneExtern(e.pfad) })
     if (e) aus.push({ trenner: true },
       { icon: 'edit', text: t('typ.dateien.umbenennen'), aus: !!e.gesperrt, klick: () => beginneUmbenennen(e) },
       { icon: 'arrow-right', text: t('typ.dateien.verschiebenNach'), aus: !!e.gesperrt, klick: () => beginneUmbenennen(e, true) },
@@ -826,7 +838,7 @@
     zeichneBaender()
     let teile
     if (!d) teile = [el('div', { class: 'db-leerstand' }, icon('folder'), el('p', { text: t('typ.dateien.willkommen') }), el('p', { class: 'leise', text: t('typ.dateien.willkommenMehr') }))]
-    else if (d.fehler) teile = [el('div', { class: 'db-leerstand', 'data-coop-ref': `datei:${d.pfad}`, 'data-coop-label': d.pfad, 'data-coop-datei': d.pfad }, icon(d.fehler === 'fehlt' || d.fehler === 'netz' ? 'status-warning' : 'lock'), el('p', { text: grundText(d.fehler) }), el('p', { class: 'leise mono', text: d.pfad }))]
+    else if (d.fehler) teile = [el('div', { class: 'db-leerstand', 'data-coop-ref': `datei:${d.pfad}`, 'data-coop-label': d.pfad, 'data-coop-datei': d.pfad }, icon(d.fehler === 'fehlt' || d.fehler === 'netz' ? 'status-warning' : 'lock'), el('p', { text: grundText(d.fehler) }), el('p', { class: 'leise mono', text: d.pfad }), d.fehler === 'geheim' ? knopf(t('typ.dateien.extern'), { icon: 'external', klick: () => void oeffneExtern(d.pfad) }) : null)]
     else if (d.art !== 'text') teile = medium(d)
     else if (z.bearbeitet) teile = editor(d)
     else {

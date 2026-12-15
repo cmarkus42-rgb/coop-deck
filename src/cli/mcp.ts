@@ -59,6 +59,15 @@ export const TOOLS: Tool[] = [
   { name: 'coop_rueckmeldung_liste', description: 'mcp.rueckListe', inputSchema: obj({}), argv: () => ['rueckmeldung', 'liste'] },
   { name: 'coop_rueckmeldung_erledigt', description: 'mcp.rueckErledigt', inputSchema: obj({ kennung: s('mcp.p.rueckId'), notiz: s('mcp.p.geaendert') }, ['kennung']), argv: (a) => ['rueckmeldung', 'erledigt', String(a.kennung), ...flag('notiz', a.notiz)] },
   { name: 'coop_sitzung_ergebnis', description: 'mcp.ergebnis', inputSchema: obj({ text: s('mcp.p.saetze') }, ['text']), argv: (a) => ['sitzung', 'ergebnis', String(a.text)] },
+  // Ein Tool für alle Einstellungen: jedes weitere kostet Platz im Kontext jeder Session.
+  { name: 'coop_einstellung', description: 'mcp.einstellung',
+    inputSchema: obj({ aktion: { type: 'string', enum: ['liste', 'zeige', 'setze', 'probe'], description: 'mcp.p.einstAktion' }, schluessel: s('mcp.p.einstSchluessel'), wert: s('mcp.p.einstWert'), werte: { type: 'object', additionalProperties: { type: 'string' }, description: 'mcp.p.einstWerte' } }, ['aktion']),
+    argv: (a) => {
+      if (a.aktion === 'probe') return ['einstellung', 'probe', 'helfer']
+      if (a.aktion !== 'setze') return ['einstellung', String(a.aktion), ...(a.schluessel ? [String(a.schluessel)] : [])]
+      const paare = a.werte && typeof a.werte === 'object' ? Object.entries(a.werte as Arg).flatMap(([k, v]) => [k, String(v ?? '')]) : []
+      return ['einstellung', 'setze', ...(a.schluessel ? [String(a.schluessel), String(a.wert ?? '')] : []), ...paare]
+    } },
   { name: 'coop_uebergabe', description: 'mcp.uebergabe',
     inputSchema: obj({ stand: s('mcp.p.stand'), offen: { type: 'array', items: { type: 'string' }, description: 'mcp.p.offen' }, naechster: s('mcp.p.naechster') }, ['stand']),
     argv: (a) => ['uebergabe', String(a.stand), ...(Array.isArray(a.offen) ? a.offen : []).flatMap((x) => ['--offen', String(x)]), ...flag('naechster', a.naechster)] },

@@ -29,6 +29,14 @@ Under **Details** you set **Publication** (private, to be published, published),
 
 **Further folders** are folders next to the main folder, such as documents or a neighbouring project, each with a role (read or write) and one sentence on what it is for. The briefing lists them. Claude Code gets access to them at start, Codex to those marked write. The paths belong to this machine: they are stored with the deck's data, not in the project. A folder that is currently missing is marked as such.
 
+## Window and core
+
+The deck has two parts: the window and the core. The core holds projects, sessions, inbox, services, Telegram and the phone access. The window starts it if none is running and connects to it. When you close the window, the core keeps running: sessions keep working, `coop frage`, `coop hinweis` and `coop melden` arrive, services keep running. The next time you open the window, everything is there again. If the core crashes, the open window starts it again; the sessions keep running in tmux anyway.
+
+Without a window, what only a window can do is missing: images for `coop bild` and the system theme. Notifications are then shown by the system itself (on Linux with `notify-send`). Stopping, starting and setting it up as a service: see [The coop command](10-befehl-coop.md), section “The core”.
+
+If after an update the running core is still the old one, the window asks whether to restart it. Sessions survive that; services the core started are stopped, and the question names them.
+
 ## The first session
 
 1. Choose the project in the bar on the left.
@@ -44,7 +52,7 @@ More in [Sessions](02-sessions.md).
 | Header | View (**Session**, **Both**, **Artifact**), **Inbox**, theme, **Dictation**, **Search**, **Guide**, **Settings** |
 | Bar on the left | Projects: those with running sessions on top, then **Favorites**, below them all projects, collapsible |
 | Left pane | Sessions of the project, one tab each |
-| Right pane | Artifacts and pages, one per tab |
+| Right pane | Artifacts and pages, one per tab; can be detached into a window of its own and docked again (see [Artifacts](03-artefakte.md)) |
 | Footer | **Project** with name and identifier, path of the project, services, what starts on opening, the CLI for new sessions |
 
 The header and the bar above the artifact show icons only; the name is in the tooltip. The arrow to the left of the icons (**Show labels**) unfolds the labels and folds them again, separately for each bar, and the deck remembers it. If there is not enough width for the words, the icons stay until there is room again.
@@ -64,3 +72,17 @@ Set the font size of the terminals with the slider under **Settings** (8 to 28 p
 - The star marks a project as a favourite.
 - The button next to the star hides a project from the list; under “Hidden” you bring it back.
 - Collapse the list of all projects at its heading. Projects with running sessions and favourites stay visible.
+
+## Managing projects: right-click in the bar
+
+Right-clicking a project in the bar opens its menu:
+
+- **Open** like a click on the row.
+- **Rename** turns the name in the row into an input field, like a double click on a session tab. Enter applies, Esc cancels; empty means the folder name again. This works for a project that is not open, too. The name is stored where **Project** stores it: in `.coop/project.json`.
+- **Project settings** opens the project if it is not open yet, then its details like **Project** in the footer.
+- **Add to favorites** or **Remove from favorites**, **Hide** or **Show again**: the same as the star and the button on the row. A favourite and a project with running sessions cannot be hidden.
+- **Set home** leads to setting the home, once another computer is added (see “Several computers”).
+- **Show in Finder** shows the folder in the Finder, outside macOS in the file manager.
+- **Remove from list** takes the project off this computer's list after asking. No file is deleted, `.coop/` stays. The deck only forgets what it knows about the project on this computer: favourite, CLI, additional folders. Automatic search in the project folders does not bring it back, and `coop` from the folder does not add it again either. **Add directory** brings it back, with name, identifier and details from `.coop/project.json`. While sessions or services the deck started for the project are still running, it stays in the list, and the deck says what has to end first.
+
+For a project of another computer, the menu shows what belongs to that computer (rename, project settings, show folder, remove) disabled, with its name next to it; change that in the deck there. Favourite and hide work and apply here (see “Several computers”).

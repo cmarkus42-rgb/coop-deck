@@ -72,7 +72,7 @@ async function verbinden(port, was, passt) {
       if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text)
       return r.result.value
     },
-    ruf(name, ...a) { return this.js(`deck.ruf(${JSON.stringify(name)}, ...${JSON.stringify(a)})`) },
+    ruf(name, ...a) { return this.js(`kern.ruf(${JSON.stringify(name)}, ...${JSON.stringify(a)})`) },
     async klick(x, y) {
       for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await sende('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: type === 'mouseMoved' ? 0 : 1 })
     },
@@ -107,6 +107,8 @@ async function lauf(lang) {
   const schreibe = (datei, daten) => fs.writeFileSync(path.join(zustand, datei), JSON.stringify(daten, null, 2))
   schreibe('projekte.json', { format: 1, daten: { wurzeln: [ordner], projekte: {} } })
   schreibe('einstellungen.json', { format: 1, daten: { anzeigesprache: lang, name: inhalt.nutzer, ohneRueckfragen: false, mobil: { an: true, port: await freierPort() } } })
+  // Name des Rechners im Fuß: ein Vorführname, nie der Rechnername dieses Systems.
+  schreibe('rechner.json', { format: 1, kennung: '0123456789abcdef0123456789abcdef', name: lang === 'de' ? 'schreibtisch' : 'desk' })
   schreibe('oberflaeche.json', { gestaltung, thema: 'dunkel', alleProjekteOffen: true, layout: {}, fenster: { width: BREITE, height: HOEHE } })
 
   const debugPort = await freierPort()
@@ -118,7 +120,7 @@ async function lauf(lang) {
   try {
     f = await verbinden(debugPort, 'Fenster des Decks', (z) => z.type === 'page' && /\/ui\/index\.html/.test(z.url))
     const verbindung = await bis('Verbindungsdatei', () => JSON.parse(fs.readFileSync(path.join(zustand, 'verbindung.json'), 'utf-8')))
-    await bis('Oberfläche', () => f.js('typeof deck === "object" && !!document.querySelector(".kopf, header, #app > *")'))
+    await bis('Oberfläche', () => f.js('typeof kern === "object" && !!document.querySelector(".kopf, header, #app > *")'))
 
     // --- Vorführprojekt anlegen -------------------------------------------
     const { projekt } = await f.ruf('projektAusVorlage', { ordner, name: inhalt.projekt, vorlage: inhalt.vorlage, git: false })
@@ -152,7 +154,7 @@ async function lauf(lang) {
     await warte(2500)
     await bis('Terminal', () => f.js('!!document.querySelector(".xterm")'))
     await warte(1500)
-    const tippe = async (zeile, pause = 1200) => { await f.js(`deck.eingabe(${JSON.stringify(sitzung)}, ${JSON.stringify(zeile + '\r')})`); await warte(pause) }
+    const tippe = async (zeile, pause = 1200) => { await f.js(`kern.eingabe(${JSON.stringify(sitzung)}, ${JSON.stringify(zeile + '\r')})`); await warte(pause) }
     // Strg-U davor: leert die Zeile, falls das Terminal beim Verbinden etwas hineingeschrieben hat.
     for (const z of inhalt.terminal) await tippe('\x15' + z, 1500)
     await warte(800)
@@ -220,6 +222,8 @@ async function lauf(lang) {
   } finally {
     f?.zu()
     deck.kill('SIGTERM')
+    // Der Kern läuft seit R-59 als eigener Prozess und überlebt das Fenster: eigens anhalten.
+    try { execFileSync(process.execPath, [path.join(wurzel, 'dist', 'cli', 'coop.js'), 'kern', 'stop'], { env: umgebung, stdio: 'ignore' }) } catch { /* lief nicht */ }
     await warte(800)
     try { execFileSync('tmux', ['-L', socket, 'kill-server'], { stdio: 'ignore' }) } catch { /* lief nicht mehr */ }
     if (behalten) console.log(`Wegwerfordner bleibt: ${tmp}`)

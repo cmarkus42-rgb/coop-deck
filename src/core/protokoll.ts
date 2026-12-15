@@ -79,6 +79,11 @@ export interface Frage {
   antwort?: { option?: string; text?: string; zeit: string }
   /** Ohne Antwort aus dem Eingang genommen: im Gespräch geklärt, von der Session zurückgezogen oder vom Menschen abgeräumt. */
   erledigt?: { zeit: string; wie: 'session' | 'zurueckgezogen' | 'mensch' }
+  /**
+   * Bestätigung einer heiklen Einstellung (R-71). Nur ein Kennzeichen: was geändert wird, hält das Deck im Speicher,
+   * denn diese Datei liegt im Projekt und eine Session kann sie schreiben.
+   */
+  einstellung?: true
 }
 
 const dir = (projektPfad: string, was: string) => path.join(projektPfad, '.coop', was)
@@ -162,8 +167,10 @@ export function rueckmeldungAendern(projektPfad: string, rid: string, patch: Par
   const f = path.join(dir(projektPfad, 'rueckmeldungen'), `${path.basename(rid)}.json`)
   const r = readJson<Rueckmeldung | null>(f, null)
   if (!r) throw new Error(t('rm.fehlt', { id: rid }))
+  const vorher = JSON.stringify(r)
   Object.assign(r, patch)
-  writeJson(f, r)
+  // Ohne Änderung nicht schreiben: ein abgeglichener Ordner trüge sonst jede Zustellung als Änderung zum anderen Rechner.
+  if (JSON.stringify(r) !== vorher) writeJson(f, r)
   return r
 }
 
@@ -184,7 +191,7 @@ export function hinweise(projektPfad: string): Hinweis[] {
 export function hinweisGesehen(projektPfad: string, hid: string): void {
   const f = path.join(dir(projektPfad, 'hinweise'), `${path.basename(hid)}.json`)
   const h = readJson<Hinweis | null>(f, null)
-  if (h) writeJson(f, { ...h, gesehen: true })
+  if (h && !h.gesehen) writeJson(f, { ...h, gesehen: true })
 }
 
 // --- Frage ----------------------------------------------------------------
@@ -210,6 +217,8 @@ export function frageBeantworten(projektPfad: string, fid: string, antwort: { op
   const f = frageDatei(projektPfad, fid)
   const frage = readJson<Frage | null>(f, null)
   if (!frage) throw new Error(t('frage.fehlt', { id: fid }))
+  // Die erste Antwort gilt, auch wenn zwei Rechner oder Deck und Handy zugleich antworten; die zweite erfährt es (R-62).
+  if (frage.antwort) throw new Error(t('frage.schonBeantwortet', { id: fid, titel: frage.titel, zeit: frage.antwort.zeit.slice(11, 16) }))
   frage.erledigt = undefined
   frage.antwort = { ...antwort, zeit: new Date().toISOString() }
   writeJson(f, frage)
@@ -322,8 +331,9 @@ export function anfrage(projektPfad: string, aid: string): Anfrage | null {
 export function anfrageAendern(projektPfad: string, aid: string, fn: (a: Anfrage) => void): Anfrage {
   const a = anfrage(projektPfad, aid)
   if (!a) throw new Error(t('anfrage.fehlt', { id: aid }))
+  const vorher = JSON.stringify(a)
   fn(a)
-  writeJson(anfrageDatei(projektPfad, aid), a)
+  if (JSON.stringify(a) !== vorher) writeJson(anfrageDatei(projektPfad, aid), a)
   return a
 }
 

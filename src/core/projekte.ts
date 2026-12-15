@@ -5,6 +5,7 @@ import path from 'path'
 import crypto from 'crypto'
 import { Ablage, HOME, TYPEN, ensureDir, readJson, readJsonStreng, writeJson, writeFileAtomic, innerhalb, nutzer } from './basis'
 import { t, sprache, gebiet } from '../texte'
+import { istWerkzeug, musterAus, passt, teilPasst, MAX_ARBEITEN } from './werkzeug-regeln'
 
 export type CliId = 'claude' | 'codex' | 'opencode' | 'pi'
 
@@ -25,6 +26,20 @@ export interface Projekt {
   ordner: (WeitererOrdner & { da: boolean })[]
   /** Nach einem Umzug: die weiteren Ordner gehen erst wieder an Sessions, wenn der Mensch sie bestätigt hat. */
   ordnerOffen: boolean
+  /**
+   * Kennung aus `.coop/project.json`, wenn dort eine steht (R-63). Sie reist mit dem Ordner und gilt auf jedem Rechner;
+   * `id` dagegen ist die Kennung im Register dieses Rechners und kann aus dem Pfad stammen. An `kennung` erkennen zwei
+   * Rechner dasselbe Projekt, und an ihr hängt seine Heimat.
+   */
+  kennung?: string
+  /**
+   * Werkzeugprojekt (R-74): `"art": "werkzeug"` in `.coop/project.json`. Es hat keine Heimat zum Benutzen; eine
+   * festgelegte Heimat gilt nur für seine Weiterentwicklung. `arbeiten` sind die gültigen Muster seiner Arbeiten.
+   */
+  art?: 'werkzeug'
+  arbeiten?: string[]
+  /** Eine Arbeit eines Werkzeugs (R-74): Kennung des Werkzeugs im Register hier, seine Projektkennung, sein Name. */
+  werkzeug?: { id: string; kennung?: string; name: string }
 }
 
 export type Veroeffentlichung = 'privat' | 'vorbereitet' | 'veroeffentlicht'
@@ -57,6 +72,14 @@ export interface Dienst {
   zweck?: string
   /** Wo eine Session nachliest, wie man ihn benutzt: eine Adresse des Dienstes. */
   hilfe?: string
+  /**
+   * Deaktiviert (R-80): bleibt hinterlegt, startet aber nicht, auch nicht beim Öffnen des Projekts, und wird keinem
+   * Projekt angeboten. Gehört nicht zur Bestätigung: wieder aktiviert, gilt sie weiter.
+   * Seit R-74 schaltet das Deck je Rechner (`dienstSchaltung` im Register) und schreibt dieses Feld nicht mehr. Steht es
+   * in einer Projektdatei (von einem älteren Deck oder von Hand), gilt es als Vorgabe an jedem Rechner, der den Dienst
+   * nicht selbst geschaltet hat.
+   */
+  aus?: boolean
 }
 
 export interface ProjektDatei {
@@ -104,8 +127,53 @@ export interface Vorlage {
 
 interface Register {
   wurzeln: string[]
-  projekte: Record<string, { pfad: string; name?: string; favorit?: boolean; ausgeblendet?: boolean; zuletzt?: number; cli?: CliId; autostart?: Projekt['autostart']; ordner?: WeitererOrdner[]; festgeschrieben?: boolean; ordnerOffen?: boolean }>
+  projekte: Record<string, {
+    pfad: string; name?: string; favorit?: boolean; ausgeblendet?: boolean; zuletzt?: number; cli?: CliId; autostart?: Projekt['autostart']; ordner?: WeitererOrdner[]; festgeschrieben?: boolean; ordnerOffen?: boolean
+    /**
+     * Die Kennung, die zuletzt in `.coop/project.json` stand oder die dieser Rechner dort geschrieben hat. Liegt der Ordner
+     * auch auf einem anderen Rechner, kann sie eine andere sein als die Kennung im Register: dann gilt die der Datei.
+     */
+    kennung?: string
+    /** Gefunden als Arbeit dieses Werkzeugs (R-74): seine Kennung im Register. Geprüft wird bei jedem Lesen (`get`). */
+    werkzeug?: string
+  }>
   dienstFreigaben: Record<string, true>
+  /**
+   * Dienste ein und aus, wie sie an DIESEM Rechner gelten (R-74): Schlüssel `<Projekt>|<Dienst>`. Fehlt ein Eintrag, gilt
+   * `aus` aus der Projektdatei (R-80). Fehlt in älteren Registern.
+   */
+  dienstSchaltung?: Record<string, 'an' | 'aus'>
+  /**
+   * Ordner, die der Mensch aus der Liste genommen hat (R-82). Das Suchen unter den Sammelordnern und `coop` aus einem
+   * solchen Ordner nehmen sie nicht wieder auf; nur „Verzeichnis hinzufügen“ holt sie zurück. Fehlt in älteren Registern.
+   */
+  vergessen?: string[]
+  /**
+   * Favorit und Ausblenden für Projekte anderer Rechner, wie sie HIER gelten (R-82): Schlüssel `fernSchluessel`.
+   * Name und Kennung dort stehen dabei, damit ein Favorit auch dann ausgegraut in der Leiste steht, wenn der Rechner
+   * seit dem Start dieses Decks noch nicht verbunden war. Nichts davon geht über die Fernverbindung.
+   */
+  fernMarken?: Record<string, FernMarke>
+}
+
+/** Was dieser Rechner sich zu einem Projekt eines anderen merkt (R-82). */
+export interface FernMarke {
+  rechner: string
+  /** Kennung des Projekts im Register dort (ohne `@rechner:`), zum Öffnen. */
+  id: string
+  name: string
+  kennung?: string
+  favorit?: true
+  ausgeblendet?: true
+}
+
+/**
+ * Schlüssel der Marke eines Projekts auf einem anderen Rechner: Rechnername und die Kennung aus `.coop/project.json`,
+ * wo es eine gibt (sie bleibt über Umzüge dort), sonst die Kennung im Register dort. Ein `@rechner:` davor fällt weg.
+ */
+export function fernSchluessel(rechner: string, p: { id: string; kennung?: string }): string {
+  const roh = p.id.startsWith(`@${rechner}:`) ? p.id.slice(rechner.length + 2) : p.id
+  return `${rechner}|${p.kennung || roh}`
 }
 
 const MARKER = ['CLAUDE.md', 'AGENTS.md', '.git', '.coop', 'package.json']
@@ -131,9 +199,12 @@ export function sprachDatei(datei: string): string {
 
 export class Projekte {
   private reg: Ablage<Register>
+  /** Ein Ordner ist neu ins Register gekommen (Leiste, `coop` aus einem unbekannten Ordner, Suche unter den Wurzeln). */
+  beiNeu: () => void = () => undefined
 
-  constructor() {
-    this.reg = new Ablage<Register>(path.join(HOME, 'projekte.json'), 1, () => ({
+  /** `register`: Datei des Registers; anders als die Vorgabe nur in Tests, die zwei Rechner nachstellen. */
+  constructor(register = path.join(HOME, 'projekte.json')) {
+    this.reg = new Ablage<Register>(register, 1, () => ({
       // Keine Vorgabe: wo Projekte liegen, sagt man dem Deck in den Einstellungen oder über „Verzeichnis hinzufügen“.
       wurzeln: [],
       projekte: {},
@@ -169,12 +240,37 @@ export class Projekte {
       for (const e of eintraege) {
         if (!e.isDirectory() || UEBERSPRINGEN.test(e.name)) continue
         const pfad = path.join(wurzel, e.name)
-        if (r.wurzeln.includes(pfad)) continue
+        if (r.wurzeln.includes(pfad) || this.vergessenIst(pfad)) continue
         if (!MARKER.some((m) => fs.existsSync(path.join(pfad, m)))) continue
         this.eintragen(pfad)
       }
     }
+    this.arbeitenSuchen(false)
     this.reg.save()
+  }
+
+  private zuletztArbeiten = 0
+
+  /**
+   * Nimmt die Arbeiten jedes Werkzeugs auf (R-74): jeden Ordner, der zu einem seiner Muster passt, außer denen, die der
+   * Mensch aus der Liste genommen hat (R-82). Eine Arbeit ist ein Projekt wie jedes andere, mit eigenem `.coop/`; das
+   * Register merkt sich nur, unter welchem Werkzeug sie gefunden wurde.
+   */
+  arbeitenSuchen(speichern = true): void {
+    const r = this.reg.get()
+    this.zuletztArbeiten = Date.now()
+    let geaendert = false
+    for (const [wpid, e] of Object.entries(r.projekte)) {
+      const d = readJson<{ art?: unknown; arbeiten?: unknown }>(path.join(e.pfad, '.coop', 'project.json'), {})
+      if (!istWerkzeug(d) || e.werkzeug) continue
+      for (const ordner of arbeitsOrdner(e.pfad, musterAus(d.arbeiten))) {
+        if (this.vergessenIst(ordner)) continue
+        const pid = this.eintragen(ordner)
+        const x = r.projekte[pid]
+        if (pid !== wpid && x && x.werkzeug !== wpid) { x.werkzeug = wpid; geaendert = true }
+      }
+    }
+    if (geaendert || speichern) this.reg.save()
   }
 
   /**
@@ -190,7 +286,7 @@ export class Projekte {
     const kennung = dateiKennung(pfad)
     if (kennung) {
       const e = Object.hasOwn(r.projekte, kennung) ? r.projekte[kennung] : undefined
-      if (!e) { r.projekte[kennung] = { pfad, festgeschrieben: true }; return kennung }
+      if (!e) { r.projekte[kennung] = { pfad, festgeschrieben: true }; this.beiNeu(); return kennung }
       // Umziehen nur, was das Deck selbst festgeschrieben hat und dessen alter Ordner fehlt: ein fremder Ordner,
       // der eine Kennung vorgibt, übernimmt kein bestehendes Projekt mit seinen Einstellungen und Ordnern.
       if (e.festgeschrieben && !fs.existsSync(e.pfad)) {
@@ -201,7 +297,7 @@ export class Projekte {
       }
     }
     const pid = projektId(pfad)
-    if (!Object.hasOwn(r.projekte, pid)) r.projekte[pid] = { pfad }
+    if (!Object.hasOwn(r.projekte, pid)) { r.projekte[pid] = { pfad }; this.beiNeu() }
     return pid
   }
 
@@ -216,16 +312,86 @@ export class Projekte {
     this.suchen()
   }
 
-  hinzufuegen(pfad: string): Projekt | null {
+  /**
+   * Nimmt einen Ordner als Projekt auf. `vonSelbst`: nicht der Mensch hat ihn gewählt, sondern ein Weg wie `coop` aus
+   * dem Ordner; einen Ordner, den er aus der Liste genommen hat, nimmt das dann nicht wieder auf (R-82).
+   */
+  hinzufuegen(pfad: string, o: { vonSelbst?: boolean } = {}): Projekt | null {
     const abs = path.resolve(pfad.replace(/^~/, os.homedir()))
     if (!fs.existsSync(abs) || !fs.statSync(abs).isDirectory()) return null
+    if (this.vergessenIst(abs)) {
+      if (o.vonSelbst) return null
+      const r = this.reg.get()
+      r.vergessen = (r.vergessen ?? []).filter((x) => x !== abs)
+      if (!r.vergessen.length) delete r.vergessen
+    }
     const pid = this.eintragen(abs)
     this.reg.save()
+    const p = this.get(pid)
+    if (p?.art === 'werkzeug') this.arbeitenSuchen()
     return this.get(pid)
+  }
+
+  /** Marken für Projekte anderer Rechner, wie sie hier gelten (R-82). */
+  fernMarken(): Record<string, FernMarke> {
+    return { ...(this.reg.get().fernMarken ?? {}) }
+  }
+
+  /**
+   * Favorit oder Ausblenden für ein Projekt eines anderen Rechners setzen, hier (R-82). Ohne beides fällt die Marke weg.
+   * `p.id` ist die Kennung dort, mit oder ohne `@rechner:` davor.
+   */
+  fernMarkeSetzen(rechner: string, p: { id: string; kennung?: string; name?: string }, patch: { favorit?: boolean; ausgeblendet?: boolean }): FernMarke | null {
+    const r = this.reg.get()
+    const k = fernSchluessel(rechner, p)
+    const alt = r.fernMarken && Object.hasOwn(r.fernMarken, k) ? r.fernMarken[k] : undefined
+    const roh = p.id.startsWith(`@${rechner}:`) ? p.id.slice(rechner.length + 2) : p.id
+    const favorit = patch.favorit ?? !!alt?.favorit
+    const ausgeblendet = patch.ausgeblendet ?? !!alt?.ausgeblendet
+    const name = (typeof p.name === 'string' ? p.name : alt?.name ?? roh).replace(/[\u0000-\u001f\u007f]+/g, ' ').slice(0, 120)
+    const m: FernMarke = { rechner, id: roh, name, ...(p.kennung ? { kennung: p.kennung } : {}), ...(favorit ? { favorit: true } : {}), ...(ausgeblendet ? { ausgeblendet: true } : {}) }
+    const fm = (r.fernMarken ??= {})
+    if (favorit || ausgeblendet) fm[k] = m
+    else delete fm[k]
+    if (!Object.keys(fm).length) delete r.fernMarken
+    this.reg.save()
+    return favorit || ausgeblendet ? m : null
+  }
+
+  /** Hat der Mensch diesen Ordner aus der Liste genommen (R-82)? */
+  vergessenIst(pfad: string): boolean {
+    return (this.reg.get().vergessen ?? []).includes(path.resolve(pfad))
+  }
+
+  /**
+   * Nimmt ein Projekt aus der Liste (R-82). Keine Datei wird angefasst: es verschwindet nur der Eintrag dieses Rechners
+   * (mit Favorit, Ausblenden, CLI, weiteren Ordnern), und der Ordner wird vermerkt, damit ihn das Suchen nicht wieder
+   * aufnimmt. Name, Angaben und Kennung stehen in `.coop/project.json` und kommen beim Wiederhinzufügen mit.
+   * Bestätigungen von Diensten und die Heimat (R-63, V14) bleiben: beides hat der Mensch ausdrücklich gegeben.
+   */
+  vergessen(pid: string): boolean {
+    const e = this.eintrag(pid)
+    if (!e) return false
+    const r = this.reg.get()
+    const abs = path.resolve(e.pfad)
+    delete r.projekte[pid]
+    // Ein Werkzeug nimmt seine Arbeiten mit (R-74), ohne sie zu vermerken: wird es wieder aufgenommen, kommen sie wieder.
+    for (const k of this.arbeitenVon(pid)) delete r.projekte[k]
+    if (!(r.vergessen ?? []).includes(abs)) r.vergessen = [...(r.vergessen ?? []), abs]
+    this.reg.save()
+    return true
+  }
+
+  /** Kennungen der Arbeiten, die unter diesem Werkzeug gefunden wurden (R-74). */
+  arbeitenVon(wpid: string): string[] {
+    const r = this.reg.get().projekte
+    return Object.keys(r).filter((k) => r[k].werkzeug === wpid)
   }
 
   liste(): Projekt[] {
     this.wiederfinden()
+    // Neue Ordner unter einem Werkzeug erscheinen von selbst, höchstens alle paar Sekunden gesucht.
+    if (Date.now() - this.zuletztArbeiten > 5000) this.arbeitenSuchen(false)
     const r = this.reg.get()
     return Object.keys(r.projekte)
       .map((pid) => this.get(pid))
@@ -239,6 +405,7 @@ export class Projekte {
     const e = Object.hasOwn(r.projekte, pid) ? r.projekte[pid] : undefined
     if (!e || !fs.existsSync(e.pfad)) return null
     const datei = readJson<Partial<ProjektDatei>>(path.join(e.pfad, '.coop', 'project.json'), {})
+    const werkzeug = e.werkzeug ? this.werkzeugVon(e.werkzeug, e.pfad) : undefined
     return {
       id: pid,
       pfad: e.pfad,
@@ -252,7 +419,24 @@ export class Projekte {
       meta: metaAus(datei),
       ordner: (e.ordner ?? []).map((o) => ({ ...o, da: fs.existsSync(o.pfad) })),
       ordnerOffen: !!e.ordnerOffen,
+      ...(kennungAus(datei.id) ? { kennung: datei.id as string } : {}),
+      ...(istWerkzeug(datei) && !werkzeug ? { art: 'werkzeug' as const, arbeiten: musterAus(datei.arbeiten) } : {}),
+      ...(werkzeug ? { werkzeug } : {}),
     }
+  }
+
+  /**
+   * Das Werkzeug einer Arbeit, wenn es noch eines ist und sein Muster noch auf den Ordner passt (R-74). Sonst ist der
+   * Ordner ein gewöhnliches Projekt: ein geändertes Muster oder ein entferntes `art` wirkt sofort.
+   */
+  private werkzeugVon(wpid: string, pfad: string): Projekt['werkzeug'] {
+    const r = this.reg.get().projekte
+    const w = Object.hasOwn(r, wpid) ? r[wpid] : undefined
+    if (!w) return undefined
+    const d = readJson<Partial<ProjektDatei>>(path.join(w.pfad, '.coop', 'project.json'), {})
+    const rel = path.relative(w.pfad, pfad).split(path.sep).join('/')
+    if (!istWerkzeug(d) || !passt(musterAus(d.arbeiten), rel)) return undefined
+    return { id: wpid, ...(kennungAus(d.id) ? { kennung: d.id } : {}), name: (typeof d.name === 'string' && d.name) || w.name || path.basename(w.pfad) }
   }
 
   /** Angaben zum Projekt setzen (PS-17). */
@@ -263,7 +447,10 @@ export class Projekte {
     const zeile = (x: unknown, n: number) => (typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, n) : '') || undefined
     const v: Veroeffentlichung = m.veroeffentlichung && STAENDE.includes(m.veroeffentlichung) ? m.veroeffentlichung : 'privat'
     const ort = zeile(m.ort, 300)
-    d.meta = { veroeffentlichung: v, lizenz: zeile(m.lizenz, 60), ort: ort && /^https?:\/\/\S+$/.test(ort) ? ort : undefined, ...(m.grundregel === false ? { grundregel: false } : {}) }
+    const meta = { veroeffentlichung: v, lizenz: zeile(m.lizenz, 60), ort: ort && /^https?:\/\/\S+$/.test(ort) ? ort : undefined, ...(m.grundregel === false ? { grundregel: false } : {}) }
+    // Dieselben Angaben, wie sie gelten (fehlende Angaben sind die Vorgaben): nichts zu schreiben.
+    if (gleich(metaAus(d), metaAus({ meta }))) return p
+    d.meta = meta
     this.dateiSchreiben(p, d)
     return this.get(pid)
   }
@@ -288,18 +475,47 @@ export class Projekte {
   }
 
   /**
-   * Schreibt die Kennung in `.coop/project.json`, wenn das Projekt einen `.coop`-Ordner hat und dort noch keine
-   * steht. Ohne `.coop` entsteht nichts (PS-08); die Kennung kommt dann mit der ersten Datei des Decks.
+   * Beim Öffnen: Schreibt die Kennung in `.coop/project.json`, wenn das Projekt einen `.coop`-Ordner hat und dort noch
+   * keine steht. Ohne `.coop` entsteht nichts (PS-08); die Kennung kommt dann mit der ersten Datei des Decks.
+   * Steht dort eine, schreibt das Öffnen nichts: Liegt das Projekt auch auf einem anderen Rechner (abgeglichener Ordner),
+   * gilt die Kennung der Datei, und dieser Rechner merkt sie sich, statt seine eigene zurückzuschreiben.
    */
   kennungFestschreiben(p: Projekt): void {
     if (!p.hatCoop) return
     // Gerade unlesbar: dann ist offen, ob eine Kennung darin steht. Beim nächsten Öffnen wieder.
-    try { readJsonStreng(path.join(coopDir(p), 'project.json'), {}) } catch { return }
-    const d = this.datei(p)
-    if (!d.id) return this.dateiSchreiben(p, d)
-    // Steht die eigene Kennung schon in der Datei (etwa von einem anderen Werkzeug geschrieben), gilt sie als festgeschrieben.
+    let roh: { id?: unknown }
+    try { roh = readJsonStreng<{ id?: unknown }>(path.join(coopDir(p), 'project.json'), {}) } catch { return }
+    const inDatei = kennungAus(roh.id) ? roh.id : undefined
+    if (!inDatei) return this.dateiSchreiben(p, this.datei(p))
     const e = this.eintrag(p.id)
-    if (d.id === p.id && e && !e.festgeschrieben) { e.festgeschrieben = true; this.reg.save() }
+    if (!e || this.kopieVon(p, inDatei)) return
+    let geaendert = false
+    // Steht die eigene Kennung schon in der Datei (etwa von einem anderen Werkzeug geschrieben), gilt sie als festgeschrieben.
+    if (inDatei === p.id && !e.festgeschrieben) { e.festgeschrieben = true; geaendert = true }
+    if (e.kennung !== inDatei) { e.kennung = inDatei; geaendert = true }
+    if (geaendert) this.reg.save()
+  }
+
+  /**
+   * Trägt der Ordner die Kennung eines anderen Projekts dieses Rechners, dessen Ordner es noch gibt? Dann ist er eine
+   * Kopie (siehe `eintragen`) und bekommt beim ersten Schreiben seine eigene. Ein Ordner, der auf einem anderen Rechner
+   * dasselbe Projekt ist, ist das nicht: dessen Kennung kennt dieses Register nicht unter einem anderen Pfad.
+   */
+  private kopieVon(p: Projekt, kennung: string): boolean {
+    if (kennung === p.id) return false
+    const r = this.reg.get().projekte
+    if (Object.hasOwn(r, kennung) && r[kennung].pfad !== p.pfad && fs.existsSync(r[kennung].pfad)) return true
+    return Object.entries(r).some(([k, e]) => k !== p.id && e.kennung === kennung && e.pfad !== p.pfad && fs.existsSync(e.pfad))
+  }
+
+  /**
+   * Vergibt die Kennung in `.coop/project.json`, auch ohne `.coop`-Ordner (R-63): wer die Heimat festlegt, braucht sie,
+   * damit der andere Rechner das Projekt erkennt. Nur der künftige Heimatrechner ruft das, nie zwei zugleich.
+   */
+  kennungVergeben(p: Projekt): Projekt {
+    if (p.kennung) return p
+    this.dateiSchreiben(p, this.datei(p))
+    return this.get(p.id) ?? p
   }
 
   /** Name des Projekts, unabhängig vom Ordner (PS-16). Leer nimmt wieder den Ordnernamen. */
@@ -330,14 +546,26 @@ export class Projekte {
     return { ...d, format: 1, dienste: Array.isArray(d.dienste) ? d.dienste : [] }
   }
 
-  /** Schreibt `.coop/project.json`, immer mit der Kennung des Projekts vorn. */
+  /**
+   * Schreibt `.coop/project.json`, mit der Kennung vorn, und nur, wenn sich der Inhalt ändert: Liegt der Ordner auch auf
+   * einem anderen Rechner, wäre jedes Schreiben ohne Änderung eine Änderung dort (Abgleich, Konfliktkopien).
+   * Die Kennung ist die der Datei, wenn sie eine trägt; eine vorhandene wird nie überschrieben, außer in einer Kopie
+   * (`kopieVon`). Trägt sie keine, die zuletzt gemerkte, sonst die des Registers.
+   */
   dateiSchreiben(p: Projekt, d: ProjektDatei): void {
     const { format, id: _alt, ...rest } = d
+    const pfad = path.join(coopDir(p), 'project.json')
     // `d` stammt aus `datei()`; war die Datei dabei unlesbar, fehlen darin Dienste und Angaben. Dann nicht schreiben.
-    readJsonStreng(path.join(coopDir(p), 'project.json'), {})
-    writeJson(path.join(coopDir(p), 'project.json'), { format, id: p.id, ...rest })
+    const roh = readJsonStreng<Record<string, unknown> | null>(pfad, null)
     const e = this.eintrag(p.id)
-    if (e && !e.festgeschrieben) { e.festgeschrieben = true; this.reg.save() }
+    const inDatei = roh && kennungAus(roh.id) && !this.kopieVon(p, roh.id) ? roh.id : undefined
+    const id = inDatei ?? (e?.kennung && !this.kopieVon(p, e.kennung) ? e.kennung : p.id)
+    const neu = { format, id, ...rest }
+    if (!roh || !gleich(roh, neu)) writeJson(pfad, neu)
+    if (!e) return
+    const festschreiben = id === p.id && !e.festgeschrieben
+    if (festschreiben) e.festgeschrieben = true
+    if (festschreiben || e.kennung !== id) { e.kennung = id; this.reg.save() }
   }
 
   /** Kennung dessen, was bestätigt wird: wer bestätigt, nennt sie, damit Gezeigtes und Bestätigtes dasselbe sind. */
@@ -352,6 +580,41 @@ export class Projekte {
 
   dienstFreigeben(p: Projekt, d: Dienst): void {
     this.reg.get().dienstFreigaben[dienstSchluessel(p, d)] = true
+    this.reg.save()
+  }
+
+  /** Wie ein Dienst an diesem Rechner geschaltet ist (R-74); ohne Eintrag `undefined`. */
+  dienstSchaltung(p: Pick<Projekt, 'id'>, name: string): 'an' | 'aus' | undefined {
+    const s = this.reg.get().dienstSchaltung
+    const k = `${p.id}|${name}`
+    return s && Object.hasOwn(s, k) ? s[k] : undefined
+  }
+
+  /** Ist der Dienst an diesem Rechner aus? Die eigene Schaltung geht vor, sonst gilt `aus` der Projektdatei (R-80). */
+  dienstAus(p: Pick<Projekt, 'id'>, d: Pick<Dienst, 'name' | 'aus'>): boolean {
+    const s = this.dienstSchaltung(p, d.name)
+    return s ? s === 'aus' : !!d.aus
+  }
+
+  /** Schaltet einen Dienst an diesem Rechner (`null`: Schaltung vergessen). Schreibt nur den Zustand, nie das Projekt. */
+  dienstSchalten(p: Pick<Projekt, 'id'>, name: string, an: boolean | null, neuerName?: string): void {
+    const r = this.reg.get()
+    const s = (r.dienstSchaltung ??= {})
+    const k = `${p.id}|${name}`
+    const vorher = Object.hasOwn(s, k) ? s[k] : undefined
+    delete s[k]
+    if (neuerName !== undefined) { if (vorher) s[`${p.id}|${neuerName}`] = vorher }
+    else if (an !== null) s[k] = an ? 'an' : 'aus'
+    if (!Object.keys(s).length) delete r.dienstSchaltung
+    this.reg.save()
+  }
+
+  /** Vergisst die Bestätigung eines entfernten Dienstes, wenn kein verbliebener Dienst des Projekts dieselbe trägt. */
+  dienstFreigabeVergessen(p: Projekt, d: Dienst, verbleibend: Dienst[]): void {
+    const k = dienstSchluessel(p, d)
+    const f = this.reg.get().dienstFreigaben
+    if (!f[k] || verbleibend.some((x) => dienstSchluessel(p, x) === k)) return
+    delete f[k]
     this.reg.save()
   }
 
@@ -489,10 +752,47 @@ export function metaRegeln(m: ProjektMeta): string[] {
   return r
 }
 
+/** Derselbe Inhalt, gleich in welcher Reihenfolge die Felder stehen; Felder ohne Wert zählen nicht (wie in JSON). */
+function gleich(a: unknown, b: unknown): boolean {
+  const ordnen = (x: unknown): unknown => Array.isArray(x) ? x.map(ordnen)
+    : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined).sort(([k], [l]) => (k < l ? -1 : k > l ? 1 : 0)).map(([k, v]) => [k, ordnen(v)]))
+    : x
+  return JSON.stringify(ordnen(a)) === JSON.stringify(ordnen(b))
+}
+
+const kennungAus = (id: unknown): id is string => typeof id === 'string' && /^[a-z0-9][a-z0-9-]{3,63}$/i.test(id)
+
+/**
+ * Ordner unter einem Werkzeug, die zu seinen Mustern passen (R-74). Nur echte Ordner, keine Verweise (sie führten aus
+ * dem Werkzeug hinaus), keine versteckten und keine, die das Suchen auch sonst überspringt (`node_modules`, …).
+ */
+function arbeitsOrdner(wurzel: string, muster: string[]): string[] {
+  const aus = new Set<string>()
+  for (const m of muster) {
+    let stufe = [wurzel]
+    for (const teil of m.split('/')) {
+      const naechste: string[] = []
+      for (const o of stufe) {
+        if (!teil.includes('*')) {
+          const x = path.join(o, teil)
+          try { if (fs.lstatSync(x).isDirectory()) naechste.push(x) } catch { /* fehlt */ }
+          continue
+        }
+        let namen: fs.Dirent[] = []
+        try { namen = fs.readdirSync(o, { withFileTypes: true }) } catch { continue }
+        for (const n of namen) if (n.isDirectory() && !n.name.startsWith('.') && !UEBERSPRINGEN.test(n.name) && teilPasst(teil, n.name)) naechste.push(path.join(o, n.name))
+      }
+      stufe = naechste.slice(0, MAX_ARBEITEN)
+    }
+    for (const o of stufe) if (aus.size < MAX_ARBEITEN) aus.add(o)
+  }
+  return [...aus]
+}
+
 /** Kennung aus `.coop/project.json` eines Ordners, wenn sie die Form einer Kennung hat. */
 function dateiKennung(pfad: string): string | undefined {
   const id = readJson<{ id?: unknown }>(path.join(pfad, '.coop', 'project.json'), {}).id
-  return typeof id === 'string' && /^[a-z0-9][a-z0-9-]{3,63}$/i.test(id) ? id : undefined
+  return kennungAus(id) ? id : undefined
 }
 
 function dienstSchluessel(p: Projekt, d: Dienst): string {

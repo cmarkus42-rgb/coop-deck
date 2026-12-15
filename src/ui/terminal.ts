@@ -2,7 +2,7 @@
 import { Terminal, type ITheme } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { WebLinksAddon } from '@xterm/addon-web-links'
-import { deck } from './bruecke'
+import { deck, ruf } from './bruecke'
 import { pfadeIn } from './pfade'
 import { terminalFarben, type Palette, type ThemaId } from '../core/thema'
 
@@ -19,6 +19,8 @@ interface Eintrag {
   warte?: ReturnType<typeof setTimeout>
   /** So oft ist der Schnappschuss hintereinander gescheitert. */
   fehl?: number
+  /** Session eines anderen Rechners, der gerade nicht verbunden ist: keine Eingabe, kein Schnappschuss. */
+  eingefroren?: boolean
 }
 
 /**
@@ -134,7 +136,7 @@ function anlegen(sid: string): Eintrag {
   })
   const el = document.createElement('div')
   el.style.height = '100%'
-  term.onData((d) => deck.eingabe(sid, d))
+  term.onData((d) => { if (!e.eingefroren) deck.eingabe(sid, d) })
   const e: Eintrag = { term, fit, el, zustand: 'neu', seq: 0, puffer: [], cols: 0, rows: 0, offen: false }
   terminals.set(sid, e)
   return e
@@ -164,7 +166,7 @@ export function ausgabe(sid: string, data: string, seq: number): void {
 /** Passt die Größe an und holt beim ersten Mal (oder nach `neu`) den Bildschirm aus tmux. */
 export async function anpassen(sid: string, neu = false): Promise<void> {
   const e = terminals.get(sid)
-  if (!e || !e.el.isConnected || e.el.clientWidth < 40) return
+  if (!e || !e.el.isConnected || e.el.clientWidth < 40 || e.eingefroren) return
   if (!e.offen) {
     await schriftBereit
     if (e.offen || !e.el.isConnected) return
@@ -199,7 +201,7 @@ async function abgleichen(sid: string, e: Eintrag): Promise<void> {
   e.rows = d.rows
   let snap: { wiederherstellen: string; seq: number } | null
   try {
-    snap = (await deck.ruf('verbinden', sid, d.cols, d.rows)) as typeof snap
+    snap = await ruf<typeof snap>('verbinden', sid, d.cols, d.rows)
   } catch {
     // Scheitert der Schnappschuss, blieb das Terminal sonst für immer auf „verbindet“: leer, und jede Ausgabe nur im Puffer.
     if (terminals.get(sid) !== e) return
@@ -235,7 +237,33 @@ export function einfuegen(sid: string, roh: string): void {
   else deck.eingabe(sid, text.replace(/\s*\n+\s*/g, ' ').replace(/\t/g, ' ').trim())
 }
 
+/**
+ * Einfrieren, solange der Rechner einer entfernten Session getrennt ist (R-62): der Bildschirm bleibt stehen, Tasten
+ * gehen nirgends hin. Beim Auftauen kommt der Bildschirm neu von dort; was dazwischen geschah, kam ja nicht an.
+ */
+export function einfrieren(sid: string, an: boolean): void {
+  const e = terminals.get(sid)
+  if (!e || !!e.eingefroren === an) return
+  e.eingefroren = an
+  e.el.classList.toggle('eingefroren', an)
+  if (an) { clearTimeout(e.warte); return }
+  e.zustand = 'neu'
+  void anpassen(sid)
+}
+
 export function zuruecksetzen(sid: string): void {
   const e = terminals.get(sid)
   if (e) e.zustand = 'neu'
+}
+
+/**
+ * Die Verbindung zum Kern war weg (R-58): was dazwischen ausgegeben wurde, kam nicht an. Jedes Terminal
+ * holt seinen Bildschirm neu aus tmux; sichtbare sofort, verdeckte, sobald ihr Reiter wieder vorn ist.
+ */
+export function alleNeuVerbinden(): void {
+  for (const [sid, e] of terminals) {
+    clearTimeout(e.warte)
+    e.zustand = 'neu'
+    void anpassen(sid)
+  }
 }

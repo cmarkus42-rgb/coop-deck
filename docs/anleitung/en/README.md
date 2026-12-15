@@ -4,6 +4,7 @@
 
 The same guide is built into the deck: button “Guide” at the top right. [Deutsch](../de/README.md)
 
+- [Setup](00-einrichtung.md)
 - [First steps](01-start.md)
 - [Sessions](02-sessions.md)
 - [Artifacts](03-artefakte.md)
@@ -15,3 +16,4 @@ The same guide is built into the deck: button “Guide” at the top right. [Deu
 - [Services](09-dienste.md)
 - [The coop command](10-befehl-coop.md)
 - [Data and security](11-daten-und-sicherheit.md)
+- [Several computers](12-mehrere-rechner.md)

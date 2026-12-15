@@ -255,13 +255,21 @@ test('Melden: mit Bot über Telegram, ohne Bot als Mitteilung; das Token bleibt 
   process.env.COOP_DECK_TELEGRAM_API = `http://127.0.0.1:${(tele.address() as { port: number }).port}/`
   const { deck, k, p, zu } = await aufbau('p-melden')
   const mitteilungen: string[][] = []
-  deck.on('melden', (kopf: string, text: string) => mitteilungen.push([kopf, text]))
+  // Mitteilung am Rechner: im Kern über das Fenster oder das System (R-59); hier nachgestellt.
+  let zeigbar = true
+  deck.mitteiler = async (kopf: string, text: string) => { if (zeigbar) mitteilungen.push([kopf, text]); return zeigbar }
   try {
     // Nicht eingerichtet: Mitteilung am Rechner, und die Session erfährt es.
     let r = await deck.befehl(['melden', 'Der Druck ist fertig.'], k)
     assert.equal(r.code, 0)
     assert.match(r.aus, /Mitteilung am Rechner/)
-    assert.deepEqual(mitteilungen, [[p.name, 'Der Druck ist fertig.']])
+    assert.deepEqual(mitteilungen, [[`Coop Deck — ${p.name}`, 'Der Druck ist fertig.']])
+    // Ohne Fenster und ohne Mitteilung des Systems kommt sie nirgends an: die Session erfährt auch das.
+    zeigbar = false
+    r = await deck.befehl(['melden', 'Ins Leere.'], k)
+    assert.equal(r.code, 1)
+    assert.match(r.aus, /nirgends angekommen/)
+    zeigbar = true
     assert.equal(gesehen.length, 0)
     assert.match(deck.briefing(p, { id: 'x', titel: 'Probe', roadmap: undefined, zweck: undefined }), /coop melden .*Mitteilung auf/)
 
@@ -302,12 +310,12 @@ test('Melden: mit Bot über Telegram, ohne Bot als Mitteilung; das Token bleibt 
 
     // Eine Schleife wird gebremst.
     antwort = { status: 200, json: { ok: true } }
-    deck.meldeGrenze = 4
+    deck.meldeGrenze = 5
     r = await deck.befehl(['melden', 'vier'], k)
     assert.equal(r.code, 0)
     r = await deck.befehl(['melden', 'fünf'], k)
     assert.equal(r.code, 1)
-    assert.match(r.aus, /Mehr als 4 Meldungen/)
+    assert.match(r.aus, /Mehr als 5 Meldungen/)
     assert.equal((await deck.befehl(['melden', '  '], k)).code, 1)
   } finally {
     delete process.env.COOP_DECK_TELEGRAM_API
@@ -454,7 +462,7 @@ test('Fragen räumen sich ab: im Gespräch geklärt, zurückgezogen oder von Han
     assert.deepEqual(offen(), [])
     assert.equal(pk.fragen(p.pfad).find((x) => x.id === frisch)!.erledigt?.wie, 'mensch')
     // Eine Antwort im Eingang gilt weiter und hebt „erledigt“ auf.
-    deck.frageBeantworten(p.id, frisch, { option: 'A' })
+    deck.frageBeantworten(p.id, frisch, { option: 'A' }, 'deck')
     const b = pk.fragen(p.pfad).find((x) => x.id === frisch)!
     assert.equal(b.erledigt, undefined)
     assert.match(pk.antwortAlsText(b), /A — ja/)

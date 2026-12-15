@@ -394,7 +394,7 @@ test('Anlegen: leere Datei oder Ordner, nichts wird überschrieben, Namen sind e
   assert.deepEqual(dt.anlegen(p, '', 'a.txt', 'datei', { frei: true }), { pfad: 'a 2.txt' })
   assert.deepEqual(dt.anlegen(p, '', 'src', 'ordner', { frei: true }), { pfad: 'src 2' })
   for (const n of ['', '  ', '.', '..', 'a/b', 'a\\b', '../x', 'a\nb', 'x'.repeat(300)]) assert.equal(grund(() => dt.anlegen(p, '', n, 'datei')), 'name', JSON.stringify(n))
-  assert.equal(grund(() => dt.anlegen(p, '', '.env', 'datei')), 'geheim')
+  assert.equal(grund(() => dt.anlegen(p, '', '.ssh', 'ordner')), 'geheim')
   assert.equal(grund(() => dt.anlegen(p, '.coop', 'x.json', 'datei')), 'verwaltung')
   assert.equal(grund(() => dt.anlegen(p, '.git', 'x', 'datei')), 'git')
   assert.equal(grund(() => dt.anlegen(p, 'a.txt', 'x', 'datei')), 'keinOrdner')
@@ -605,4 +605,38 @@ test('Sperrliste: Dateibrowser und die älteren Dateiwege sperren dieselben Name
     assert.throws(() => dt.lesen(p, f), (e: { grund?: string }) => e.grund === 'geheim' || e.grund === 'git', `Dateibrowser: ${f}`)
   }
   for (const f of frei) { assert.equal(basis.istGesperrt(f), false, `Kern: ${f}`); dt.lesen(p, f) }
+})
+
+test('Zugangsdaten: anlegen geht, leer und nur für den Besitzer; geöffnet wird im Texteditor, nie im Deck', async () => {
+  const p = projekt('zugang', { '.gitignore': 'secrets.yaml\nweg.txt\n', 'weg.txt': 'x', 'firmware/auge.yaml': 'a', '.ssh/config': 'x', '.git-nicht': '', '.coop/.env': 'x' })
+  execFileSync('git', ['init', '-q', p])
+  assert.deepEqual(dt.anlegen(p, 'firmware', 'secrets.yaml', 'datei'), { pfad: 'firmware/secrets.yaml' })
+  const datei = path.join(p, 'firmware/secrets.yaml')
+  assert.equal(fs.readFileSync(datei, 'utf-8'), '')
+  if (process.platform !== 'win32') assert.equal(fs.statSync(datei).mode & 0o777, 0o600)
+  // Was es gibt, bleibt. Ein zweiter Name („secrets 2.yaml“) wäre nicht mehr gesperrt und entsteht deshalb nicht.
+  fs.writeFileSync(datei, 'GEHEIM=1')
+  for (const frei of [false, true]) assert.equal(grund(() => dt.anlegen(p, 'firmware', 'secrets.yaml', 'datei', { frei })), 'gibtEs')
+  // git ignoriert sie; im Baum steht sie trotzdem, sonst sieht man nicht, dass es sie gibt. Anderes Ignoriertes bleibt weg.
+  const l = dt.liste(p, 'firmware')
+  const e = l.eintraege.find((x) => x.name === 'secrets.yaml')!
+  assert.equal(e.gesperrt, 'geheim'); assert.equal(e.ignoriert, true); assert.equal(l.verborgen, 0)
+  assert.ok(!dt.liste(p, '').eintraege.some((x) => x.name === 'weg.txt'))
+  // Der Inhalt bleibt auf jedem anderen Weg zu.
+  assert.equal(grund(() => dt.lesen(p, 'firmware/secrets.yaml')), 'geheim')
+  assert.equal(grund(() => dt.speichern(p, 'firmware/secrets.yaml', 'x', { summe: '', trotzdem: true })), 'geheim')
+  assert.equal(grund(() => dt.ablegen(p, 'firmware', '.env', Buffer.from('x'))), 'geheim')
+
+  const gross = async (rel: string) => { try { return await dt.extern(p, rel) } catch (f) { return (f as { grund?: string }).grund } }
+  assert.equal(await gross('firmware/secrets.yaml'), 'keinEditor')
+  const auf: string[] = []
+  dt.editorSetzen(async (pfad) => { auf.push(pfad); return 'editor' })
+  try {
+    assert.deepEqual(await gross('firmware/secrets.yaml'), { ok: true, wo: 'editor' })
+    assert.deepEqual(auf, [fs.realpathSync(datei)])
+    fs.writeFileSync(path.join(p, 'laden.p12'), Buffer.from([1, 0, 2]))
+    fs.symlinkSync('/etc/hosts', path.join(p, '.env'))
+    for (const [rel, g] of [['laden.p12', 'keinText'], ['.env', 'ausserhalb'], ['../zugang/firmware/secrets.yaml', 'ausserhalb'], ['.git/config', 'git'], ['.coop/.env', 'verwaltung'], ['.ssh/config', 'geheim'], ['.ssh', 'keineDatei'], ['fehlt.key', 'fehlt']] as const) assert.equal(await gross(rel), g, rel)
+    assert.equal(auf.length, 1)
+  } finally { dt.editorSetzen(null) }
 })

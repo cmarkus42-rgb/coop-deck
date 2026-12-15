@@ -29,6 +29,14 @@ Unter **Angaben** stehen **Veröffentlichung** (privat, zur Veröffentlichung, v
 
 **Weitere Ordner** sind Ordner neben dem Hauptordner, etwa Unterlagen oder ein Nachbarprojekt, je mit Rolle (lesen oder schreiben) und einem Satz, wozu er da ist. Das Briefing nennt sie. Claude Code bekommt sie beim Start freigegeben, Codex die mit schreiben. Die Pfade gelten für diesen Rechner: Sie stehen unter den Daten des Decks, nicht im Projekt. Ein Ordner, den es gerade nicht gibt, ist als fehlend markiert.
 
+## Fenster und Kern
+
+Das Deck besteht aus zwei Teilen: dem Fenster und dem Kern. Der Kern hält Projekte, Sessions, Eingang, Dienste, Telegram und den Zugang fürs Handy. Das Fenster startet ihn, wenn keiner läuft, und verbindet sich mit ihm. Schließt du das Fenster, läuft der Kern weiter: Sessions arbeiten weiter, `coop frage`, `coop hinweis` und `coop melden` kommen an, Dienste laufen durch. Beim nächsten Öffnen steht alles wieder da. Stürzt der Kern ab, startet ihn das offene Fenster neu; die Sessions laufen ohnehin in tmux weiter.
+
+Ohne Fenster fehlt, was nur ein Fenster kann: Bilder für `coop bild` und das Thema des Systems. Mitteilungen zeigt dann das System selbst (unter Linux mit `notify-send`). Anhalten, starten und als Dienst einrichten: siehe [Der Befehl coop](10-befehl-coop.md), Abschnitt „Der Kern“.
+
+Ist nach einem Update der laufende Kern noch der alte, fragt das Fenster, ob es ihn neu starten soll. Sessions überleben das; Dienste, die der Kern gestartet hat, werden beendet, und die Frage nennt sie.
+
 ## Die erste Session
 
 1. Wähle das Projekt in der Leiste links.
@@ -44,7 +52,7 @@ Mehr dazu in [Sessions](02-sessions.md).
 | Kopfzeile | Sicht (**Session**, **Beide**, **Artefakt**), **Eingang**, Thema, **Diktat**, **Suchen**, **Anleitung**, **Einstellungen** |
 | Leiste links | Projekte: oben die mit laufenden Sessions, dann **Favoriten**, darunter alle, zuklappbar |
 | Linker Bereich | Sessions des Projekts, je Session ein Reiter |
-| Rechter Bereich | Artefakte und Seiten, je eines pro Reiter |
+| Rechter Bereich | Artefakte und Seiten, je eines pro Reiter; lässt sich als eigenes Fenster lösen und wieder andocken (siehe [Artefakte](03-artefakte.md)) |
 | Fußzeile | **Projekt** mit Name und Kennung, Pfad des Projekts, Dienste, was beim Öffnen startet, die CLI für neue Sessions |
 
 Die Kopfzeile und die Leiste über dem Artefakt zeigen nur Symbole; der Name steht im Tooltip. Der Pfeil links neben den Symbolen (**Beschriftungen zeigen**) klappt die Beschriftungen auf und wieder zu, je Leiste für sich, und das Deck merkt es sich. Reicht die Breite für die Worte nicht, bleibt es bei den Symbolen, bis wieder Platz ist.
@@ -64,3 +72,17 @@ Die Schrift der Terminals stellst du unter **Einstellungen** mit dem Regler ein 
 - Der Stern merkt ein Projekt als Favorit.
 - Der Knopf neben dem Stern blendet ein Projekt aus der Liste aus; unter „Ausgeblendet“ holst du es zurück.
 - Die Liste aller Projekte klappst du an ihrer Überschrift zu. Projekte mit laufenden Sessions und Favoriten bleiben sichtbar.
+
+## Projekte verwalten: Rechtsklick in der Leiste
+
+Ein Rechtsklick auf ein Projekt in der Leiste öffnet sein Menü:
+
+- **Öffnen** wie ein Klick auf die Zeile.
+- **Umbenennen** macht den Namen in der Zeile zum Eingabefeld, wie ein Doppelklick auf einen Session-Reiter. Enter übernimmt, Esc bricht ab; leer gilt wieder der Ordnername. Das geht auch für ein Projekt, das gerade nicht offen ist. Der Name landet dort, wo ihn auch **Projekt** speichert: in `.coop/project.json`.
+- **Projekteinstellungen** öffnet das Projekt, falls es nicht offen ist, und dann seine Angaben wie **Projekt** in der Fußzeile.
+- **Als Favorit merken** oder **Favorit entfernen**, **Ausblenden** oder **Einblenden**: dasselbe wie Stern und Knopf an der Zeile. Ein Favorit und ein Projekt mit laufenden Sessions lassen sich nicht ausblenden.
+- **Heimat festlegen** führt zum Festlegen der Heimat, sobald ein anderer Rechner eingetragen ist (siehe „Mehrere Rechner“).
+- **Im Finder zeigen** zeigt den Ordner im Finder, außerhalb von macOS im Dateimanager.
+- **Aus der Liste entfernen** nimmt das Projekt nach einer Rückfrage aus der Liste dieses Rechners. Keine Datei wird gelöscht, auch `.coop/` bleibt. Das Deck vergisst nur, was es auf diesem Rechner zum Projekt weiß: Favorit, CLI, weitere Ordner. Das automatische Suchen in den Projektordnern bringt es nicht zurück, und `coop` aus dem Ordner nimmt es auch nicht wieder auf. Mit **Verzeichnis hinzufügen** ist es wieder da, mit Name, Kennung und Angaben aus `.coop/project.json`. Laufen noch Sessions oder Dienste, die das Deck für das Projekt gestartet hat, bleibt es in der Liste, und das Deck sagt, was erst enden muss.
+
+Bei einem Projekt eines anderen Rechners steht im Menü gesperrt, was diesem Rechner gehört (Umbenennen, Projekteinstellungen, Ordner zeigen, Entfernen), mit seinem Namen daneben; das änderst du im Deck dort. Favorit und Ausblenden gehen, sie gelten dann hier (siehe „Mehrere Rechner“).

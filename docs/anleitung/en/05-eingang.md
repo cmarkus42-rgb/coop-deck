@@ -16,9 +16,15 @@ The **Inbox** holds everything that is waiting for you, across all projects. The
 | **From phone** | Something has arrived from the phone that no session has picked up yet. | Look at it |
 | **Service** | A service is to be offered to all projects and needs your confirmation. | **Review and confirm** |
 
+## Clearing items
+
+Every item can be cleared: questions with **Done**, everything else with **Seen**. For a session this removes the “done” or “waiting” mark, just like a look at its tab. A queue, a service awaiting confirmation, a request to the phone and a question about the home stay as they are; the window only hides them until they report again. Once nothing is left, the inbox closes by itself.
+
 ## Questions
 
-You answer a question in the inbox; the answer is typed into the session. If you settle the matter in the conversation, the deck clears the question by itself as soon as the session carries on. The session can also withdraw a question. With **Done** you take it out of the inbox without answering.
+You answer a question in the inbox; the answer is typed into the session. The first answer counts: whoever answers a second time, on the phone or on another computer, gets a message, and nothing goes to the session. If you settle the matter in the conversation, the deck clears the question by itself as soon as the session carries on. The session can also withdraw a question. With **Done** you take it out of the inbox without answering.
+
+If a session wants to change a sensitive setting, a question appears here too: session, key, old and new value. It applies only with **Apply** and does not settle itself in conversation, see [The coop command](10-befehl-coop.md).
 
 A session that has many questions at once does better with a questionnaire, see [Artifacts](03-artefakte.md).
 
