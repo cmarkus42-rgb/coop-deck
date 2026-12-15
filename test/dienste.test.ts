@@ -201,3 +201,15 @@ test('Entfernen: hält den Dienst an, nimmt ihn aus der Projektdatei und vergiss
     assert.equal((await deck.dienste(p.id)).find((x) => x.name === 'Weg')!.freigegeben, false)
   } finally { deck.stop() }
 })
+
+test('Ohne Startbefehl: der Dienst startet außerhalb des Decks, Starten tut nichts und meldet ihn nicht als gestoppt', async () => {
+  const { deck, p } = await aufbauen('p-aussen')
+  try {
+    const port = await freierPort()
+    deck.dienstSpeichern(p.id, { name: 'App', start: '', url: `http://127.0.0.1:${port}/` })
+    assert.equal((await deck.dienste(p.id))[0].zustand, 'aussen')
+    const d = (await bestaetigen(deck, p.id, 'App')).find((x) => x.name === 'App')!
+    assert.equal(d.zustand, 'aussen')
+    assert.equal(d.vonUns, false)
+  } finally { deck.stop() }
+})

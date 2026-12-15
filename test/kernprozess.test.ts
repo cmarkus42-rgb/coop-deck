@@ -257,9 +257,10 @@ test('Dienst des Kerns läuft weiter, wenn die Oberfläche geht und eine neue ko
     const aus: string[] = []
     erste.bei((n, ...x) => { if (n === 'ausgabe' && x[0] === sid) aus.push(String(x[1])) })
     await erste.ruf('verbinden', sid, 100, 30)
-    erste.senden('eingabe', sid, `env | grep -c ${z.schluessel.slice(0, 16)} ; echo "ELECTRON=$ELECTRON_RUN_AS_NODE." ; echo "vor""her"\r`)
+    // Jede Antwort mit eigenem Kennwort: manche Shells (Ubuntu mit systemd 257) setzen Steuerfolgen (OSC 3008) vor jede Zeile.
+    erste.senden('eingabe', sid, `echo "TREFFER=$(env | grep -c ${z.schluessel.slice(0, 16)})." ; echo "ELECTRON=$ELECTRON_RUN_AS_NODE." ; echo "vor""her"\r`)
     await bis(() => aus.join('').includes('vorher'), 10000, 'Ausgabe der Session')
-    assert.match(aus.join(''), /\r?\n0\r?\n/)
+    assert.match(aus.join(''), /TREFFER=0\./)
     assert.match(aus.join(''), /ELECTRON=\./)
   } finally { erste.stop() }
 

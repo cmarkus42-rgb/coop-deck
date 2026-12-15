@@ -107,7 +107,7 @@ export interface DienstZustand {
    * Zustand für die Verwaltung (R-80). `startet`: vom Deck gestartet, noch nicht erreichbar; `fehler`: der Prozess des
    * Decks endete, ohne dass jemand ihn anhielt (`fehler` sagt wie). Ein Kern vor R-80 schickt das Feld nicht.
    */
-  zustand: 'laeuft' | 'startet' | 'steht' | 'fehler' | 'unbestaetigt' | 'aus'
+  zustand: 'laeuft' | 'startet' | 'steht' | 'fehler' | 'unbestaetigt' | 'aus' | 'aussen'
   fehler?: string
 }
 
@@ -1613,7 +1613,8 @@ export class Deck extends EventEmitter {
       const fehler = this.dienstFehler.get(key)
       // Aus gilt je Rechner (R-74): die Schaltung hier, sonst `aus` der Projektdatei als Vorgabe.
       const aus = this.projekte.dienstAus(p, d)
-      const zustand: DienstZustand['zustand'] = laeuft ? 'laeuft' : vonUns ? 'startet' : aus ? 'aus' : fehler ? 'fehler' : freigegeben ? 'steht' : 'unbestaetigt'
+      // Ohne Befehl startet ein Dienst außerhalb des Decks (eine eigene App, ein anderer Rechner): das Deck öffnet ihn nur.
+      const zustand: DienstZustand['zustand'] = laeuft ? 'laeuft' : vonUns ? 'startet' : aus ? 'aus' : fehler ? 'fehler' : !d.start.trim() ? 'aussen' : freigegeben ? 'steht' : 'unbestaetigt'
       return {
         name: d.name, url: d.url, start: d.start, gemeinsam: !!d.gemeinsam, zweck: d.zweck ?? '', hilfe: d.hilfe ?? '', kennung: this.projekte.dienstKennung(p, d),
         laeuft, freigegeben, vonUns, aus, zustand, ...(fehler && zustand === 'fehler' ? { fehler } : {}),

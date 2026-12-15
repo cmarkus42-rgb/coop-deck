@@ -18,6 +18,7 @@ Ein Dienst ist eine lokale Anwendung eines Projekts, etwa ein Dev-Server. Das De
 - **{{ui.dv.z.steht}}**: bestätigt, läuft aber nicht.
 - **{{ui.dv.z.fehler}}**: der Befehl endete, ohne dass ihn jemand anhielt; daneben steht, wie (etwa mit welchem Code).
 - **{{ui.dv.z.unbestaetigt}}**: der Startbefehl wartet auf deine Bestätigung.
+- **{{ui.dv.z.aussen}}**: der Dienst hat keinen Startbefehl, nur eine Adresse, etwa eine eigene App, die du selbst öffnest. Das Deck startet ihn nicht und bietet kein Starten an; läuft er, öffnet ein Klick seine Adresse.
 - **{{ui.dv.z.aus}}**: siehe unten.
 
 Wählst du einen Dienst, zeigt die Liste darunter seine letzte Ausgabe, so wie sein Befehl sie geschrieben hat (ohne Farben, nur das Ende).

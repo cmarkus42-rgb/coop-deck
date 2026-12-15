@@ -1394,9 +1394,10 @@ function App() {
     const fremd = d.laeuft && !d.vonUns
     const punkte: MenuePunkt[] = [{ abschnitt: d.name }]
     if (d.laeuft && d.url) punkte.push({ titel: t('ui.dv.oeffnen'), aktion: () => oeffneAdresse(d.url, d.name) })
-    if (!dort && !d.aus && !d.laeuft && !d.vonUns) punkte.push({ titel: t('ui.dv.starten'), aktion: d.freigegeben ? tun('dienstStarten', false) : bestaetigen(false) })
+    const ohneBefehl = !d.start?.trim()
+    if (!dort && !d.aus && !d.laeuft && !d.vonUns && !ohneBefehl) punkte.push({ titel: t('ui.dv.starten'), aktion: d.freigegeben ? tun('dienstStarten', false) : bestaetigen(false) })
     if (d.vonUns || fremd) punkte.push({ titel: t('ui.dv.stoppen'), aktion: tun('dienstStoppen'), gesperrt: fremd, neben: fremd ? t('ui.dv.nichtVonUns') : undefined, hilfe: fremd ? t('dienst.nichtVonUns', { name: d.name }) : undefined })
-    if (!dort && !d.aus && (d.vonUns || fremd)) punkte.push({ titel: t('ui.dv.neustarten'), aktion: d.freigegeben ? tun('dienstNeustarten', false) : bestaetigen(true), gesperrt: fremd, neben: fremd ? t('ui.dv.nichtVonUns') : undefined })
+    if (!dort && !d.aus && !ohneBefehl && (d.vonUns || fremd)) punkte.push({ titel: t('ui.dv.neustarten'), aktion: d.freigegeben ? tun('dienstNeustarten', false) : bestaetigen(true), gesperrt: fremd, neben: fremd ? t('ui.dv.nichtVonUns') : undefined })
     // Bearbeiten und Entfernen schreiben in die Projektdatei: bei einem Werkzeug nur an seiner Entwicklungs-Heimat (R-74).
     const nurNutzen = r.nurNutzen ? t('ui.werkzeug.dienstNurNutzen') : ''
     if (!dort) punkte.push(nurNutzen ? { titel: t('ui.dv.bearbeiten'), gesperrt: true, hilfe: nurNutzen } : { titel: t('ui.dv.bearbeiten'), aktion: () => setDialog({ art: 'dienst', dienst: d, zurueck: verwaltung }) })
@@ -1996,7 +1997,7 @@ function App() {
             <span class="pfad mono" title={raum.projekt.pfad}>{raum.projekt.pfad}</span>
             <span class="frei" />
             {raum.dienste.map((d) => (
-              <button class={`dienst${d.aus ? ' deaktiviert' : d.gemeinsam ? (d.freigegeben ? ' gemeinsam' : ' unbestaetigt') : ''}`} title={`${d.url}\n${d.start}${d.aus ? `\n${t('ui.dv.z.aus')}` : d.gemeinsam ? `\n${t(d.freigegeben ? 'ui.fuss.dienstGemeinsam' : 'ui.fuss.dienstUnbestaetigt')}` : ''}`} onContextMenu={(e) => dienstMenue(e, d)} onClick={() => { if (d.aus || dienstZustand(d) === 'fehler') setDialog({ art: 'dienste', auswahl: d.name }); else if (d.gemeinsam && !d.freigegeben) setDialog({ art: 'dienst-start', dienst: d, projektId: raum.projekt.id }); else if (d.laeuft) oeffneAdresse(d.url, d.name); else if (d.freigegeben) void versuche(() => ruf('dienstStarten', raum.projekt.id, d.name, false)).then(() => auffrischen()); else setDialog({ art: 'dienst-start', dienst: d, projektId: raum.projekt.id }) }}>
+              <button class={`dienst${d.aus ? ' deaktiviert' : d.gemeinsam ? (d.freigegeben ? ' gemeinsam' : ' unbestaetigt') : ''}`} title={`${d.url}\n${d.start}${d.aus ? `\n${t('ui.dv.z.aus')}` : d.gemeinsam ? `\n${t(d.freigegeben ? 'ui.fuss.dienstGemeinsam' : 'ui.fuss.dienstUnbestaetigt')}` : ''}`} onContextMenu={(e) => dienstMenue(e, d)} onClick={() => { if (d.aus || dienstZustand(d) === 'fehler' || (!d.laeuft && !d.start?.trim())) setDialog({ art: 'dienste', auswahl: d.name }); else if (d.gemeinsam && !d.freigegeben) setDialog({ art: 'dienst-start', dienst: d, projektId: raum.projekt.id }); else if (d.laeuft) oeffneAdresse(d.url, d.name); else if (d.freigegeben) void versuche(() => ruf('dienstStarten', raum.projekt.id, d.name, false)).then(() => auffrischen()); else setDialog({ art: 'dienst-start', dienst: d, projektId: raum.projekt.id }) }}>
                 <span class={`led ${fussLampe(d)}`} />{d.name}
               </button>
             ))}

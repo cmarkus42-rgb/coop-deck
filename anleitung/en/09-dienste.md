@@ -18,6 +18,7 @@ A service is a local application of a project, such as a dev server. The deck st
 - **{{ui.dv.z.steht}}**: confirmed, but not running.
 - **{{ui.dv.z.fehler}}**: the command ended without anyone stopping it; next to it you see how (for instance with which code).
 - **{{ui.dv.z.unbestaetigt}}**: the start command waits for your confirmation.
+- **{{ui.dv.z.aussen}}**: the service has no start command, only an address, for example an app of its own that you open yourself. The deck does not start it and offers no Start; when it runs, a click opens its address.
 - **{{ui.dv.z.aus}}**: see below.
 
 When you select a service, the list shows its latest output below, as its command wrote it (without colours, only the end).

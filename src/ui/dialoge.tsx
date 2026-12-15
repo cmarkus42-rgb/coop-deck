@@ -418,7 +418,7 @@ function DienstDialog(p: Props & { dialog: Extract<DialogArt, { art: 'dienst' }>
 }
 
 /** Lampe je Zustand, nach den Formen von NeonCipher (StatusTag): Kreis läuft, Dreieck wartet, Quadrat Fehler, Ring steht. */
-export const DIENST_LAMPE: Record<DienstZustandArt, string> = { laeuft: 'fertig', startet: 'arbeitet', steht: 'ruhig', fehler: 'fehler', unbestaetigt: 'wartet', aus: 'aus' }
+export const DIENST_LAMPE: Record<DienstZustandArt, string> = { laeuft: 'fertig', startet: 'arbeitet', steht: 'ruhig', fehler: 'fehler', unbestaetigt: 'wartet', aus: 'aus', aussen: 'ruhig' }
 
 /**
  * Verwaltung der Dienste eines Projekts (R-80): alle mit Zustand und Adresse, die letzte Ausgabe des gewählten.

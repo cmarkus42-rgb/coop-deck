@@ -20,6 +20,7 @@ Ein Dienst ist eine lokale Anwendung eines Projekts, etwa ein Dev-Server. Das De
 - **steht**: bestätigt, läuft aber nicht.
 - **Fehler**: der Befehl endete, ohne dass ihn jemand anhielt; daneben steht, wie (etwa mit welchem Code).
 - **nicht bestätigt**: der Startbefehl wartet auf deine Bestätigung.
+- **startet außerhalb des Decks**: der Dienst hat keinen Startbefehl, nur eine Adresse, etwa eine eigene App, die du selbst öffnest. Das Deck startet ihn nicht und bietet kein Starten an; läuft er, öffnet ein Klick seine Adresse.
 - **deaktiviert**: siehe unten.
 
 Wählst du einen Dienst, zeigt die Liste darunter seine letzte Ausgabe, so wie sein Befehl sie geschrieben hat (ohne Farben, nur das Ende).

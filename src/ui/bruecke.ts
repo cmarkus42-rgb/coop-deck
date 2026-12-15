@@ -15,9 +15,9 @@ export interface Dienst {
   zustand?: DienstZustandArt
   fehler?: string
 }
-export type DienstZustandArt = 'laeuft' | 'startet' | 'steht' | 'fehler' | 'unbestaetigt' | 'aus'
+export type DienstZustandArt = 'laeuft' | 'startet' | 'steht' | 'fehler' | 'unbestaetigt' | 'aus' | 'aussen'
 /** Zustand eines Dienstes, auch von einem Rechner, der ihn noch nicht mitschickt (vor R-80). */
-export const dienstZustand = (d: Dienst): DienstZustandArt => d.zustand ?? (d.laeuft ? 'laeuft' : d.aus ? 'aus' : d.freigegeben ? 'steht' : 'unbestaetigt')
+export const dienstZustand = (d: Dienst): DienstZustandArt => d.zustand ?? (d.laeuft ? 'laeuft' : d.aus ? 'aus' : !d.start?.trim() ? 'aussen' : d.freigegeben ? 'steht' : 'unbestaetigt')
 export interface Bezug { ref?: string; label?: string; selektor?: string; inhalt?: string; datei?: string; zeile?: number; kontext?: unknown; unsicher: boolean }
 export interface Marke { nr: number; art: string; text: string; bezug: Bezug; rect?: { x: number; y: number; w: number; h: number } }
 export interface Hinweis { id: string; von: string; artefakt?: string; ref?: string; text: string }
