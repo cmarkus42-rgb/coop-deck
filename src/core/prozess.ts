@@ -29,7 +29,8 @@ import { editorBefehl, papierkorbBefehl, systemMitteilung } from './mitteilung'
 import { Fernrechner } from './fern'
 import { Heimatabgleich } from './fern/heimat'
 import { beweisAntwort, seitenSchluessel } from './fern/beweis'
-import { t, sprache as anzeigesprache } from '../texte'
+import { t, sprache as anzeigesprache, type Schluessel } from '../texte'
+import { eigeneSignatur, eigeneSignaturSetzen, signaturBestimmen } from './signatur'
 import fs from 'fs'
 
 const warte = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -98,6 +99,8 @@ export async function kernProzess(o: { warten: boolean }): Promise<void> {
   }
   const seit = zeit()
   log(t('kern.gestartet', { pid: process.pid, fassung: FASSUNG, ordner: HOME }))
+  // Wie die App signiert ist (R-95): einmal, nebenher, mit Zeitlimit. Bis es feststeht, gilt `unbekannt`; der Start wartet nicht.
+  const signaturBestimmt = signaturBestimmen({ wurzel: APP_ROOT }).then((s) => { eigeneSignaturSetzen(s); return s })
 
   const deck = new Deck()
   const mobil = new Mobil(deck)
@@ -120,9 +123,9 @@ export async function kernProzess(o: { warten: boolean }): Promise<void> {
   let fernMethoden: ReturnType<typeof fernTabelle> | null = null
   // Die Oberfläche hier erreicht Projekte und Sessions der anderen Rechner über dieselben Methoden (`fern/weiche.ts`).
   const kanal = kanalAnbinden(server, deck, () => (methoden ??= weiche({ ...kern!.methoden, ...ferne.methoden(), ...heimat.methoden() }, {
-    ferne, port: () => deck.port, melden: (name, ...a) => kanal.meldenHier(name, ...a), seitenToken: (name) => seitenToken(deck.token, name),
+    ferne, port: () => deck.port, melden: (name, ...a) => kanal.meldenHier(name, ...a), seitenToken: (name) => seitenToken(deck.seitenToken, name),
   }).methoden), { schluessel: fernSchluessel, methoden: () => (fernMethoden ??= fernTabelle(kern!.methoden, kern!.fernErsatz)) })
-  deck.seitenWeiche = (req, res) => seitenAnfrage({ ferne, port: () => deck.port, token: () => deck.token }, req, res)
+  deck.seitenWeiche = (req, res) => seitenAnfrage({ ferne, port: () => deck.port, token: () => deck.seitenToken }, req, res)
   // Ereignisse anderer Rechner nur, solange hier eine Oberfläche sie braucht; ohne sie auch kein Terminalstrom.
   kanal.beiOberflaeche((da) => { ferne.abo(da); if (!da) ferne.terminalsAus() })
   // Eigener Name: `rechner` meldet Kennung und Namen dieses Rechners (R-60), `fernrechner` die Lage der angebundenen.
@@ -150,7 +153,7 @@ export async function kernProzess(o: { warten: boolean }): Promise<void> {
   // Die Hülle erfährt bei der Anmeldung Fassung, Sprache und welche Dienste der Kern führt (sie überstehen einen Neustart, R-84).
   kanal.beiHuelle(() => ({ fassung: FASSUNG, pid: process.pid, sprache: anzeigesprache(), dienste: deck.eigeneDienste() }))
   deck.kernInfo = () => ({
-    ...rechner(), pid: process.pid, fassung: FASSUNG, seit, ordner: HOME, fenster: kanal.fensterDa(), oberflaeche: kanal.verbunden(), dienste: deck.eigeneDienste(),
+    ...rechner(), pid: process.pid, fassung: FASSUNG, seit, ordner: HOME, fenster: kanal.fensterDa(), oberflaeche: kanal.verbunden(), dienste: deck.eigeneDienste(), signatur: eigeneSignatur(),
     faehigkeiten: [`plattform:${process.platform}`, ...(kanal.fensterDa() ? ['fenster'] : [])],
   })
 
@@ -171,10 +174,22 @@ export async function kernProzess(o: { warten: boolean }): Promise<void> {
   const kennung = rechner().kennung
   deck.kernBeweis = (zufall, frage) => beweisAntwort(fernSchluessel, kennung, zufall, frage)
   deck.fernSeiten = seitenSchluessel(fernSchluessel)
-  // Mit der Nummer des Fernprotokolls (R-75): ein anderer Rechner liest sie über SSH, bevor er verbindet.
-  zugangSchreiben({ pid: process.pid, port: deck.port, schluessel: kanal.schluessel, fassung: FASSUNG, protokoll: FERN_PROTOKOLL, seit, ort: APP_ROOT })
-  fernZugangSchreiben({ pid: process.pid, port: deck.port, schluessel: fernSchluessel, fassung: FASSUNG, protokoll: FERN_PROTOKOLL, seit, ort: APP_ROOT })
+  // Mit der Nummer des Fernprotokolls (R-75): ein anderer Rechner liest sie über SSH, bevor er verbindet. Dazu die Art
+  // der Signatur (R-95), die `coop rechner test` dort nennt; ein Deck davor liest das Feld nicht und schreibt es nicht.
+  let endet = false
+  let geschrieben = eigeneSignatur()
+  const zugaengeSchreiben = () => {
+    const signatur = geschrieben = eigeneSignatur()
+    zugangSchreiben({ pid: process.pid, port: deck.port, schluessel: kanal.schluessel, fassung: FASSUNG, protokoll: FERN_PROTOKOLL, seit, ort: APP_ROOT, signatur })
+    fernZugangSchreiben({ pid: process.pid, port: deck.port, schluessel: fernSchluessel, fassung: FASSUNG, protokoll: FERN_PROTOKOLL, seit, ort: APP_ROOT, signatur })
+  }
+  zugaengeSchreiben()
   log(t('kern.bereit', { port: deck.port }))
+  // Stand die Signatur beim Schreiben noch nicht fest, kommt sie nach; nicht mehr, wenn der Kern schon endet.
+  void signaturBestimmt.then((s) => {
+    log(t('kern.signatur', { signatur: t(`cli.kern.signatur.${s}` as Schluessel) }))
+    if (!endet && s !== geschrieben) zugaengeSchreiben()
+  })
   // Ein zweites Deck älterer Bauart im selben Zustand (R-76): solange kein Fenster da ist, hält der Kern die
   // Einzelinstanz-Sperre der Fenster und weist es ab; was trotzdem durchkommt, meldet er laut.
   const buendel = eigenesBuendel(APP_ROOT)
@@ -194,7 +209,6 @@ export async function kernProzess(o: { warten: boolean }): Promise<void> {
   // Tunnel enden mit dem Kern, auch wenn er nicht über `beenden` endet.
   process.on('exit', () => ferne.stop())
 
-  let endet = false
   const beenden = async (grund: string, code = 0) => {
     if (endet) return
     endet = true

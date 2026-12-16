@@ -133,6 +133,12 @@ export const de = {
   'uebergabe.titel': 'Übergabe',
   'artefakt.dateien': 'Dateien',
   'uebergabe.kopf': '{id} vom {datum}, von „{von}“',
+  'uebergabe.kopfAus': '{id} vom {datum}, von „{von}“ aus dem Projekt „{projekt}“ ({pfad})',
+  'uebergabe.angekommen': 'Neue Übergabe {id} aus dem Projekt „{projekt}“.',
+  'uebergabe.zielUnbekannt': 'Kein Projekt „{an}“ an diesem Rechner. Nimm Name, Kennung oder Pfad wie in der Projektleiste. Ein Projekt, dessen Heimat ein anderer Rechner ist, bekommt die Übergabe dort.',
+  'uebergabe.zielMehrdeutig': '„{an}“ passt auf mehrere Projekte: {liste}. Nimm Kennung oder Pfad.',
+  'uebergabe.zielAnderswo': '{sperre} Übergaben schreibt nur die Heimat eines Projekts (V14): lege sie auf jenem Rechner an (`coop uebergabe … --an …` dort).',
+  'uebergabe.zielFern': '„{an}“ ist ein Projekt des Rechners „{rechner}“. Übergaben schreibt nur die Heimat eines Projekts (V14): lege sie auf jenem Rechner an (`coop uebergabe … --an …` dort).',
   'uebergabe.stand': 'Stand: {stand}',
   'uebergabe.offen': 'Offen:',
   'uebergabe.naechster': 'Nächster Schritt: {text}',
@@ -152,7 +158,7 @@ export const de = {
   'briefing.artefakt': '- `coop artefakt liste | neu <typ> "<titel>"` — Artefakte des Projekts.',
   'briefing.thema': '- `coop sitzung thema "<zwei bis vier Wörter>"` — benennt deinen Reiter nach dem, woran ihr gerade arbeitet. Setze es nach dem ersten Auftrag und wenn das Thema wechselt.',
   'briefing.ergebnis': '- `coop sitzung ergebnis "<ein, zwei Sätze>"` — am Ende festhalten, was getan und was offen ist.',
-  'briefing.uebergabe': '- `coop uebergabe "<Stand>" --offen "…" --naechster "…"` — Übergabe für die nächste Session: sie steht in deren Briefing.',
+  'briefing.uebergabe': '- `coop uebergabe "<Stand>" --offen "…" --naechster "…" [--an <projekt>]` — Übergabe für die nächste Session: sie steht in deren Briefing. Eine Übergabe an ein anderes Projekt immer mit `--an <projekt>` (Name, Kennung oder Pfad): sie entsteht im Zielprojekt, nie als lose Datei und nie hier (V16).',
   'briefing.einstellung': '- `coop einstellung liste | zeige <schlüssel> | setze <schlüssel> <wert> …` — Einstellungen des Decks, wenn {name} dich darum bittet. Heikle (Rechte, Daten nach außen) gelten erst, wenn {name} sie im Deck bestätigt; Geheimes siehst du nie.',
   'briefing.anfordern': '- `coop anfordern "<was du brauchst>" [--text "<worauf es ankommt>"] [--art foto|ton|beides] [--warten]` — Fotos oder gesprochene Notizen von {name}s Handy. Mit `--warten` als Hintergrundbefehl starten: er endet mit den Dateipfaden, sobald abgeschickt ist; Ton kommt als Text dazu. Nutze das, wenn du etwas sehen musst, das nicht im Rechner liegt.',
   'briefing.meldenTelegram': '- `coop melden "<ein, zwei Sätze>"` — Nachricht an {name} über Telegram. Nutze das, wenn du auf etwas Längeres gewartet hast (Build, Testlauf, Druck) und das Ergebnis da ist, oder wenn du ohne {name} nicht weiterkommst. Nicht für Zwischenstände.',
@@ -237,6 +243,8 @@ export const de = {
   'mobil.ohneTitel': 'Ohne Anfrage',
   'mobil.leer': 'Leere Datei.',
   'mobil.optionFehlt': 'Diese Antwort steht nicht zur Wahl.',
+  'mobil.antwortKopf': '# Antwort von {name} auf „{titel}“ (vom Handy)',
+  'mobil.antwortDatei': 'Dazu ein eigener Text vom Handy, nicht getippt: {datei}',
   'antwort.von': 'Antwort von {name} auf „{titel}“:',
 
   // --- Eingang und Benachrichtigung
@@ -259,6 +267,40 @@ export const de = {
   'design.aufruf': 'coop design liste',
   'design.loesenAufruf': 'coop artefakt loesen <id> (nur für Artefakte vom Typ designsystem)',
   'design.geloest': 'Gelöst: {id}. Der Ordner des Systems bleibt, wie er ist.',
+  // --- Hygiene der Artefakte (R-88, V17)
+  'hygiene.nichts': 'Nichts aufzuräumen: die Artefakte sind auf dem Stand.',
+  'hygiene.kopf': 'Aufzuräumen ({n}):',
+  'hygiene.regel': 'Regel (V17): Antworten von Fragebögen stehen danach als Entscheidungen im Projektblatt (Datum, Anlass „Fragebogen <Titel>, F<n>“); dann entfernst du den Bogen selbst. Berichte entfernst du erst, wenn {name} die Liste mit coop frage bestätigt hat; ihr Wesentliches gehört vorher ins Projektblatt oder in die Doku. Git ist das Archiv. Mechanisches räumt `coop aufraeumen erledigen` weg.',
+  'hygiene.fragebogenFertig': 'Fragebogen „{titel}“: alle {n} Fragen beantwortet.',
+  'hygiene.fragebogenTeil': 'Fragebogen „{titel}“: {b} von {n} Fragen beantwortet.',
+  'hygiene.fragebogenAlt': 'Fragebogen „{titel}“: keine Antwort seit über {tage} Tagen.',
+  'hygiene.berichtErledigt': 'Bericht „{titel}“: seine Roadmap-Punkte ({punkte}) sind erledigt oder verworfen.',
+  'hygiene.berichtAlt': 'Bericht „{titel}“: ohne Roadmap-Bezug, älter als {tage} Tage.',
+  'hygiene.berichtLose': '{datei}: Bericht ohne Artefakt, im Deck nicht zu sehen.',
+  'hygiene.rueckmeldungen': '{n} erledigte Rückmeldungen, älter als {tage} Tage.',
+  'hygiene.uebergaben': '{n} erledigte Übergaben, älter als {tage} Tage (die neueste bleibt).',
+  'hygiene.konflikt': '{datei}: Konfliktkopie eines Sync-Dienstes.',
+  'hygiene.tun.fragebogen': 'Antworten als Entscheidungen ins Projektblatt übertragen, dann `coop artefakt entfernen {id}`.',
+  'hygiene.tun.fragebogenTeil': 'Beantwortetes ins Projektblatt übertragen; den Rest mit {name} klären.',
+  'hygiene.tun.klaeren': 'Mit {name} klären, ob die Fragen noch gelten; sonst `coop artefakt entfernen {id}`.',
+  'hygiene.tun.bericht': 'Wesentliches ins Projektblatt oder die Doku; nach Bestätigung durch {name} `coop artefakt entfernen {id}`.',
+  'hygiene.tun.lose': 'Als Artefakt zeigen (`coop artefakt neu dokument "…" --quelle {datei}`) oder nach Bestätigung löschen.',
+  'hygiene.tun.mechanisch': '`coop aufraeumen erledigen`',
+  'hygiene.tun.konflikt': 'Mit dem Original vergleichen, Abweichendes übernehmen, dann die Kopie löschen.',
+  'hygiene.vermerk.fragebogen-fertig': 'beantwortet, aufräumen',
+  'hygiene.vermerk.fragebogen-teil': 'teils beantwortet',
+  'hygiene.vermerk.fragebogen-alt': 'unbeantwortet, alt',
+  'hygiene.vermerk.bericht-erledigt': 'erledigt, aufräumen',
+  'hygiene.vermerk.bericht-alt': 'alt, prüfen',
+  'hygiene.erledigt': 'Weggeräumt: {rueckmeldungen} Rückmeldungen, {uebergaben} Übergaben.',
+  'hygiene.entfernt': 'Entfernt: {id}{quelle}. Git hat den alten Stand.',
+  'hygiene.entferntQuelle': ' mit {datei}',
+  'hygiene.entfernenAufruf': 'Aufruf: coop artefakt entfernen <id>',
+  'hygiene.entfernenNicht': '{id} lässt sich nicht entfernen: eingebaut, Projektblatt, Roadmap und Übergabe gehören zum Projekt. Ein Designsystem löst coop artefakt loesen.',
+  'briefing.aufraeumen': '- `coop aufraeumen [erledigen]` — was an Artefakten fällig ist (V17: Artefakte sind lebendig). Vor jedem Push abarbeiten: Antworten von Fragebögen als Entscheidungen ins Projektblatt, dann den Bogen mit `coop artefakt entfernen <id>` weg; Berichte erst nach Bestätigung durch {name}.',
+  'mcp.aufraeumen': 'Nennt, was an Artefakten des Projekts aufzuräumen ist (beantwortete Fragebögen, erledigte Berichte, Erledigtes); mit erledigen=true räumt es das Mechanische weg. Vor jedem Push abarbeiten.',
+  'mcp.p.entfernen': 'Kennung eines Artefakts, das mit seinen Dateien geht (ein Bericht unter .coop/berichte/ samt Datei). Fragebögen erst, wenn ihre Antworten im Projektblatt stehen; Berichte erst nach Bestätigung durch den Menschen.',
+  'mcp.p.erledigen': 'true: Mechanisches wegräumen (erledigte Rückmeldungen und Übergaben über der Frist)',
   'design.briefingKopf': '**{name}{version}** liegt in `{pfad}` (eigener Ordner, nicht im Projekt).',
   'design.briefingReadme': '- Markenbuch und Regeln zuerst: `{pfad}`',
   'design.briefingTokens': '- Tokens: `{json}`',
@@ -284,6 +326,8 @@ export const de = {
   // --- Befehl coop
   'befehl.fehler': 'Fehler: {text}',
   'befehl.keinProjekt': 'Kein Projekt: der Befehl läuft außerhalb einer Deck-Session und ohne COOP_PROJEKT.',
+  'befehl.keinProjektOrdner': '{ordner} ist kein Projekt des Decks. `coop` nimmt keinen Ordner von selbst auf: im Fenster über „Verzeichnis hinzufügen“ aufnehmen, dann geht es von dort.',
+  'befehl.sitzungUnbekannt': 'Diese Session kennt das Deck nicht (COOP_SITZUNG). Der Befehl läuft nicht ersatzweise im Ordner.',
   'befehl.projektVergessen': 'Dieser Ordner ist aus der Projektleiste des Decks entfernt. Über „Verzeichnis hinzufügen“ ist er wieder ein Projekt.',
   'befehl.typFehlt': 'Typ „{typ}“ gibt es nicht. Verfügbar: {typen}',
   'befehl.titelFehlt': 'Titel fehlt: coop artefakt neu <typ> "<titel>"',
@@ -335,6 +379,7 @@ export const de = {
   'befehl.unbeantwortet': 'Noch nicht beantwortet.',
   'befehl.bildOhneFenster': 'Bilder rendert das Fenster des Decks, und gerade ist keins offen. Der Kern läuft weiter; mit offenem Fenster geht es wieder.',
   'befehl.bildWovon': 'Wovon? coop bild <artefakt|adresse>',
+  'befehl.bildDeckAdresse': 'Die Adresse zeigt auf das Deck selbst; ein Bild davon gibt es nicht. Seiten des Decks bekommst du so: coop bild <artefakt|datei> mit der Kennung eines Artefakts oder dem Pfad einer Datei im Projekt (coop artefakt liste nennt die Kennungen). Für das Fenster: coop bild --fenster.',
   'befehl.bildZeige': '--zeige kennt: {liste}',
   'befehl.bildThema': '--thema kennt: night, dusk, ember, scuba, scuba-day, day, bc-night, bc-day',
   'befehl.bildThemaSeite': '--thema kennt für eine Seite: night, dusk, ember, scuba, bc-night (hell oder dunkel gibt das System vor)',
@@ -348,7 +393,8 @@ export const de = {
   'befehl.roadmapUnbekannt': 'coop roadmap {sub}: unbekannt. Möglich: liste, zeige, status, notiz, neu',
   'befehl.rueckErledigt': 'Rückmeldung {id} als erledigt gemeldet.',
   'befehl.keineRueck': 'Keine Rückmeldungen.',
-  'befehl.uebergabeAufruf': 'coop uebergabe "<Stand>" [--offen "…"]… [--naechster "…"]',
+  'befehl.uebergabeAufruf': 'coop uebergabe "<Stand>" [--offen "…"]… [--naechster "…"] [--an <projekt>]',
+  'befehl.uebergabeAn': 'Übergabe {id} festgehalten im Projekt „{projekt}“ ({datei}); sie steht dort im Eingang. In diesem Projekt ist nichts angelegt.',
   'befehl.uebergabeFest': 'Übergabe {id} festgehalten in {artefakt}.',
   'befehl.ergebnisFest': 'Ergebnis festgehalten.',
   'befehl.ergebnisAufruf': 'coop sitzung ergebnis "<text>" | thema "<worte>" (nur in einer Deck-Session)',
@@ -362,6 +408,8 @@ export const de = {
   coop artefakt liste
   coop artefakt neu <typ> "<titel>" [--quelle <datei>] [--url <adresse>] [--system <kennung>]
   coop artefakt loesen <id>                    Designsystem vom Projekt lösen
+  coop artefakt entfernen <id>                 Artefakt mit seinen Dateien entfernen (Git ist das Archiv)
+  coop aufraeumen [erledigen]                  was an Artefakten fällig ist (V17); erledigen räumt Mechanisches weg
   coop design liste                            Designsysteme in den Sammelordnern
   coop artefakt import <datei.html> "<titel>" [--herkunft <adresse>]
   coop zeigen <artefakt|datei|adresse> [--ref <bezug>]
@@ -383,7 +431,7 @@ export const de = {
   coop rueckmeldung liste | erledigt <kennung> [--notiz "…"]
   coop sitzung ergebnis "<text>"
   coop sitzung thema "<worte>"                 (benennt den Reiter)
-  coop uebergabe "<Stand>" [--offen "…"]… [--naechster "…"]
+  coop uebergabe "<Stand>" [--offen "…"]… [--naechster "…"] [--an <projekt>]   --an: an ein anderes Projekt (Name, Kennung, Pfad); entsteht dort
   coop kern start | stop | status              der Kern des Decks, der auch ohne Fenster läuft
   coop kern dienst ein | aus                   Kern beim Anmelden starten (LaunchAgent, systemd)
   coop einstellung liste [--json] | zeige <schlüssel>      Einstellungen des Decks
@@ -403,6 +451,7 @@ Alles liegt als Datei im Projekt unter .coop/ und lässt sich auch direkt lesen 
   'kern.wartet': 'Im Zustandsordner {ordner} läuft schon ein Kern (PID {pid}). Dieser wartet als Dienst, bis er endet, und übernimmt dann.',
   'kern.gestartet': 'Kern gestartet: PID {pid}, Fassung {fassung}, Zustand in {ordner}.',
   'kern.bereit': 'Kern bereit auf 127.0.0.1:{port}.',
+  'kern.signatur': 'Signatur der App: {signatur}',
   'kern.endet': 'Kern endet ({grund}). Sessions laufen in tmux weiter, Dienste ebenso; der nächste Kern übernimmt sie.',
   'kern.wache.abgewiesen': 'Ein älteres Deck ({programm}) wollte im Zustandsordner {ordner} starten und wurde abgewiesen: Es hätte neben diesem Kern Sessions und Einstellungen überschrieben. Bitte das alte Programm und seinen Eintrag im Dock entfernen.',
   'kern.wache.fremd': 'Ein anderes Deck (PID {pid}) arbeitet im Zustandsordner {ordner} neben diesem Kern, vermutlich ein älteres. Es überschreibt Sessions, Einstellungen und den Befehl coop. Bitte beenden und das alte Programm entfernen.',
@@ -426,10 +475,14 @@ coop kern dienst ein | aus [--trocken]     beim Anmelden starten (macOS: LaunchA
 Rechner: {rechner} (Kennung {kennung})
 Port {port} auf 127.0.0.1, Fassung {fassung}
 Fähigkeiten: {faehigkeiten}
+Signatur: {signatur}
 Fenster: {fenster}
 {dienst}
 Protokoll: {log}`,
   'cli.kern.fensterJa': 'verbunden',
+  'cli.kern.signatur.fest': 'fest (eigene Identität; macOS behält die Freigaben über Neubauten)',
+  'cli.kern.signatur.adhoc': 'ad hoc (macOS vergisst mit jedem Neubau die Freigaben, etwa Lokales Netzwerk; Abhilfe: Anleitung, „Erste Schritte“, Abschnitt „Die selbst gebaute App und die Freigaben von macOS“)',
+  'cli.kern.signatur.unbekannt': 'unbekannt oder nicht zutreffend (kein macOS-App-Bündel, oder codesign gab keine Auskunft)',
   'cli.kern.fensterNein': 'keins verbunden (Bilder für coop bild gibt es erst mit Fenster)',
   'cli.kern.antwortetNicht': 'unbekannt, der Kern antwortet nicht',
   'cli.kern.dienstJa': 'Dienst: eingerichtet ({art}, {name})',
@@ -565,7 +618,7 @@ Protokoll: {log}`,
   'mcp.rueckListe': 'Listet die Rückmeldungen des Menschen am Deck mit Kennung und Status.',
   'mcp.rueckErledigt': 'Meldet eine Rückmeldung als erledigt, mit einem Satz, was geändert wurde.',
   'mcp.ergebnis': 'Hält am Ende der Session fest, was getan und was offen ist.',
-  'mcp.uebergabe': 'Hält eine Übergabe für die nächste Session fest: Stand, Offenes, nächster Schritt. Sie steht im Briefing jeder neuen Session des Projekts.',
+  'mcp.uebergabe': 'Hält eine Übergabe für die nächste Session fest: Stand, Offenes, nächster Schritt. Sie steht im Briefing jeder neuen Session des Projekts. Eine Übergabe an ein anderes Projekt immer mit „an“: sie entsteht dort, nicht hier.',
   'mcp.p.typ': 'Typ des Artefakts',
   'mcp.p.titel': 'Titel',
   'mcp.p.quelle': 'Datei im Projekt (dokument, projektblatt)',
@@ -601,6 +654,7 @@ Protokoll: {log}`,
   'mcp.p.stand': 'Was getan ist und wo die Arbeit steht',
   'mcp.p.offen': 'Was offen ist, ein Eintrag je Punkt',
   'mcp.p.naechster': 'Der nächste Schritt',
+  'mcp.p.an': 'Zielprojekt einer Übergabe an ein anderes Projekt: Name, Kennung oder Pfad (auch eine Arbeit eines Werkzeugs)',
   'mcp.einstellung': 'Einstellungen des Decks lesen und setzen, wenn der Mensch darum bittet: liste, zeige, setze, probe (Hilfsmodell). Wie `coop einstellung`. Heikle Änderungen warten auf seine Bestätigung im Deck; Geheimes wird nie ausgegeben.',
   'mcp.p.einstAktion': 'liste, zeige, setze oder probe',
   'mcp.p.einstSchluessel': 'Schlüssel in Punktschreibweise, etwa helfer.lokal.url',
@@ -614,6 +668,7 @@ Protokoll: {log}`,
   'server.keinZugriffDeck': 'Kein Zugriff: Diese Adresse gehört zum Coop Deck und öffnet sich nur dort.',
   'server.fremdeHerkunft': 'Fremde Herkunft.',
   'server.nurCli': 'Nur für die Kommandozeile.',
+  'server.nurSeiten': 'Kein Zugriff: Mit dem Schlüssel der Sessions geht nur der Befehl coop. Seiten und Dateien des Projekts öffnet das Deck selbst.',
   'server.zuGross': 'Anfrage zu groß.',
   'server.artefaktUnbekannt': 'Artefakt unbekannt.',
   'server.dateiFehlt': 'Datei nicht gefunden.',
@@ -790,6 +845,12 @@ export const en: Record<keyof typeof de, string> = {
   'uebergabe.titel': 'Handover',
   'artefakt.dateien': 'Files',
   'uebergabe.kopf': '{id} of {datum}, from “{von}”',
+  'uebergabe.kopfAus': '{id} of {datum}, from “{von}” in the project “{projekt}” ({pfad})',
+  'uebergabe.angekommen': 'New handover {id} from the project “{projekt}”.',
+  'uebergabe.zielUnbekannt': 'No project “{an}” on this computer. Use name, id or path as in the project bar. A project whose home is another computer gets the handover there.',
+  'uebergabe.zielMehrdeutig': '“{an}” matches several projects: {liste}. Use the id or the path.',
+  'uebergabe.zielAnderswo': '{sperre} Only a project’s home writes handovers (V14): create it on that computer (`coop uebergabe … --an …` there).',
+  'uebergabe.zielFern': '“{an}” is a project of the computer “{rechner}”. Only a project’s home writes handovers (V14): create it on that computer (`coop uebergabe … --an …` there).',
   'uebergabe.stand': 'State: {stand}',
   'uebergabe.offen': 'Open:',
   'uebergabe.naechster': 'Next step: {text}',
@@ -809,7 +870,7 @@ export const en: Record<keyof typeof de, string> = {
   'briefing.artefakt': '- `coop artefakt liste | neu <type> "<title>"` — artifacts of the project.',
   'briefing.thema': '- `coop sitzung thema "<two to four words>"` — names your tab after what you are working on right now. Set it after the first task and whenever the topic changes.',
   'briefing.ergebnis': '- `coop sitzung ergebnis "<one or two sentences>"` — at the end, record what was done and what is open.',
-  'briefing.uebergabe': '- `coop uebergabe "<state>" --offen "…" --naechster "…"` — handover for the next session: it appears in that session’s briefing.',
+  'briefing.uebergabe': '- `coop uebergabe "<state>" --offen "…" --naechster "…" [--an <project>]` — handover for the next session: it appears in that session’s briefing. A handover to another project always with `--an <project>` (name, id or path): it is created in the target project, never as a loose file and never here (V16).',
   'briefing.einstellung': '- `coop einstellung liste | zeige <key> | setze <key> <value> …` — settings of the deck, when {name} asks you to. Sensitive ones (permissions, data leaving the computer) apply only once {name} confirms them in the deck; you never see secrets.',
   'briefing.anfordern': '- `coop anfordern "<what you need>" [--text "<what matters>"] [--art foto|ton|beides] [--warten]` — photos or spoken notes from {name}’s phone. With `--warten`, start it as a background command: it ends with the file paths once the delivery is sent; audio also arrives as text. Use it when you need to see something that is not on the computer.',
   'briefing.meldenTelegram': '- `coop melden "<one or two sentences>"` — message to {name} via Telegram. Use it when you have waited for something long (a build, a test run, a print) and the result is in, or when you cannot continue without {name}. Not for progress updates.',
@@ -894,6 +955,8 @@ export const en: Record<keyof typeof de, string> = {
   'mobil.ohneTitel': 'Without a request',
   'mobil.leer': 'Empty file.',
   'mobil.optionFehlt': 'This answer is not among the options.',
+  'mobil.antwortKopf': '# Answer from {name} to “{titel}” (from the phone)',
+  'mobil.antwortDatei': 'Plus a text of their own from the phone, not typed: {datei}',
   'antwort.von': 'Answer from {name} to “{titel}”:',
 
   // --- Inbox and notification
@@ -916,6 +979,40 @@ export const en: Record<keyof typeof de, string> = {
   'design.aufruf': 'coop design liste',
   'design.loesenAufruf': 'coop artefakt loesen <id> (only for artifacts of type designsystem)',
   'design.geloest': 'Detached: {id}. The folder of the system stays as it is.',
+  // --- Hygiene of artifacts (R-88, V17)
+  'hygiene.nichts': 'Nothing to tidy: the artifacts are up to date.',
+  'hygiene.kopf': 'To tidy ({n}):',
+  'hygiene.regel': 'Rule (V17): answers of questionnaires go into the project sheet as decisions (date, occasion “Questionnaire <title>, F<n>”); then you remove the questionnaire yourself. Remove reports only after {name} has confirmed the list with coop frage; their essentials go into the project sheet or the docs first. Git is the archive. `coop aufraeumen erledigen` clears the mechanical items.',
+  'hygiene.fragebogenFertig': 'Questionnaire “{titel}”: all {n} questions answered.',
+  'hygiene.fragebogenTeil': 'Questionnaire “{titel}”: {b} of {n} questions answered.',
+  'hygiene.fragebogenAlt': 'Questionnaire “{titel}”: no answer for more than {tage} days.',
+  'hygiene.berichtErledigt': 'Report “{titel}”: its roadmap items ({punkte}) are done or dropped.',
+  'hygiene.berichtAlt': 'Report “{titel}”: no roadmap reference, older than {tage} days.',
+  'hygiene.berichtLose': '{datei}: report without an artifact, not visible in the deck.',
+  'hygiene.rueckmeldungen': '{n} handled feedback items, older than {tage} days.',
+  'hygiene.uebergaben': '{n} handled handovers, older than {tage} days (the newest stays).',
+  'hygiene.konflikt': '{datei}: conflict copy of a sync service.',
+  'hygiene.tun.fragebogen': 'Copy the answers into the project sheet as decisions, then `coop artefakt entfernen {id}`.',
+  'hygiene.tun.fragebogenTeil': 'Copy what is answered into the project sheet; settle the rest with {name}.',
+  'hygiene.tun.klaeren': 'Ask {name} whether the questions still matter; otherwise `coop artefakt entfernen {id}`.',
+  'hygiene.tun.bericht': 'Essentials into the project sheet or the docs; after {name} confirms, `coop artefakt entfernen {id}`.',
+  'hygiene.tun.lose': 'Show it as an artifact (`coop artefakt neu dokument "…" --quelle {datei}`) or delete it after confirmation.',
+  'hygiene.tun.mechanisch': '`coop aufraeumen erledigen`',
+  'hygiene.tun.konflikt': 'Compare with the original, take over what differs, then delete the copy.',
+  'hygiene.vermerk.fragebogen-fertig': 'answered, tidy up',
+  'hygiene.vermerk.fragebogen-teil': 'partly answered',
+  'hygiene.vermerk.fragebogen-alt': 'unanswered, old',
+  'hygiene.vermerk.bericht-erledigt': 'done, tidy up',
+  'hygiene.vermerk.bericht-alt': 'old, check',
+  'hygiene.erledigt': 'Cleared: {rueckmeldungen} feedback items, {uebergaben} handovers.',
+  'hygiene.entfernt': 'Removed: {id}{quelle}. Git has the old state.',
+  'hygiene.entferntQuelle': ' with {datei}',
+  'hygiene.entfernenAufruf': 'Usage: coop artefakt entfernen <id>',
+  'hygiene.entfernenNicht': '{id} cannot be removed: built-in, project sheet, roadmap and handover belong to the project. A design system is detached with coop artefakt loesen.',
+  'briefing.aufraeumen': '- `coop aufraeumen [erledigen]` — what is due among the artifacts (V17: artifacts are living). Work through it before every push: answers of questionnaires into the project sheet as decisions, then remove the questionnaire with `coop artefakt entfernen <id>`; reports only after {name} confirms.',
+  'mcp.aufraeumen': 'Names what to tidy among the artifacts of the project (answered questionnaires, finished reports, handled items); with erledigen=true it clears the mechanical items. Work through it before every push.',
+  'mcp.p.entfernen': 'ID of an artifact to remove with its files (a report under .coop/berichte/ together with its file). Questionnaires only once their answers are in the project sheet; reports only after the human confirms.',
+  'mcp.p.erledigen': 'true: clear the mechanical items (handled feedback and handovers past the deadline)',
   'design.briefingKopf': '**{name}{version}** is in `{pfad}` (its own folder, not in the project).',
   'design.briefingReadme': '- Brand book and rules first: `{pfad}`',
   'design.briefingTokens': '- Tokens: `{json}`',
@@ -941,6 +1038,8 @@ export const en: Record<keyof typeof de, string> = {
   // --- The coop command
   'befehl.fehler': 'Error: {text}',
   'befehl.keinProjekt': 'No project: the command runs outside a deck session and without COOP_PROJEKT.',
+  'befehl.keinProjektOrdner': '{ordner} is not a project of the deck. `coop` does not add folders by itself: add it in the window with “Add directory”, then it works from there.',
+  'befehl.sitzungUnbekannt': 'The deck does not know this session (COOP_SITZUNG). The command does not fall back to the folder.',
   'befehl.projektVergessen': 'This folder was removed from the deck’s project list. “Add directory” makes it a project again.',
   'befehl.typFehlt': 'There is no type “{typ}”. Available: {typen}',
   'befehl.titelFehlt': 'Title missing: coop artefakt neu <type> "<title>"',
@@ -992,6 +1091,7 @@ export const en: Record<keyof typeof de, string> = {
   'befehl.unbeantwortet': 'Not answered yet.',
   'befehl.bildOhneFenster': 'Images are rendered by the deck window, and none is open right now. The core keeps running; with a window open it works again.',
   'befehl.bildWovon': 'Of what? coop bild <artifact|url>',
+  'befehl.bildDeckAdresse': 'The address points to the deck itself; there is no picture of it. Pages of the deck are available like this: coop bild <artifact|file> with the id of an artifact or the path of a file in the project (coop artefakt liste lists the ids). For the window: coop bild --fenster.',
   'befehl.bildZeige': '--zeige knows: {liste}',
   'befehl.bildThema': '--thema knows: night, dusk, ember, scuba, scuba-day, day, bc-night, bc-day',
   'befehl.bildThemaSeite': '--thema knows for a page: night, dusk, ember, scuba, bc-night (light or dark comes from the system)',
@@ -1005,7 +1105,8 @@ export const en: Record<keyof typeof de, string> = {
   'befehl.roadmapUnbekannt': 'coop roadmap {sub}: unknown. Possible: liste, zeige, status, notiz, neu',
   'befehl.rueckErledigt': 'Feedback {id} reported as done.',
   'befehl.keineRueck': 'No feedback.',
-  'befehl.uebergabeAufruf': 'coop uebergabe "<state>" [--offen "…"]… [--naechster "…"]',
+  'befehl.uebergabeAufruf': 'coop uebergabe "<state>" [--offen "…"]… [--naechster "…"] [--an <project>]',
+  'befehl.uebergabeAn': 'Handover {id} recorded in the project “{projekt}” ({datei}); it shows up in the inbox there. Nothing was created in this project.',
   'befehl.uebergabeFest': 'Handover {id} recorded in {artefakt}.',
   'befehl.ergebnisFest': 'Result recorded.',
   'befehl.ergebnisAufruf': 'coop sitzung ergebnis "<text>" | thema "<words>" (only in a deck session)',
@@ -1019,6 +1120,8 @@ export const en: Record<keyof typeof de, string> = {
   coop artefakt liste
   coop artefakt neu <type> "<title>" [--quelle <file>] [--url <url>] [--system <id>]
   coop artefakt loesen <id>                    detach a design system from the project
+  coop artefakt entfernen <id>                 remove an artifact with its files (git is the archive)
+  coop aufraeumen [erledigen]                  what is due among the artifacts (V17); erledigen clears the mechanical
   coop design liste                            design systems in the collection folders
   coop artefakt import <file.html> "<title>" [--herkunft <url>]
   coop zeigen <artifact|file|url> [--ref <reference>]
@@ -1040,7 +1143,7 @@ export const en: Record<keyof typeof de, string> = {
   coop rueckmeldung liste | erledigt <id> [--notiz "…"]
   coop sitzung ergebnis "<text>"
   coop sitzung thema "<words>"                 (names the tab)
-  coop uebergabe "<state>" [--offen "…"]… [--naechster "…"]
+  coop uebergabe "<state>" [--offen "…"]… [--naechster "…"] [--an <project>]   --an: to another project (name, id, path); created there
   coop kern start | stop | status              the core of the deck, which also runs without a window
   coop kern dienst ein | aus                   start the core at login (LaunchAgent, systemd)
   coop einstellung liste [--json] | zeige <key>            settings of the deck
@@ -1050,7 +1153,7 @@ export const en: Record<keyof typeof de, string> = {
 
 Commands and flags are German words in every language of the deck: artefakt = artifact, zeigen = show,
 hinweis = note, frage = question, antwort = answer, bild = image, rueckmeldung = feedback, sitzung = session,
-ergebnis = result, uebergabe = handover, anfordern = request, anfrage = request, melden = report, sagen = say, dienst = service, starte = start, zurueck = withdraw, kern = core, einstellung = setting, setze = set, rechner = computer, ein = on, aus = off; liste = list, neu = new, zeige = show, notiz = note, erledigt = done.
+ergebnis = result, uebergabe = handover, anfordern = request, anfrage = request, melden = report, sagen = say, dienst = service, starte = start, zurueck = withdraw, kern = core, einstellung = setting, setze = set, rechner = computer, ein = on, aus = off, an = to; liste = list, neu = new, zeige = show, notiz = note, erledigt = done.
 Status values: offen = open, in-arbeit = in progress, pruefen = to review, erledigt = done, verworfen = dropped.
 
 References (--ref) are the ids an artifact assigns, e.g. roadmap:R-3 or datei:PROJEKT.md:14.
@@ -1065,6 +1168,7 @@ Everything is a file in the project under .coop/ and can also be read and writte
   'kern.wartet': 'A core is already running in the state folder {ordner} (PID {pid}). This one waits as a service until it ends, then takes over.',
   'kern.gestartet': 'Core started: PID {pid}, build {fassung}, state in {ordner}.',
   'kern.bereit': 'Core ready on 127.0.0.1:{port}.',
+  'kern.signatur': 'App signature: {signatur}',
   'kern.endet': 'Core exiting ({grund}). Sessions keep running in tmux, and so do services; the next core takes them over.',
   'kern.wache.abgewiesen': 'An older deck ({programm}) tried to start in the state folder {ordner} and was turned away: next to this core it would have overwritten sessions and settings. Please remove the old app and its Dock entry.',
   'kern.wache.fremd': 'Another deck (PID {pid}) is working in the state folder {ordner} next to this core, probably an older one. It overwrites sessions, settings and the coop command. Please quit it and remove the old app.',
@@ -1088,10 +1192,14 @@ coop kern dienst ein | aus [--trocken]     start at login (macOS: LaunchAgent, L
 Machine: {rechner} (ID {kennung})
 Port {port} on 127.0.0.1, build {fassung}
 Capabilities: {faehigkeiten}
+Signature: {signatur}
 Window: {fenster}
 {dienst}
 Log: {log}`,
   'cli.kern.fensterJa': 'connected',
+  'cli.kern.signatur.fest': 'fixed (own identity; macOS keeps permissions across rebuilds)',
+  'cli.kern.signatur.adhoc': 'ad hoc (macOS forgets permissions such as Local Network with every rebuild; remedy: guide, “First steps”, section “The self-built app and macOS permissions”)',
+  'cli.kern.signatur.unbekannt': 'unknown or not applicable (no macOS app bundle, or codesign gave no answer)',
   'cli.kern.fensterNein': 'none connected (coop bild needs a window for images)',
   'cli.kern.antwortetNicht': 'unknown, the core does not answer',
   'cli.kern.dienstJa': 'Service: set up ({art}, {name})',
@@ -1227,7 +1335,7 @@ Log: {log}`,
   'mcp.rueckListe': 'Lists the feedback from the person at the deck with id and status.',
   'mcp.rueckErledigt': 'Reports a piece of feedback as done, with one sentence on what was changed.',
   'mcp.ergebnis': 'Records at the end of the session what was done and what is open.',
-  'mcp.uebergabe': 'Records a handover for the next session: state, open points, next step. It appears in the briefing of every new session of the project.',
+  'mcp.uebergabe': 'Records a handover for the next session: state, open points, next step. It appears in the briefing of every new session of the project. A handover to another project always with “an”: it is created there, not here.',
   'mcp.p.typ': 'Type of the artifact',
   'mcp.p.titel': 'Title',
   'mcp.p.quelle': 'File in the project (dokument, projektblatt)',
@@ -1263,6 +1371,7 @@ Log: {log}`,
   'mcp.p.stand': 'What is done and where the work stands',
   'mcp.p.offen': 'What is open, one entry per point',
   'mcp.p.naechster': 'The next step',
+  'mcp.p.an': 'Target project of a handover to another project: name, id or path (also a work of a tool project)',
   'mcp.einstellung': 'Read and change settings of the deck when the human asks you to: liste, zeige, setze, probe (helper model). Same as `coop einstellung`. Sensitive changes wait for their confirmation in the deck; secrets are never shown.',
   'mcp.p.einstAktion': 'liste, zeige, setze or probe',
   'mcp.p.einstSchluessel': 'Key in dot notation, e.g. helfer.lokal.url',
@@ -1276,6 +1385,7 @@ Log: {log}`,
   'server.keinZugriffDeck': 'No access: this address belongs to the Coop Deck and only opens there.',
   'server.fremdeHerkunft': 'Origin not allowed.',
   'server.nurCli': 'Command line only.',
+  'server.nurSeiten': 'No access: the sessions\' key only works for the coop command. The Deck opens project pages and files itself.',
   'server.zuGross': 'Request too large.',
   'server.artefaktUnbekannt': 'Unknown artifact.',
   'server.dateiFehlt': 'File not found.',

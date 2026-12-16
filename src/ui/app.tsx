@@ -11,14 +11,19 @@ import { gebiet, setzeSprache, sprache, t, tIn, SPRACHEN, type Schluessel, type 
 import { MAC, befehl, kuerzel } from './plattform'
 import { angemeldet, aufrufPruefen, ruecksprung, type Verknuepfung } from '../core/konnektor'
 import { ausId, inhaltId, seitenThemen, themaId, themen, type Gestaltung, type Thema, type ThemaId } from '../core/thema'
+import { mitSchluessel } from '../core/seitenadresse'
 import { leisteOrdnen } from '../core/heimat-regeln'
 import { arbeitenZuordnen, zeilenSchluessel } from '../core/werkzeug-regeln'
 import { nachNeustart, type KernStand } from './adressen'
-import { ArtefaktKopf, NUR_ARTEFAKTE, ereignisHier, useAusklinken, type AnArtefakte, type AnHaupt, type Abgleich } from './ausklinken'
+import { ArtefaktKopf, FensterSicht, NUR_ARTEFAKTE, ereignisHier, useAusklinken, type AnArtefakte, type AnHaupt, type Abgleich, type FeldHier } from './ausklinken'
+import { ansichtMeldung, type AnsichtSchrift } from '../core/diktat-feld'
 
 interface Reiter { key: string; art: 'artefakt' | 'web' | 'datei'; id?: string; titel: string; adresse: string; partition: string }
-/** Wohin Gesprochenes geht: in ein Textfeld des Decks oder in eine Session. */
-type Ziel = { feld: HTMLInputElement | HTMLTextAreaElement } | { sid: string; titel: string } | null
+/**
+ * Wohin Gesprochenes geht: in ein Textfeld des Decks, in ein Feld einer Ansicht (R-94; `fremd`: im Artefaktfenster)
+ * oder in eine Session.
+ */
+type Ziel = { feld: HTMLInputElement | HTMLTextAreaElement } | { ansicht: string; titel: string; fremd?: boolean } | { sid: string; titel: string } | null
 /** Offenes Mikrofon beim Zuhören. */
 interface Hoerer { strom?: MediaStream; ctx?: AudioContext }
 /** Text eines Fehlers aus dem Kern ohne den Vorspann der Brücke. */
@@ -42,6 +47,8 @@ const WERKZEUG_ICON: Record<string, string> = { zeigen: 'target', rahmen: 'frame
 const ansichten = new Map<string, any>()
 let ansichtEreignis: (key: string, name: string, daten?: any) => void = () => undefined
 const wartendeSpruenge = new Map<string, string>()
+/** Je Ansicht: hat dort ein beschreibbares Feld den Fokus, das der Mensch gesetzt hat? Meldet der Vorspann (R-94). */
+const feldInAnsicht = new Map<string, boolean>()
 /**
  * Schlüssel eines Artefaktreiters. Das Projekt gehört dazu: `projektblatt`, `dateien` oder `uebergabe` heißen in vielen
  * Projekten gleich, und ohne es blieb beim Projektwechsel die Ansicht des vorigen Projekts unter dem neuen Reiter stehen.
@@ -107,12 +114,12 @@ function Ansichten(p: { reiter: Reiter[]; aktiv: string | null; zieht: boolean }
       el.append(wv)
     }
     for (const [key, wv] of ansichten) {
-      if (!p.reiter.some((r) => r.key === key)) { wv.remove(); ansichten.delete(key); ladeStatus.delete(key) }
+      if (!p.reiter.some((r) => r.key === key)) { wv.remove(); ansichten.delete(key); ladeStatus.delete(key); feldInAnsicht.delete(key) }
       else wv.classList.toggle('vorn', key === p.aktiv)
     }
   }, [p.reiter, p.aktiv])
   // Geht der Bereich in ein eigenes Fenster (R-81), gehen die Ansichten hier mit; zurückgeholt entstehen sie neu.
-  useEffect(() => () => { for (const wv of ansichten.values()) wv.remove(); ansichten.clear(); ladeStatus.clear() }, [])
+  useEffect(() => () => { for (const wv of ansichten.values()) wv.remove(); ansichten.clear(); ladeStatus.clear(); feldInAnsicht.clear() }, [])
   return <div ref={host} class={`ansichten${p.zieht ? ' zieht' : ''}`} />
 }
 
@@ -188,7 +195,7 @@ function bezugKurz(m: Marke) {
 }
 
 interface Eintrag { titel: string; neben?: string; text?: string; aktion: () => void }
-const ART_NAME: Record<Treffer['art'], Schluessel> = { projekt: 'ui.art.projekt', sitzung: 'ui.art.sitzung', artefakt: 'ui.art.artefakt', punkt: 'ui.art.punkt', rueckmeldung: 'ui.art.rueckmeldung' }
+const ART_NAME: Record<Treffer['art'], Schluessel> = { projekt: 'ui.art.projekt', sitzung: 'ui.art.sitzung', artefakt: 'ui.art.artefakt', punkt: 'ui.art.punkt', rueckmeldung: 'ui.art.rueckmeldung', uebergabe: 'ui.art.uebergabe' }
 
 /** Befehlspalette (UI-05): tippen, mit den Pfeilen wählen, Eingabe. Sucht über alle Projekte (QL-09). */
 function Palette({ fest, hier, waehle, zu }: { fest: Eintrag[]; hier?: string; waehle: (tr: Treffer) => void; zu: () => void }) {
@@ -421,6 +428,13 @@ function App() {
   const satzZiele = useRef(new Map<number, Ziel>())
   const gehoert = useRef<(m: HoerMeldung) => void>(() => undefined)
   const sitzungsZiel = useRef<() => Ziel>(() => null)
+  /**
+   * Hauptfenster bei gelöstem Bereich: das Feld im Artefaktfenster, wenn jenes zuletzt vorn war (R-94). Wird das
+   * Hauptfenster selbst vorn, gilt wieder, was hier den Fokus hat.
+   */
+  const fremdFeld = useRef<FeldHier | null>(null)
+  /** Je Ansicht der zuletzt geschickte Text, damit er nicht verloren ist, wenn das Feld ihn nicht mehr nimmt. */
+  const diktatUnterwegs = useRef(new Map<string, string>())
   /** Für Sprache angeheftete Session: sie bleibt das Ziel, auch wenn ein anderer Reiter oder ein anderes Projekt vorn ist. */
   const [haft, setHaft] = useState<Sitzung | null>(null)
   const [werkzeug, setWerkzeug] = useState<string | null>(null)
@@ -493,18 +507,10 @@ function App() {
   const mitToken = (adr: string) => {
     const zz = stand.current.z
     if (!zz) return adr
-    // Den Schlüssel bekommt nur das Deck selbst: gleiche Herkunft nach dem Zerlegen, ohne Name und Kennwort, nicht der abgeschottete Teil.
-    // Die Seiten eines anderen Rechners bekommen ihren eigenen Schlüssel, nie den des Decks (R-62).
-    let u: URL
-    try { u = new URL(adr) } catch { return adr }
+    // Den Schlüssel bekommt nur das Deck selbst (`src/core/seitenadresse.ts`). Die Seiten eines anderen Rechners bekommen
+    // ihren eigenen Schlüssel, nie den des Decks (R-62).
     const fs = fernSeiteVon(adr)
-    if ((!fs && u.origin !== new URL(zz.basis).origin) || u.username || u.password) return adr
-    // Den Pfad so zerlegen wie der Server (src/core/server.ts): leere Teile fallen weg, jeder Teil wird entschlüsselt.
-    let erster: string
-    try { erster = u.pathname.split('/').filter(Boolean).map(decodeURIComponent)[0] ?? '' } catch { return adr }
-    if (erster === 'u') return adr
-    const [vorn, anker] = adr.split(/#(.*)/s)
-    return vorn + (vorn.includes('?') ? '&' : '?') + 't=' + (fs ? fs.token : zz.token) + (anker !== undefined ? `#${anker}` : '')
+    return fs ? mitSchluessel(adr, fs.basis, fs.token) : mitSchluessel(adr, zz.basis, zz.token)
   }
   const lokal = (adr: string) => /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(adr) || adr === 'about:blank'
   /**
@@ -778,6 +784,7 @@ function App() {
   })
   /** Im Artefaktfenster: Abgleich und Aufträge des Hauptfensters. Ein Auftrag für ein anderes Projekt wechselt erst dorthin. */
   const artefakteNachricht = async (n: AnArtefakte) => {
+    if (n.art === 'diktat') return void inAnsicht(n.key, n.was)
     if (n.art === 'abgleich') {
       letzterAbgleich.current = n
       if (n.gestaltung) setGestaltung(n.gestaltung as Gestaltung)
@@ -805,6 +812,8 @@ function App() {
   const hauptNachricht = (n: AnHaupt<Reiter>) => {
     if (n.art === 'verkn') setVerkn((x) => { const m = { ...x }; if (n.v) m[n.sid] = n.v; else delete m[n.sid]; stand.current.verkn = m; return m })
     if (n.art === 'sitzung') void starteSitzung(n.o)
+    if (n.art === 'feld') { fremdFeld.current = n.ziel; setCursor((x) => x + 1) }
+    if (n.art === 'aktion') { fremdFeld.current = n.ziel; aktion.current(n.aktion) }
   }
   /** Was zu sehen ist: im Artefaktfenster nur rechts, im Hauptfenster bei gelöstem Bereich nur links. Gemerkt wird die Wahl. */
   const sicht: Sicht = NUR_ARTEFAKTE ? 'rechts' : aus.geloest ? 'links' : sichtWahl
@@ -985,7 +994,12 @@ function App() {
     })
     ladeEingang()
     const taste = (e: KeyboardEvent) => {
-      // Im Artefaktfenster gibt es weder Sprache noch Palette noch Terminal.
+      // Im Artefaktfenster gibt es weder Sprache noch Palette noch Terminal. Diktat und Zuhören gehen ans Hauptfenster,
+      // das allein das Mikrofon hat, mit dem Feld, das hier den Fokus hat (R-94).
+      if (NUR_ARTEFAKTE && befehl(e, 'umschalt') && ['d', 'h'].includes(e.key.toLowerCase())) {
+        e.preventDefault(); e.stopPropagation()
+        return aus.an({ art: 'aktion', aktion: e.key.toLowerCase() === 'd' ? 'diktat' : 'zuhoeren', ziel: feldHier() })
+      }
       if (NUR_ARTEFAKTE && e.key !== 'Escape') return
       if (befehl(e, 'alt') && ['1', '2', '3'].includes(e.key)) { e.preventDefault(); setSicht(['links', 'beide', 'rechts'][Number(e.key) - 1] as Sicht) }
       if (befehl(e) && e.key.toLowerCase() === 'k') { e.preventDefault(); e.stopPropagation(); setPalette((p) => !p) }
@@ -1181,6 +1195,18 @@ function App() {
       setTimeout(() => (document.querySelector(`[data-marke="${daten.nr}"]`) as HTMLElement | null)?.focus(), 60)
     }
     if (name === 'coop-abbruch') setWerkzeug(null)
+    const m = ansichtMeldung(name, daten)
+    if (m?.art === 'feld') { feldInAnsicht.set(key, m.an); setCursor((x) => x + 1); feldHierMelden() }
+    if (m?.art === 'taste') {
+      // Im Artefaktfenster nimmt das Hauptfenster auf; es erfährt das Feld mit.
+      if (NUR_ARTEFAKTE) aus.an({ art: 'aktion', aktion: m.taste, ziel: feldHier() })
+      else aktion.current(m.taste)
+    }
+    if (m?.art === 'ergebnis') {
+      const text = diktatUnterwegs.current.get(key)
+      diktatUnterwegs.current.delete(key)
+      if (!m.ok) melde(text ? t('ui.diktat.feldWegText', { text }) : t('ui.diktat.feldWeg'))
+    }
     if (name === 'coop-konnektor') return void konnektorAufruf(key, daten)
     if (name === 'adresse' && key === stand.current.aktivR) setAdresse(ohneToken(daten))
     if (name === 'adresse') setReiter((rs) => rs.map((r) => (r.key === key && r.art === 'web' ? { ...r, adresse: daten } : r)))
@@ -1444,7 +1470,7 @@ function App() {
   }
 
   const artefaktMenue = (e: MouseEvent) => menueBei(e, [
-    ...(raum!.artefakte.length ? [{ abschnitt: t('ui.menue.artefakte') }, ...raum!.artefakte.map((a) => ({ titel: a.titel, neben: a.typ, aktion: () => oeffneArtefakt(a) })), { trenner: true }] : []),
+    ...(raum!.artefakte.length ? [{ abschnitt: t('ui.menue.artefakte') }, ...raum!.artefakte.map((a) => ({ titel: a.titel, neben: a.faellig ? `${a.typ} · ${a.faellig}` : a.typ, aktion: () => oeffneArtefakt(a) })), { trenner: true }] : []),
     { titel: t('ui.menue.neuesArtefakt'), aktion: () => setDialog({ art: 'artefakt' }) },
     { titel: t('ui.leererReiter'), aktion: () => oeffneAdresse('about:blank') },
   ])
@@ -1455,14 +1481,31 @@ function App() {
     const el = document.activeElement
     return el && (el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && el.type === 'text')) && !el.closest('.xterm') ? el : null
   }
+  /** Das Feld einer Ansicht hier, wenn der Mensch in die Ansicht geklickt hat und dort ein Feld den Fokus hat (R-94). */
+  const feldHier = (): FeldHier | null => {
+    const el = document.activeElement
+    if (!el || el.tagName !== 'WEBVIEW') return null
+    for (const [key, wv] of ansichten) {
+      if (wv === el && feldInAnsicht.get(key)) return { key, titel: stand.current.reiter.find((r) => r.key === key)?.titel ?? '' }
+    }
+    return null
+  }
+  /** Artefaktfenster: dem Hauptfenster sagen, welches Feld hier gilt, solange dieses Fenster vorn ist. */
+  const feldHierMelden = () => { if (NUR_ARTEFAKTE && document.hasFocus()) aus.an({ art: 'feld', ziel: feldHier() }) }
   // Die Zielanzeige hängt am Cursor: wandert er in ein Feld oder heraus, muss sie mit.
   const [, setCursor] = useState(0)
   useEffect(() => {
-    if (zuhoeren === 'aus') return
-    const neu = () => setTimeout(() => setCursor((n) => n + 1), 0)
+    if (zuhoeren === 'aus' && !NUR_ARTEFAKTE) return
+    const neu = () => setTimeout(() => { setCursor((n) => n + 1); feldHierMelden() }, 0)
     addEventListener('focusin', neu); addEventListener('focusout', neu)
     return () => { removeEventListener('focusin', neu); removeEventListener('focusout', neu) }
   }, [zuhoeren === 'aus'])
+  // Fenster vorn: das Artefaktfenster meldet sein Feld, das Hauptfenster gilt wieder selbst.
+  useEffect(() => {
+    const vorn = () => { if (NUR_ARTEFAKTE) feldHierMelden(); else { fremdFeld.current = null; setCursor((n) => n + 1) } }
+    addEventListener('focus', vorn)
+    return () => removeEventListener('focus', vorn)
+  }, [])
   /** Die Session für Sprache und Fernbedienung: die angeheftete, sonst die im Fokus. */
   const sprachSitzung = (): Sitzung | null => {
     const s = haft ?? aktiveSitzung
@@ -1476,13 +1519,34 @@ function App() {
    * Session geht Feldern vor, außer in einem Dialog: wer den offen hat, spricht in ihn hinein.
    */
   const sprachZiel = (): Ziel => {
+    // Zuletzt vorn war das Artefaktfenster: sein Feld gilt, nicht was hier noch den Fokus hält.
+    const fremd = aus.geloest ? fremdFeld.current : null
+    if (fremd) return !haft ? { ansicht: fremd.key, titel: fremd.titel, fremd: true } : sitzungsZiel.current()
     const feld = diktatFeld()
-    return feld && (!haft || feld.closest('.dialog, .palette')) ? { feld } : sitzungsZiel.current()
+    if (feld) return !haft || feld.closest('.dialog, .palette') ? { feld } : sitzungsZiel.current()
+    const hier = feldHier()
+    return hier && !haft ? { ansicht: hier.key, titel: hier.titel } : sitzungsZiel.current()
   }
   sitzungsZiel.current = () => { const s = sprachSitzung(); return s && { sid: s.id, titel: s.titel } }
-  const zielName = (zl: Ziel) => (!zl ? t('ui.diktat.keinZiel') : 'feld' in zl ? t('ui.diktat.zielFeld') : t('ui.diktat.zielSitzung', { titel: zl.titel }))
+  const zielName = (zl: Ziel) => (!zl ? t('ui.diktat.keinZiel') : 'feld' in zl ? t('ui.diktat.zielFeld') : 'ansicht' in zl ? t('ui.diktat.zielArtefakt', { titel: zl.titel }) : t('ui.diktat.zielSitzung', { titel: zl.titel }))
   const sitzungVon = (sid: string) => raum?.sitzungen.find((s) => s.id === sid) ?? (haft?.id === sid ? haft : undefined)
 
+  /**
+   * Schreibt in das Feld einer Ansicht (R-94): der Vorspann dort fügt ein, wenn das Feld noch den Fokus hat, und meldet
+   * nein, wenn nicht; dann steht der Text in der Meldung. Nie stattdessen in die Session: das wäre die alte Falle.
+   */
+  const inAnsicht = (key: string, was: AnsichtSchrift) => {
+    const wv = ansichten.get(key)
+    const text = was.art === 'text' ? was.text : ''
+    if (!wv) return melde(text ? t('ui.diktat.feldWegText', { text }) : t('ui.diktat.feldWeg'))
+    diktatUnterwegs.current.set(key, text)
+    try { wv.send('coop-diktat', was) } catch { diktatUnterwegs.current.delete(key); melde(text ? t('ui.diktat.feldWegText', { text }) : t('ui.diktat.feldWeg')) }
+  }
+  /** Ziel in einer Ansicht: hier direkt, im Artefaktfenster über dieses. */
+  const anAnsicht = (zl: { ansicht: string; fremd?: boolean }, was: AnsichtSchrift) => {
+    if (!zl.fremd) return inAnsicht(zl.ansicht, was)
+    if (!aus.umleiten({ art: 'diktat', key: zl.ansicht, was })) melde(was.art === 'text' ? t('ui.diktat.feldWegText', { text: was.text }) : t('ui.diktat.feldWeg'))
+  }
   const insFeld = (feld: HTMLInputElement | HTMLTextAreaElement, text: string) => {
     feld.setRangeText(text, feld.selectionStart ?? feld.value.length, feld.selectionEnd ?? feld.value.length, 'end')
     feld.dispatchEvent(new Event('input', { bubbles: true }))
@@ -1503,6 +1567,8 @@ function App() {
     if (zl && 'feld' in zl && zl.feld.isConnected) {
       const vor = zl.feld.value.slice(0, zl.feld.selectionStart ?? zl.feld.value.length)
       insFeld(zl.feld, (vor && !/\s$/.test(vor) ? ' ' : '') + text)
+    } else if (zl && 'ansicht' in zl) {
+      anAnsicht(zl, { art: 'text', text })
     } else if (zl && 'sid' in zl) {
       if (!frei) return deck.eingabe(zl.sid, text)
       const absenden = !!z?.kern.sprache?.selbstSenden
@@ -1515,7 +1581,7 @@ function App() {
     if (!l) return
     if (!l.erkennung) return melde(t('ui.diktat.gehtNicht', { grund: l.fehlt.join(' ') }))
     const anfang = sprachZiel()
-    const feld = anfang && 'feld' in anfang ? anfang : null
+    const feld = anfang && ('feld' in anfang || 'ansicht' in anfang) ? anfang : null
     try {
       if (!(await fenster<boolean>('mikrofonFreigabe'))) return melde(t('ui.diktat.keinMikrofon'))
       const strom = await navigator.mediaDevices.getUserMedia({ audio: true })
@@ -1530,7 +1596,8 @@ function App() {
           const ton = new Uint8Array(await new Blob(teile).arrayBuffer())
           const r = await ruf<{ text: string; befehl: Befehl | null }>('spracheErkennen', ton)
           // Das Feld vom Beginn gilt, solange es noch da ist; sonst die Session, die jetzt angeheftet oder vorn ist.
-          const zl = feld && feld.feld.isConnected ? feld : sitzungsZiel.current()
+          // Ein Feld in einer Ansicht bleibt das Ziel: ist es weg, steht der Text in der Meldung, statt in der Session.
+          const zl = feld && ('ansicht' in feld || feld.feld.isConnected) ? feld : sitzungsZiel.current()
           if (r.befehl) aktion.current(r.befehl.aktion, r.befehl.name, { ziel: zl })
           else if (!r.text) melde(t('ui.diktat.nichts'))
           else tippe(zl, r.text, false)
@@ -1619,6 +1686,7 @@ function App() {
     const sichtbare = laufende.filter((s) => !versteckt.includes(s.id))
     const norm = (s: string) => s.toLowerCase().replace(/&/g, 'und').replace(/[^a-z0-9äöüß]+/g, '')
     const feld = o.ziel && 'feld' in o.ziel && o.ziel.feld.isConnected ? o.ziel.feld : null
+    const ans = o.ziel && 'ansicht' in o.ziel ? o.ziel : null
     const an = o.ziel ? ('sid' in o.ziel ? o.ziel.sid : null) : sprachSitzung()?.id ?? null
     /** Tippt in die Session, sofern sie es annimmt. */
     const in_ = (daten: string, was: string) => { if (an) void sprich(an, daten, was, { trotzdem: !o.frei }); else melde(t('ui.diktat.keinZiel')) }
@@ -1631,18 +1699,22 @@ function App() {
       case 'haft-an': anheften(); break
       case 'haft-aus': setHaft(null); break
       case 'stille': void ruf('schweigen'); break
-      case 'senden': if (feld) melde(t('ui.befehl.nurSitzung')); else in_('\r', name ?? t('ui.befehl.senden')); break
+      case 'senden': if (feld || ans) melde(t('ui.befehl.nurSitzung')); else in_('\r', name ?? t('ui.befehl.senden')); break
       case 'abbrechen':
         if (aufnahme.current) { aufnahme.current.rec.onstop = null; aufnahme.current.rec.stop(); aufnahme.current.strom.getTracks().forEach((spur) => spur.stop()); aufnahme.current = null; setDiktat('aus') }
         else if (feld) { feld.select(); insFeld(feld, '') }
+        else if (ans) anAnsicht(ans, { art: 'leeren' })
         else in_('\x15', t('ui.befehl.leeren'))
         break
       case 'neue-zeile':
         if (feld) { if (feld instanceof HTMLTextAreaElement) insFeld(feld, '\n') }
+        else if (ans) anAnsicht(ans, { art: 'zeile' })
         else in_('\n', t('ui.befehl.zeile'))
         break
       case 'kopieren': void fenster('kopieren'); break
       case 'einfuegen':
+        // Die Zwischenablage geht nie von selbst in eine Seite (R-96, V10): sie wird dafür nicht einmal gelesen.
+        if (ans) { melde(t('ui.diktat.keineAblageInSeite')); break }
         void versuche(() => fenster<string>('ablageText')).then(async (text) => {
           if (!text) return
           if (feld) insFeld(feld, text)
@@ -1724,14 +1796,15 @@ function App() {
 
   return (
     <>
-      {NUR_ARTEFAKTE ? <ArtefaktKopf projekt={raum ? (raum.rechner ? `${raum.projekt.name} · ${raum.rechner}` : raum.projekt.name) : ''} angedockt={aus.angedockt} zurueck={aus.zurueck} wechseln={aus.wechseln} /> : <div class={`kopf${kopfWorte ? ' beschriftet' : ''}`} ref={kopfEl}>
+      {NUR_ARTEFAKTE ? <ArtefaktKopf projekt={raum ? (raum.rechner ? `${raum.projekt.name} · ${raum.rechner}` : raum.projekt.name) : ''} angedockt={aus.angedockt} zurueck={aus.zurueck} wechseln={aus.wechseln} worte={kopfWorte} kopfEl={kopfEl}
+        klappe={<Klappe an={kopfBeschriftet} um={() => { setKopfBeschriftet(!kopfBeschriftet); void ruf('einstellen', { kopfBeschriftet: !kopfBeschriftet }) }} />} /> : <div class={`kopf${kopfWorte ? ' beschriftet' : ''}`} ref={kopfEl}>
         <span class="marke">Coop <i>Deck</i></span>
         <button class="knopf flach" title={t('ui.kopf.leisteTitel')} aria-label={leisteZu ? t('ui.kopf.projekteZeigen') : t('ui.kopf.projekteAusblenden')} onClick={() => setLeisteZu(!leisteZu)}><I n="sidebar" /><span class="wort">{leisteZu ? t('ui.kopf.projekteZeigen') : t('ui.kopf.projekteAusblenden')}</span></button>
         <span class="projektname">{raum ? (fernName ? `${raum.projekt.name} · ${fernName}` : raum.projekt.name) : ''}</span>
         <span class="frei" />
         <Klappe an={kopfBeschriftet} um={() => { setKopfBeschriftet(!kopfBeschriftet); void ruf('einstellen', { kopfBeschriftet: !kopfBeschriftet }) }} />
         <span class="gruppe" title={t('ui.kopf.bereicheTitel')}>
-          {aus.geloest ? <>{!aus.angedockt && <button class="knopf" title={t('ui.ausklinken.zuArtefaktenTitel')} onClick={aus.wechseln}><I n="frame" /><span class="wort">{t('ui.ausklinken.zuArtefakten')}</span></button>}<button class="knopf an" title={t('ui.ausklinken.zurueckTitel')} onClick={aus.zurueck}><I n="view-both" /><span class="wort">{t('ui.ausklinken.zurueck')}</span></button></> : (['links', 'beide', 'rechts'] as Sicht[]).map((s) => <button class={`knopf${sicht === s ? ' an' : ''}`} title={t(`ui.sicht.${s}`)} onClick={() => setSicht(s)}><I n={s === 'links' ? 'view-left' : s === 'beide' ? 'view-both' : 'view-right'} /><span class="wort">{t(`ui.sicht.${s}`)}</span></button>)}
+          {aus.geloest ? <FensterSicht hier="haupt" zurueck={aus.zurueck} wechseln={aus.wechseln} /> : (['links', 'beide', 'rechts'] as Sicht[]).map((s) => <button class={`knopf${sicht === s ? ' an' : ''}`} title={t(`ui.sicht.${s}`)} onClick={() => setSicht(s)}><I n={s === 'links' ? 'view-left' : s === 'beide' ? 'view-both' : 'view-right'} /><span class="wort">{t(`ui.sicht.${s}`)}</span></button>)}
         </span>
         <button class={`knopf${eingangOffen ? ' an' : ''}`} title={t('ui.eingang')} onClick={() => setEingangOffen(!eingangOffen)}><I n="bell" /><span class="wort">{t('ui.eingang')}</span>{dringend ? <span class="zaehler">{dringend}</span> : null}</button>
         <button class="knopf" title={t(gestaltung === 'bluecollar' ? 'ui.thema.wechselnSchlicht' : 'ui.thema.wechseln')} onClick={() => { const reihe = themen(gestaltung); const neu = reihe[(reihe.indexOf(thema) + 1) % reihe.length]; setThema(neu); void ruf('einstellen', { thema: neu }) }}><I n={thema === 'hell' ? 'sun' : 'moon'} /><span class="wort">{t(thema === 'hell' ? 'ui.thema.tag' : thema === 'daemmer' ? 'ui.thema.daemmer' : thema === 'glut' ? 'ui.thema.glut' : thema === 'tauchgang' ? 'ui.thema.tauchgang' : 'ui.thema.nacht')}</span></button>
@@ -2130,6 +2203,10 @@ function App() {
       {dialog && (raum || dialog.art === 'einstellungen' || dialog.art === 'projekt-neu' || dialog.art === 'heimat' || dialog.art === 'projekt-weg') && <Dialoge dialog={dialog} key={dialog.art === 'einstellungen' || dialog.art === 'projekt' ? `${dialog.art}-${einstellStand}` : dialog.art}
         projektNeu={async (np) => { setDialog(null); if (z) setZ({ ...z, projekte: await ruf<Projekt[]>('projekteSuchen') }); await waehleProjekt(np.id) }} raum={raum!} z={fernName ? { ...z, clis: clisJetzt } : z} zu={() => setDialog(null)} melde={melde} setZ={setZ} thema={thema} setThema={setThema} gestaltung={gestaltung} setGestaltung={setGestaltung}
         sprachwechsel={sprachwechsel} oeffne={setDialog} dienstMenue={dienstMenue}
+        beschriftet={{ kopf: kopfBeschriftet, leiste: leisteBeschriftet, setze: (wo, an) => {
+          if (wo === 'kopf') setKopfBeschriftet(an); else setLeisteBeschriftet(an)
+          void ruf('einstellen', wo === 'kopf' ? { kopfBeschriftet: an } : { leisteBeschriftet: an })
+        } }}
         projektWeg={(pid, ps) => { setDialog(null); setZ((zz) => zz && { ...zz, projekte: ps }); const r = stand.current.raum; if (r && r.projekt.id === pid && !r.rechner) raumZu() }}
         starte={async (o) => { const s = await starteSitzung(o); if (s) setDialog(null) }}
         fertig={async (a) => { setDialog(null); await auffrischen(); if (a) oeffneArtefakt(a) }} />}

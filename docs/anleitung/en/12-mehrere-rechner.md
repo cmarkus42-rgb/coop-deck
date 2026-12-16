@@ -14,7 +14,7 @@ The deck there is found in this order: at the location you give; through the `co
 
 ## Adding and testing a computer
 
-In the settings under **Computers**: enter the SSH target (`user@host` or an alias from `~/.ssh/config`) and **Add**. The deck tests right away. The same in the terminal:
+In the settings under **Machines**: enter the SSH target (`user@host` or an alias from `~/.ssh/config`) and **Add**. The deck tests right away. The same in the terminal:
 
 ```
 coop rechner neu user@host
@@ -44,9 +44,9 @@ If the versions do not understand each other, the message names which deck was f
 
 Every new state of the deck has its own version (`coop kern status` shows it). Two computers do not need the same state to connect: the same **remote protocol** is enough, a number that only rises when the connection between two computers changes incompatibly. So the computers stay connected while you bring one after the other to the new state.
 
-The version there is shown in the settings under **Computers** for each connected computer and in `coop rechner liste`. If it differs from the one here, that is marked quietly, in the project bar with “other version” next to the computer’s name. It is not an error.
+The version there is shown in the settings under **Machines** for each connected computer and in `coop rechner liste`. If it differs from the one here, that is marked quietly, in the project bar with “other version” next to the computer’s name. It is not an error.
 
-If the computer there cannot do something yet because its deck is older, the deck tells you where you need it: “The deck on … is too old for this”, with its version. Nothing waits for an answer, and everything else keeps working. After an update there it works. What the computer there is missing is listed in the settings under **Computers**.
+If the computer there cannot do something yet because its deck is older, the deck tells you where you need it: “The deck on … is too old for this”, with its version. Nothing waits for an answer, and everything else keeps working. After an update there it works. What the computer there is missing is listed in the settings under **Machines**.
 
 If the remote protocol does not match, the connection stands at needs attention. The message names both versions with their remote protocol and says which deck is older and needs the new state, there or here. What the other computer may do here is still decided only by this deck’s permissions, whatever its version; and the other way round.
 
@@ -54,7 +54,7 @@ Older decks that do not know the remote protocol yet still compare the version t
 
 ### An older core there
 
-After a new state, the other computer often still runs the core from before. Usually it understands this one, and the connection stands. If not, it stands at needs attention. If the deck there already speaks the remote protocol from here, restarting the core there helps, and the deck offers it: **Restart there** in the settings under **Computers**, **restart** next to the computer’s name in the project bar, and in the band above the terminal of a project there. In the terminal:
+After a new state, the other computer often still runs the core from before. Usually it understands this one, and the connection stands. If not, it stands at needs attention. If the deck there already speaks the remote protocol from here, restarting the core there helps, and the deck offers it: **Restart there** in the settings under **Machines**, **restart** next to the computer’s name in the project bar, and in the band above the terminal of a project there. In the terminal:
 
 ```
 coop rechner verbinden <name> --kern-neu
@@ -76,7 +76,7 @@ Artifacts open on the right as usual; the pages come over the connection from th
 
 ### Adding a folder there as a project
 
-If the core there knows no project yet, or another folder there should become one: in the settings under **Computers**, enter the path there for a connected computer and choose **Add**. In the terminal:
+If the core there knows no project yet, or another folder there should become one: in the settings under **Machines**, enter the path there for a connected computer and choose **Add**. In the terminal:
 
 ```
 coop rechner projekt <name> '~/path/there'

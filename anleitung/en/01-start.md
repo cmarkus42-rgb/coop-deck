@@ -7,7 +7,7 @@ Coop Deck is a workspace for working with coding CLIs. On the left the session r
 A project is a directory on your machine. The deck opens it in place and copies nothing.
 
 1. Click **{{ui.verzeichnisHinzufuegen}}** at the bottom left and choose the folder. The dialog shows hidden folders too.
-2. Or list the folders that contain your projects under **{{ui.einstellungen}}**. The deck looks there for directories with code or an instruction file.
+2. Or list the folders that contain your projects under **{{ui.einstellungen}}** → **{{ui.einst.b.ordner}}**. The deck looks there for directories with code or an instruction file.
 3. For something new, **{{ui.neuesProjekt}}** creates a folder from a template, with a project sheet and a roadmap.
 
 The project gets a folder `.coop/`. Everything the deck keeps about the project lives there as readable files.
@@ -35,6 +35,22 @@ Without a window, what only a window can do is missing: images for `coop bild` a
 
 If after an update the running core is still the old one, the window restarts it without asking and then says briefly from which build to which. Sessions keep running in tmux, and so do services the core started: the new core takes them over and can stop and restart them. Only a core up to 0.0.5 still ends its services on restart; the notice names them. If the running core is newer than the window (an older app was opened), it stays, and the window only says so.
 
+## The self-built app and macOS permissions
+
+`npm run app` signs the app ad hoc. To macOS every rebuild is then a new program, and it forgets what you allowed the app: Local Network, Microphone, Notifications. The core runs as the same program (the app, started as Node), so the app's permissions apply to it as well. If Local Network is missing after a rebuild, the core can no longer reach other computers over SSH (“Operation timed out”) until you allow it again in System Settings under Privacy & Security.
+
+The remedy is a fixed code signing identity on this computer. Create it once:
+
+1. Open Keychain Access (via Spotlight), then in the menu **Keychain Access → Certificate Assistant → Create a Certificate…**
+2. Choose a name, for example “Coop Deck Signing”. Identity type: self-signed root. Certificate type: **Code Signing**. Create; it goes into the “login” keychain.
+3. Check: `security find-identity -v -p codesigning` must show the name. If it does not, open the certificate in Keychain Access, under **Trust** set **Code Signing** to “Always Trust”, and check again.
+
+You set it like the output folder: `COOP_DECK_SIGNATUR="Coop Deck Signing" npm run app` uses it for one run; to keep it, write the name (or the fingerprint from the list above) into the first line of a file `signatur.lokal` in the project, which stays out of the repository. The environment variable takes precedence over the file. On the first signing the keychain asks whether `codesign` may use the key; “Always Allow” spares you the question on every build.
+
+With an identity, the build signs the app with it, including its helpers and frameworks. macOS then recognises the app by bundle ID and certificate instead of by a checksum of its contents, and permissions survive rebuilds. The first app built this way asks once more. If the build cannot find the identity you set, it stops with a message instead of carrying on ad hoc: otherwise the permissions would be lost again without notice. Without the setting it builds ad hoc as before. Nothing is notarised, and the hardened runtime stays off; a self-signed certificate is trusted on this computer only, not on other Macs.
+
+The deck tells you itself how the running app is signed. If it is only signed ad hoc, **{{ui.einstellungen}}** → **{{ui.einst.b.rechner}}** shows a note at the top that permissions are lost with every rebuild. Signed with a fixed identity, on Linux or when started from source (`npm start`), the note does not appear. `coop kern status` names the signature in the line `Signature`: fixed, ad hoc or unknown. `coop rechner test <name>` names that of the deck on another Mac; an older deck there says nothing about it, and the line then reads “unknown”. By hand: `codesign -d -r- "/Applications/Coop Deck.app"` shows only a checksum for ad hoc (`designated => cdhash H"…"`), and bundle ID and certificate for a fixed signature (`designated => identifier "dev.coopdeck.app" and certificate leaf = H"…"`).
+
 ## The first session
 
 1. Choose the project in the bar on the left.
@@ -59,11 +75,30 @@ If the tabs of a pane do not fit, arrows appear next to them to scroll the row, 
 
 ## Getting anywhere quickly
 
-**{{ui.suchen}}** (⌘K) opens the command palette. It finds projects, sessions, artifacts, roadmap items and feedback across all projects and runs commands. Switch the view with ⌘⌥1, ⌘⌥2 and ⌘⌥3. Outside macOS, Ctrl+Shift stands for ⌘ and Ctrl+Alt for ⌘⌥.
+**{{ui.suchen}}** (⌘K) opens the command palette. It finds projects, sessions, artifacts, roadmap items, handovers and feedback across all projects and runs commands. It finds a handover by its state, open points and next step and opens it at the entry. It does not search what a session printed in the terminal: the deck does not record that, because it contains everything an agent has read. Switch the view with ⌘⌥1, ⌘⌥2 and ⌘⌥3. Outside macOS, Ctrl+Shift stands for ⌘ and Ctrl+Alt for ⌘⌥.
+
+## Settings
+
+**{{ui.einstellungen}}** (top right in the header) is divided into sections. The bar on the left lists them in two groups:
+
+| Group | Section | Contains |
+|---|---|---|
+| {{ui.einst.g.deck}} | **{{ui.einst.b.allgemein}}** | Interface language, your name, name of this computer, sessions without confirmation prompts |
+| | **{{ui.einst.b.darstellung}}** | Design and theme, colours and font size in the terminal, words next to the icons |
+| | **{{ui.einst.b.ordner}}** | Folders in which the deck looks for projects and design systems |
+| | **{{ui.einst.b.stimme}}** | Dictation, reading aloud, remote control, see [Dictation and reading aloud](08-diktat-und-vorlesen.md) |
+| | **{{ui.einst.b.helfer}}** | A model for the tables of contents, see [Sessions](02-sessions.md) |
+| {{ui.einst.g.verbindungen}} | **{{ui.einst.b.handy}}** | Access for the phone, see [Phone and tablet](06-handy-und-tablet.md) |
+| | **{{ui.einst.b.telegram}}** | Messages via Telegram, see [Messages via Telegram](07-telegram.md) |
+| | **{{ui.einst.b.rechner}}** | Other computers, see [Several computers](12-mehrere-rechner.md) |
+
+Next to **{{ui.einst.b.stimme}}**, **{{ui.einst.b.helfer}}**, **{{ui.einst.b.handy}}**, **{{ui.einst.b.telegram}}** and **{{ui.einst.b.rechner}}** a lamp shows the state: green means {{ui.einst.l.bereit}}, an empty ring {{ui.einst.l.aus}}, a yellow triangle {{ui.einst.l.fehlt}}. So you see on opening where something is missing. The dialog opens with the section you chose last.
+
+Checkboxes and choices take effect at once. What you type into a text field applies only with **{{ui.einst.uebernehmen}}** at the bottom of the dialog; **{{ui.einst.verwerfen}}** restores the saved state. While something is not applied, the section carries a small square in the bar. If you then switch sections or click beside the dialog, it asks instead of losing your input. The test buttons (voice, helper model, Telegram) apply what is in the fields first.
 
 ## Terminal font size
 
-Set the font size of the terminals with the slider under **{{ui.einstellungen}}** (8 to 28 px, default 13). With the cursor in a terminal, ⌘+ makes it larger and ⌘− smaller; ⌘0 restores the default. The size applies to all sessions and survives a restart. Outside the terminal the same shortcuts zoom the whole window as usual.
+Set the font size of the terminals with the slider under **{{ui.einstellungen}}** → **{{ui.einst.b.darstellung}}** (8 to 28 px, default 13). With the cursor in a terminal, ⌘+ makes it larger and ⌘− smaller; ⌘0 restores the default. The size applies to all sessions and survives a restart. Outside the terminal the same shortcuts zoom the whole window as usual.
 
 ## Organising the project bar
 

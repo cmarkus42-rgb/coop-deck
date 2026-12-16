@@ -83,7 +83,7 @@ Set up the service from a terminal in which `tmux` and your CLIs are found: it t
 
 ### Project folders and names
 
-Under **Settings** you list the folders your projects live in; the deck looks there for directories with code or an instruction file and copies nothing. **Add directory** at the bottom left takes in a single project. The same dialog holds your name, as the agents call you, and the name of this computer, as other computers show it.
+Under **Settings** → **Folders** you list the folders your projects live in; the deck looks there for directories with code or an instruction file and copies nothing. **Add directory** at the bottom left takes in a single project. The same dialog holds your name, as the agents call you, and the name of this computer, as other computers show it.
 
 Mind **Start sessions without confirmation prompts**: it is on by default, so sessions do not ask before every step. If you want to keep the CLI's confirmation prompts, switch it off; it can also be turned off per start in the **New session** dialog.
 
@@ -93,19 +93,19 @@ Each part stands on its own; you can add it later as well.
 
 | Part | What it needs | Where it is described |
 |---|---|---|
-| **Dictation** | `whisper-cli` and `ffmpeg` on the path, a Whisper model (`ggml-….bin`), its path under **Voice and remote control**. At the first dictation the system asks for the microphone. | [Dictation and reading aloud](08-diktat-und-vorlesen.md) |
+| **Dictation** | `whisper-cli` and `ffmpeg` on the path, a Whisper model (`ggml-….bin`), its path under **Voice**. At the first dictation the system asks for the microphone. | [Dictation and reading aloud](08-diktat-und-vorlesen.md) |
 | Reading aloud | `say` (macOS, built in) or `espeak-ng` (Linux); a Piper voice if you prefer. **Hear a sample** plays a sentence. | [Dictation and reading aloud](08-diktat-und-vorlesen.md) |
 | **Telegram** | A bot of your own from `@BotFather`, its token and your chat ID. **Test message** checks it. | [Messages via Telegram](07-telegram.md) |
-| **Phone and tablet** | A forwarder with HTTPS in your own network, such as `tailscale serve`. You get the address for the phone with **Copy address**. | [Phone and tablet](06-handy-und-tablet.md) |
+| **Phone** | A forwarder with HTTPS in your own network, such as `tailscale serve`. You get the address for the phone with **Copy address**. | [Phone and tablet](06-handy-und-tablet.md) |
 | Design systems | A collection folder holding one folder with `tokens.json` per system. | [Artifacts](03-artefakte.md) |
-| **Helper model for tables of contents** | A model behind an OpenAI-compatible address, ideally a local one. | [Sessions](02-sessions.md) |
+| **Helper model** | A model behind an OpenAI-compatible address, ideally a local one. | [Sessions](02-sessions.md) |
 
 ## A second computer
 
 The deck gets onto the other computer the same way: the same steps there, by hand or with a CLI on that machine. For the deck here to reach it, you need:
 
 1. **SSH without a password prompt.** A key, set up for instance with `ssh-copy-id`; that is the last time you type the other computer's password. Confirm its host key once with `ssh <target>`. On a Mac, switch on “Remote Login” under System Settings → General → Sharing.
-2. **The computer listed in the deck:** under **Settings** → **Computers**, the SSH target and **Add**, or `coop rechner neu <target>`. The deck tests right away and says what is missing.
+2. **The computer listed in the deck:** under **Settings** → **Machines**, the SSH target and **Add**, or `coop rechner neu <target>`. The deck tests right away and says what is missing.
 3. **If you also sit at the other one:** list this computer in the deck there in the same way. The connection always starts from the deck you are sitting at.
 4. **A home per project.** If a project lies on both computers, decide which one runs it: right-click in the sidebar → **Set home**. It takes effect only once someone has agreed in the window on both computers (**Accept** in the inbox there). No session can do that for you.
 

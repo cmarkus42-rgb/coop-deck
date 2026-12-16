@@ -299,7 +299,7 @@ test('Server: der Dateibrowser gehört zu jedem Projekt; Liste, Inhalt, Rohdaten
   const server = await srv.serverStarten(deck)
   try {
     const pr = deck.projekte.hinzufuegen(p)!
-    const kopf = { 'x-coop-token': deck.token }
+    const kopf = { 'x-coop-token': deck.seitenToken }
     const api = `${deck.basis()}/api/p/${pr.id}/dateien`
     // Ohne Einrichtung da (DB-01): kein Artefaktordner, kein `.coop/`, und doch eine Seite.
     assert.ok(!fs.existsSync(path.join(p, '.coop')))
@@ -308,7 +308,7 @@ test('Server: der Dateibrowser gehört zu jedem Projekt; Liste, Inhalt, Rohdaten
     assert.ok(deck.projekte.artefakteMitEingebauten(pr).some((x) => x.id === 'dateien'))
     assert.ok(!deck.projekte.artefakte(pr).some((x) => x.id === 'dateien'))
     assert.equal((await fetch(`${deck.basis()}/p/${pr.id}/a/dateien/`)).status, 403)
-    const seite = await fetch(`${deck.basis()}/p/${pr.id}/a/dateien/?t=${deck.token}`)
+    const seite = await fetch(`${deck.basis()}/p/${pr.id}/a/dateien/?t=${deck.seitenToken}`)
     assert.equal(seite.status, 200)
     assert.match(await seite.text(), /\/typ\/dateien\/dateien\.js/)
     assert.ok(!fs.existsSync(path.join(p, '.coop')))

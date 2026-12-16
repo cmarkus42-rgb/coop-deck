@@ -1,0 +1,90 @@
+// Einstellungen des Rechners für den Bau der App (V9: nichts Maschineneigenes im Quelltext). Jede Einstellung
+// kommt aus einer Umgebungsvariable oder, ohne sie, aus der ersten Zeile einer Datei `<name>.lokal` im Projekt
+// (nicht im Repository; leere Zeilen und Zeilen mit `#` zählen nicht). Hier steht nur, was sich ohne Bau und
+// ohne Schlüsselbund prüfen lässt; `scripts/app.mjs` ruft es auf.
+import fs from 'node:fs'
+import path from 'node:path'
+
+/** Erste bedeutsame Zeile einer Datei, oder `undefined`, wenn es die Datei oder eine solche Zeile nicht gibt. */
+export function ersteZeile(datei) {
+  try {
+    return fs.readFileSync(datei, 'utf8').split('\n').map((z) => z.trim()).find((z) => z && !z.startsWith('#'))
+  } catch {
+    return undefined
+  }
+}
+
+/** Wert einer Einstellung: Umgebungsvariable vor Datei. */
+export function einstellung(wurzel, variable, datei, env = process.env) {
+  const ausUmgebung = env[variable]?.trim()
+  if (ausUmgebung) return { wert: ausUmgebung, quelle: variable }
+  const zeile = ersteZeile(path.join(wurzel, datei))
+  if (zeile) return { wert: zeile, quelle: datei }
+  return undefined
+}
+
+/** Ausgabeordner des Builds: COOP_DECK_RELEASE, sonst `release.lokal`, sonst `release/`. Absolut. */
+export function ausgabeOrdner(wurzel, env = process.env) {
+  return path.resolve(wurzel, einstellung(wurzel, 'COOP_DECK_RELEASE', 'release.lokal', env)?.wert ?? 'release')
+}
+
+/**
+ * Feste Code-Signatur-Identität dieses Rechners (R-77): COOP_DECK_SIGNATUR, sonst `signatur.lokal`.
+ * Ohne beides `undefined`: Dann signiert der Builder ad hoc wie bisher (`mac.identity: "-"` in package.json).
+ */
+export function signatur(wurzel, env = process.env) {
+  return einstellung(wurzel, 'COOP_DECK_SIGNATUR', 'signatur.lokal', env)
+}
+
+/**
+ * Sucht die Identität in der Ausgabe von `security find-identity -v -p codesigning`. Gilt der genaue Name
+ * in Anführungszeichen oder der SHA-1-Fingerabdruck davor. Nur gültige Identitäten stehen in dieser Liste;
+ * dieselbe Liste nimmt auch electron-builder.
+ */
+export function identitaetFinden(name, liste) {
+  const gesucht = name.trim()
+  for (const zeile of liste.split('\n')) {
+    const m = /^\s*\d+\)\s+([0-9A-Fa-f]{40})\s+"(.*)"\s*$/.exec(zeile)
+    if (!m) continue
+    if (m[2] === gesucht || m[1].toLowerCase() === gesucht.toLowerCase()) return { hash: m[1].toUpperCase(), name: m[2] }
+  }
+  return undefined
+}
+
+/** Baut der Aufruf für macOS? Ohne Angabe einer Plattform baut electron-builder für die eigene. */
+export function bautMac(argumente, plattform = process.platform) {
+  if (argumente.some((a) => a === '--mac' || a === '-m' || a === '--macos')) return true
+  if (argumente.some((a) => a === '--linux' || a === '-l' || a === '--win' || a === '-w' || a === '--windows')) return false
+  return plattform === 'darwin'
+}
+
+/**
+ * Argumente für electron-builder. Ohne Identität genau wie vor R-77: nur der Ausgabeordner kommt dazu.
+ * Mit Identität:
+ * - `mac.identity`: Name oder Fingerabdruck; electron-builder sucht ihn in den gültigen Identitäten (auch selbst
+ *   ausgestellte) und signiert damit alles im Bündel: App, Helfer, Frameworks.
+ * - `forceCodeSigning`: findet electron-builder sie doch nicht, bricht er ab, statt nur zu warnen und
+ *   unsigniert weiterzubauen.
+ * - `mac.timestamp=none`: Ein Zeitstempel braucht Apples Server im Netz und nützt nur der Notarisierung, die es
+ *   mit einem selbst ausgestellten Zertifikat nicht gibt.
+ * Die gehärtete Laufzeit bleibt aus (`hardenedRuntime: false` in package.json): Mit ihr prüft macOS beim Laden,
+ * ob Bibliotheken dasselbe Team tragen; ein selbst ausgestelltes Zertifikat hat keins.
+ */
+export function builderArgumente(argumente, ausgabe, identitaet) {
+  const r = [...argumente, `--config.directories.output=${ausgabe}`]
+  if (identitaet) r.push(`--config.mac.identity=${identitaet}`, '--config.forceCodeSigning=true', '--config.mac.timestamp=none')
+  return r
+}
+
+/** Meldung, wenn die eingestellte Identität fehlt. Der Bau bricht ab: ein stiller Rückfall auf ad hoc verlöre die Freigaben. */
+export function meldungFehlt(name, quelle) {
+  return [
+    `Die Code-Signatur-Identität „${name}“ (aus ${quelle}) ist im Schlüsselbund nicht als gültige Identität zu finden.`,
+    'Der Bau bricht ab. Ein Rückfall auf ad hoc würde die App für macOS wieder zu einem neuen Programm machen, und',
+    'die Freigaben (Lokales Netzwerk, Mikrofon, Mitteilungen) gingen unbemerkt verloren.',
+    'Prüfen: security find-identity -v -p codesigning',
+    'Fehlt sie dort, obwohl das Zertifikat im Schlüsselbund liegt: In der Schlüsselbundverwaltung das Zertifikat',
+    'öffnen, „Vertrauen“ → „Codesignierung“ auf „Immer vertrauen“ stellen.',
+    'Ohne feste Signatur bauen: COOP_DECK_SIGNATUR nicht setzen und signatur.lokal entfernen.',
+  ].join('\n')
+}

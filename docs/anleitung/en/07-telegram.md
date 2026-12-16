@@ -9,7 +9,7 @@ A session that works for a long time can report its result to you instead of wri
 1. Create a bot with `@BotFather` in Telegram. You receive a token.
 2. Write your bot a message once. Otherwise it may not write to you.
 3. Ask `@userinfobot`, for example, for your id. The number is meant, not the name of the bot.
-4. Open **Settings**, section **Telegram**, enter token and chat id and save.
+4. Open **Settings**, section **Telegram**, enter token and chat id and choose **Apply**.
 5. **Test message** sends a message as a test. If it does not arrive, the deck names the reason.
 
 ## Using it

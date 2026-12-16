@@ -10,6 +10,8 @@ coop — connects a session to the Coop Deck
   coop artefakt liste
   coop artefakt neu <type> "<title>" [--quelle <file>] [--url <url>] [--system <id>]
   coop artefakt loesen <id>                    detach a design system from the project
+  coop artefakt entfernen <id>                 remove an artifact with its files (git is the archive)
+  coop aufraeumen [erledigen]                  what is due among the artifacts (V17); erledigen clears the mechanical
   coop design liste                            design systems in the collection folders
   coop artefakt import <file.html> "<title>" [--herkunft <url>]
   coop zeigen <artifact|file|url> [--ref <reference>]
@@ -31,7 +33,7 @@ coop — connects a session to the Coop Deck
   coop rueckmeldung liste | erledigt <id> [--notiz "…"]
   coop sitzung ergebnis "<text>"
   coop sitzung thema "<words>"                 (names the tab)
-  coop uebergabe "<state>" [--offen "…"]… [--naechster "…"]
+  coop uebergabe "<state>" [--offen "…"]… [--naechster "…"] [--an <project>]   --an: to another project (name, id, path); created there
   coop kern start | stop | status              the core of the deck, which also runs without a window
   coop kern dienst ein | aus                   start the core at login (LaunchAgent, systemd)
   coop einstellung liste [--json] | zeige <key>            settings of the deck
@@ -41,12 +43,16 @@ coop — connects a session to the Coop Deck
 
 Commands and flags are German words in every language of the deck: artefakt = artifact, zeigen = show,
 hinweis = note, frage = question, antwort = answer, bild = image, rueckmeldung = feedback, sitzung = session,
-ergebnis = result, uebergabe = handover, anfordern = request, anfrage = request, melden = report, sagen = say, dienst = service, starte = start, zurueck = withdraw, kern = core, einstellung = setting, setze = set, rechner = computer, ein = on, aus = off; liste = list, neu = new, zeige = show, notiz = note, erledigt = done.
+ergebnis = result, uebergabe = handover, anfordern = request, anfrage = request, melden = report, sagen = say, dienst = service, starte = start, zurueck = withdraw, kern = core, einstellung = setting, setze = set, rechner = computer, ein = on, aus = off, an = to; liste = list, neu = new, zeige = show, notiz = note, erledigt = done.
 Status values: offen = open, in-arbeit = in progress, pruefen = to review, erledigt = done, verworfen = dropped.
 
 References (--ref) are the ids an artifact assigns, e.g. roadmap:R-3 or datei:PROJEKT.md:14.
 Everything is a file in the project under .coop/ and can also be read and written directly.
 ```
+
+## Which project a command acts on
+
+In a deck session `coop` always acts on that session's project, whatever folder it is in. If a call names a session the deck does not know, the deck refuses it. Outside a session, for example in your own terminal, the project is the one in `COOP_PROJEKT`, else the nearest folder with `.coop/` above the working directory, else the working directory itself. The deck must already know it as a project; a folder inside one counts. `coop` does not add folders by itself: add a new one in the window with **Add directory**, after that `coop` works from there too. This way a session that leaves out its ID cannot turn a foreign folder into a project and get pictures from it.
 
 ## The most important ones day to day
 
@@ -55,13 +61,28 @@ Everything is a file in the project under .coop/ and can also be read and writte
 | `coop zeigen` | A tab opens on the right and jumps to the place named. With a file of the project the file browser opens, `--ref 12` jumps to the line. |
 | `coop hinweis` | A band appears above the view; the note is in the inbox. |
 | `coop frage` | A question with options is in the inbox. With `--warten` the session waits for your answer. |
-| `coop bild` | The session sees a view as a picture before showing it to you. |
+| `coop bild` | The session sees a view as a picture before showing it to you. The deck renders artifacts and files of the project as you see them. An address the session names itself (such as a service on `127.0.0.1`) loads without cookies or login, including those from your tabs; an address pointing to the deck itself is refused, naming artifact or file as the way. |
 | `coop melden` | A message via Telegram or as a notification on the machine. |
 | `coop anfordern` | A request for photos or audio on the phone. |
 | `coop roadmap` | The roadmap is read and updated. |
 | `coop sitzung thema` | The tab of the session gets a name. |
-| `coop uebergabe` | State and open points are recorded for the next session. |
+| `coop uebergabe` | State and open points are recorded for the next session. With `--an <project>` the handover goes to another project: it is created there in the artefact **Handover** and shows up there in the **Inbox**; nothing is created in the session’s own project. |
+| `coop aufraeumen` | The session sees what is due among the artifacts and tidies up before a push, see [Artifacts](03-artefakte.md). |
 | `coop einstellung` | The session reads or changes a setting. You then see a note, for sensitive ones a question. |
+
+## Handovers to other projects
+
+When a session notices that part of the work belongs in another project, it creates the handover there, not as a loose file and not in its own project: once you switch projects, it would be lost otherwise.
+
+```
+coop uebergabe "<state>" --offen "…" --naechster "…" --an "<project>"
+```
+
+It names the target by its name as in the project bar, by its identifier or by its path, also for a work of a tool project (`--an ~/Tool/projects/cable-holder`). If a name matches several projects, the command fails and lists them all; the identifier or the path helps then. In the target project the entry is in the artefact **Handover** (created if missing), with its origin: source project and session. The **Inbox** reports it there.
+
+A project whose home is another computer gets its handovers only there: only the home writes its `.coop/` (see [Several computers](12-mehrere-rechner.md)). The command says so and writes nothing. The connection between computers deliberately does not pass handovers on: it has no way for another computer to write text into a project here that a session then reads.
+
+In the artefact **Handover** every open entry has two buttons: **Start session** begins a new session with the handover, **Give to open session** gives it to a session already running in this project. If exactly one is running, it gets the handover right away; with several, you choose; with none, the button is disabled. The session gets a line with the identifier and file of the handover, not its text, through the same queue as feedback: if it is waiting for an approval, the task arrives afterwards.
 
 ## Settings from a session
 
@@ -85,11 +106,11 @@ A session can write files with its shell just as you can, including the settings
 
 ## The core
 
-The core also runs without a window (see [First steps](01-start.md)). `coop kern status` tells whether it is running, with the machine's name and ID, port, build and whether a window is connected. `coop kern start` starts it, `coop kern stop` stops it; sessions keep running in tmux, and so do services, which the next core takes over.
+The core also runs without a window (see [First steps](01-start.md)). `coop kern status` tells whether it is running, with the machine's name and ID, port, build, the app's signature and whether a window is connected. `coop kern start` starts it, `coop kern stop` stops it; sessions keep running in tmux, and so do services, which the next core takes over.
 
 `coop kern dienst ein` sets the core up as a service at login: on macOS as a LaunchAgent (`~/Library/LaunchAgents/dev.coopdeck.kern.plist`), on Linux as a systemd user unit (`~/.config/systemd/user/coop-deck-kern.service`). It then starts at login and again after a crash, not after `coop kern stop`. The command records the search path at setup so the core finds the CLIs; set it up from a terminal in which they are found. If the CLIs move later, set it up again. `coop kern dienst aus` removes it, `--trocken` only shows what would happen. As a service, a core waits while another one is running and takes over when that one ends.
 
-`coop rechner liste | neu <ssh-target> | aendern <name> | test <name> | verbinden <name> [--kern-neu] | trennen <name> | entfernen <name> | projekt <name> <path>` connects other computers over SSH (see [Several computers](12-mehrere-rechner.md)). The command talks to the core with the window's key, not with the sessions' token.
+`coop rechner liste | neu <ssh-target> | aendern <name> | test <name> | verbinden <name> [--kern-neu] | trennen <name> | entfernen <name> | projekt <name> <path>` connects other computers over SSH (see [Several computers](12-mehrere-rechner.md)). The command talks to the core with the window's key, not with the sessions' token. That is why it does not work in a Claude Code session with the sandbox turned on (see [Data and security](11-daten-und-sicherheit.md)); run it in your own terminal.
 
 On Linux without a window the core runs with a plain Node (20 or later), without Electron, from source: `npm ci && npm run build`, then `node dist/kern/coop-deck-kern.js`, or `node dist/cli/coop.js kern dienst ein`. It needs tmux in any case.
 

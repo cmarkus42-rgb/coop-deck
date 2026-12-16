@@ -6,7 +6,7 @@ import type { HeimatSicht, LeisteMarke } from '../core/heimat-regeln'
 export interface ProjektMeta { veroeffentlichung: 'privat' | 'vorbereitet' | 'veroeffentlicht'; lizenz?: string; ort?: string; grundregel: boolean }
 export interface WeitererOrdner { pfad: string; rolle: 'lesen' | 'schreiben'; beschreibung?: string; da?: boolean }
 export interface Projekt { id: string; pfad: string; name: string; favorit: boolean; ausgeblendet: boolean; zuletzt: number; cli: string; autostart: 'neu' | 'fortsetzen' | 'nein'; hatCoop: boolean; meta: ProjektMeta; ordner: WeitererOrdner[]; ordnerOffen?: boolean; /** Projekt eines anderen Rechners (R-62): sein Name; `getrennt`, solange er nicht verbunden ist. */ rechner?: string; getrennt?: boolean; /** Heimat (R-63): Kennung aus .coop/project.json, Lage, und wie die Leiste das Projekt zeigt. */ kennung?: string; heimat?: HeimatSicht; marke?: LeisteMarke; /** Werkzeug und seine Arbeiten (R-74). */ art?: 'werkzeug'; arbeiten?: string[]; werkzeug?: { id: string; kennung?: string; name?: string } }
-export interface Artefakt { id: string; titel: string; typ: string; adresse: string; url?: string; quelle?: string; konnektor?: KonnektorAngabe }
+export interface Artefakt { id: string; titel: string; typ: string; adresse: string; url?: string; quelle?: string; konnektor?: KonnektorAngabe; /** Aufzuräumen (R-88), ein kurzer Vermerk. */ faellig?: string }
 export interface Sitzung { id: string; projektId: string; art: 'cli' | 'terminal'; cli: string | null; titel: string; zweck?: string; roadmap?: { artefakt: string; punkt: string }; erstellt: number; aktiv: number; zustand: 'arbeitet' | 'ruhig' | 'wartet' | 'beendet'; achtung?: 'fertig' | 'wartet'; ergebnis?: string; schlange?: number; frei?: boolean; rechner?: string }
 export interface Dienst {
   name: string; url: string; start: string; gemeinsam: boolean; zweck: string; hilfe: string; kennung: string; laeuft: boolean; freigegeben: boolean; vonUns: boolean
@@ -26,9 +26,9 @@ export interface Sprache { modell?: string; sprache?: string; ausgabe?: boolean;
 export interface SprachLage { erkennung: boolean; ausgabe: boolean; vorleser: 'piper' | 'system' | null; vorleserFehlt: string | null; stimmen: string[]; fehlt: string[]; modell: string | null; fernbedienung: boolean; aktionen: Record<string, string>; tastenVorgabe: Record<string, string>; fernFehler: string | null }
 export interface Befehl { aktion: string; name?: string; rufwort?: true }
 export interface HoerMeldung { art: 'beginn' | 'erkennt' | 'verworfen' | 'text' | 'fehler'; nr: number; text?: string; befehl?: Befehl | null }
-export interface Treffer { art: 'projekt' | 'sitzung' | 'artefakt' | 'punkt' | 'rueckmeldung'; projektId: string; projekt: string; kennung: string; titel: string; text?: string; artefakt?: string; ref?: string }
+export interface Treffer { art: 'projekt' | 'sitzung' | 'artefakt' | 'punkt' | 'rueckmeldung' | 'uebergabe'; projektId: string; projekt: string; kennung: string; titel: string; text?: string; artefakt?: string; ref?: string }
 export interface Posten { art: 'frage' | 'sitzung' | 'hinweis' | 'schlange' | 'anfrage' | 'lieferung' | 'dienst' | 'heimat'; projektId: string; projekt: string; kennung: string; titel: string; text?: string; zeit: string; frage?: Frage; sitzung?: string; artefakt?: string; ref?: string; rechner?: string }
-export interface MobilLage { an: boolean; port: number; adresse: string; laeuft: boolean; fehler: string | null; link: string }
+export interface MobilLage { an: boolean; port: number; adresse: string; laeuft: boolean; fehler: string | null; link: string; /** Letzte Benutzung mit gültigem Schlüssel (R-92). */ benutzt: { zeit: string; geraet: string } | null }
 export interface TelegramLage { an: boolean; tokenDa: boolean; tokenGueltig: boolean; chat: string; bereit: boolean }
 export interface Cli { id: string; name: string; da: boolean; fortsetzenGenau: boolean }
 export interface Typ { id: string; name: string; zweck: string }

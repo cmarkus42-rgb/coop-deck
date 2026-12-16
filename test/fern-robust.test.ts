@@ -80,12 +80,12 @@ test('Seiten von dort: kaputter Status, verbotene und kaputte Kopfzeilen, abgeri
   const deck = new deckMod.Deck()
   const server = await srv.serverStarten(deck)
   const ferne = { seitenZiel: () => ({ sock, port: 4711, schluessel: 's' }) } as unknown as import('../src/core/fern').Fernrechner
-  deck.seitenWeiche = (req, res) => se.seitenAnfrage({ ferne, port: () => deck.port, token: () => deck.token }, req, res)
+  deck.seitenWeiche = (req, res) => se.seitenAnfrage({ ferne, port: () => deck.port, token: () => deck.seitenToken }, req, res)
   const unbehandelt: unknown[] = []
   const fang = (e: unknown) => unbehandelt.push(e)
   process.on('uncaughtException', fang)
   const host = `werkbank.fern.localhost:${deck.port}`
-  const mitT = (p: string) => `${p}?t=${se.seitenToken(deck.token, 'werkbank')}`
+  const mitT = (p: string) => `${p}?t=${se.seitenToken(deck.seitenToken, 'werkbank')}`
   try {
     const gut = await holen(deck.port, mitT('/gut'), host)
     assert.ok('status' in gut && gut.status === 200 && gut.text === 'ok')
@@ -128,7 +128,7 @@ test('Seiten von dort: kaputter Status, verbotene und kaputte Kopfzeilen, abgeri
     for (const p of ['/gut', '/kopf']) {
       deck.seitenWeiche = (req, res) => {
         res.writeHead = () => { throw new RangeError('kaputt') }
-        return se.seitenAnfrage({ ferne, port: () => deck.port, token: () => deck.token }, req, res)
+        return se.seitenAnfrage({ ferne, port: () => deck.port, token: () => deck.seitenToken }, req, res)
       }
       const r = await holen(deck.port, mitT(p), host)
       assert.ok('fehler' in r, `${p}: ${JSON.stringify(r)}`)
@@ -138,7 +138,7 @@ test('Seiten von dort: kaputter Status, verbotene und kaputte Kopfzeilen, abgeri
     deck.seitenWeiche = () => { throw new Error('kaputt') }
     const w = await holen(deck.port, '/x', host)
     assert.ok('fehler' in w, JSON.stringify(w))
-    deck.seitenWeiche = (req, res) => se.seitenAnfrage({ ferne, port: () => deck.port, token: () => deck.token }, req, res)
+    deck.seitenWeiche = (req, res) => se.seitenAnfrage({ ferne, port: () => deck.port, token: () => deck.seitenToken }, req, res)
 
     // Der Kern läuft weiter.
     const danach = await holen(deck.port, mitT('/gut'), host)

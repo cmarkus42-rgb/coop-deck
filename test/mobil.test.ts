@@ -62,8 +62,12 @@ test('Zutritt: ohne Schlüssel nichts, mit Schlüssel die Seite und ein Cookie; 
     }
     assert.equal((await fetch(`${basis}/?k=${'0'.repeat(48)}`)).status, 403)
     assert.equal((await fetch(basis + '/api/lage', { headers: { cookie: 'coop_handy=' } })).status, 403)
+    // Abgewiesene Versuche zählen nicht als Benutzung (R-92).
+    assert.equal(mobil.letzteBenutzung(), null)
 
-    const seite = await fetch(`${basis}/?k=${SCHLUESSEL}`)
+    const seite = await fetch(`${basis}/?k=${SCHLUESSEL}`, { headers: { 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) Safari/604.1' } })
+    assert.equal(mobil.letzteBenutzung()?.geraet, 'iPhone · Safari')
+    assert.ok(Date.now() - Date.parse(mobil.letzteBenutzung()!.zeit) < 5000)
     assert.equal(seite.status, 200)
     assert.match(seite.headers.get('set-cookie') ?? '', /coop_handy=.*HttpOnly.*SameSite=Strict/)
     assert.match(seite.headers.get('content-security-policy') ?? '', /script-src 'self'/)
@@ -325,7 +329,7 @@ test('Melden: mit Bot über Telegram, ohne Bot als Mitteilung; das Token bleibt 
   }
 })
 
-test('Eingang auf dem Gerät: Fragen durch Wahl einer Option beantworten, Hinweise abhaken; freier Text geht nicht durch', async () => {
+test('Eingang auf dem Gerät: Option wählen, eigener Text als Datei (R-89), Hinweise abhaken; nichts davon wird wörtlich getippt', async () => {
   const { deck, basis, kopf, k, p, zu } = await aufbau('p-geraet')
   try {
     await deck.befehl(['frage', 'Welche Bibliothek?', '--text', 'Für das Diagramm', '--option', 'A::uPlot::klein', '--option', 'B::Chart.js::groß'], k)
@@ -342,23 +346,41 @@ test('Eingang auf dem Gerät: Fragen durch Wahl einer Option beantworten, Hinwei
     const hinweis = e0.find((e) => e.art === 'hinweis')!
 
     const sende = (pfad: string, kennung: string, koerper: object, h: Record<string, string> = kopf) => fetch(`${basis}${pfad}?p=${p.id}&id=${kennung}`, { method: 'POST', headers: h, body: JSON.stringify(koerper) })
-    // Nur was die Session vorgegeben hat: eine fremde Option und freier Text werden nicht angenommen.
+    // Nur was die Session vorgegeben hat: eine fremde Option geht nicht, leerer Text auch nicht.
     assert.equal((await sende('/api/antwort', frage.kennung, { option: 'Z' })).status, 400)
-    assert.equal((await sende('/api/antwort', frage.kennung, { text: 'rm -rf ~' })).status, 400)
-    assert.equal((await sende('/api/antwort', offen.kennung, { text: 'Wetterfrosch' })).status, 400)
+    assert.equal((await sende('/api/antwort', frage.kennung, { text: '   ' })).status, 400)
+    assert.equal((await sende('/api/antwort', offen.kennung, {})).status, 400)
     assert.equal((await sende('/api/antwort', frage.kennung, { option: 'A' }, { cookie: kopf.cookie })).status, 403, 'ohne den eigenen Kopf')
     assert.ok(!pk.fragen(p.pfad).some((f) => f.antwort))
 
-    assert.equal((await sende('/api/antwort', frage.kennung, { option: 'B', text: 'und noch etwas' })).status, 200)
+    // Option mit Zusatz: der Zusatz liegt als Datei neben der Frage; in der Antwort steht nur ihr Pfad.
+    assert.equal((await sende('/api/antwort', frage.kennung, { option: 'B', text: 'und noch etwas; rm -rf ~' })).status, 200)
     const beantwortet = pk.fragen(p.pfad).find((f) => f.id === frage.kennung)!
     assert.equal(beantwortet.antwort?.option, 'B')
-    assert.equal(beantwortet.antwort?.text, undefined, 'der mitgeschickte Text bleibt draußen')
+    const datei = pk.frageAntwortDatei(p.pfad, frage.kennung)
+    assert.match(fs.readFileSync(datei, 'utf8'), /Welche Bibliothek\?[\s\S]*und noch etwas; rm -rf ~/)
+    assert.ok(beantwortet.antwort?.text?.includes(datei))
+    assert.ok(!pk.antwortAlsText(beantwortet).includes('rm -rf'), 'der Text selbst geht nicht an die Session')
     assert.equal((await sende('/api/antwort', frage.kennung, { option: 'A' })).status, 404, 'eine beantwortete Frage nimmt keine zweite Antwort')
+
+    // Eine Frage ohne Optionen nimmt eigenen Text allein.
+    assert.equal((await sende('/api/antwort', offen.kennung, { text: 'Wetterfrosch' })).status, 200)
+    const zweite = pk.fragen(p.pfad).find((f) => f.id === offen.kennung)!
+    assert.equal(zweite.antwort?.option, undefined)
+    assert.match(fs.readFileSync(pk.frageAntwortDatei(p.pfad, offen.kennung), 'utf8'), /Wetterfrosch/)
+    assert.ok(!pk.antwortAlsText(zweite).includes('Wetterfrosch'))
+
+    // Diktat: ohne Modell kommt eine Begründung zurück, und nichts bleibt liegen.
+    const d = await fetch(basis + '/api/diktat', { method: 'POST', headers: { ...kopf, 'content-type': 'audio/mp4' }, body: Buffer.from('kein ton') })
+    assert.equal(d.status, 422)
+    assert.ok(((await d.json()) as { fehler: string }).fehler.length > 0)
+    assert.equal((await fetch(basis + '/api/diktat', { method: 'POST', headers: { cookie: kopf.cookie, 'content-type': 'audio/mp4' }, body: 'x' })).status, 403, 'ohne den eigenen Kopf')
+    assert.deepEqual(fs.readdirSync(path.join(process.env.COOP_DECK_HOME!, 'diktat')), [])
 
     assert.equal((await sende('/api/gesehen', hinweis.kennung, { art: 'hinweis' })).status, 200)
     assert.equal((await sende('/api/gesehen', 'gibt-es-nicht', { art: 'hinweis' })).status, 404)
     assert.equal((await sende('/api/gesehen', hinweis.kennung, { art: 'frage' })).status, 400)
-    assert.deepEqual((await lage()).map((e) => e.titel), ['Wie soll es heißen?'])
+    assert.deepEqual((await lage()).map((e) => e.titel), [])
   } finally {
     await zu()
   }
@@ -487,6 +509,70 @@ test('Anfrage zurückziehen: verlässt den Eingang, der wartende Befehl bekommt 
     assert.match(datei.ausgabe ?? '', /zurückgezogen/)
     deck.anfrageZurueckziehen(p.id, a0.id)
     assert.equal(pk.anfrage(p.pfad, a0.id)!.status, 'erledigt')
+  } finally {
+    await zu()
+  }
+})
+
+test('Artefakte auf dem Gerät lesen (R-90): nur typisierte, als Daten; freie Artefakte, gesperrte Dateien und Wege hinaus nicht', async () => {
+  const { deck, basis, kopf, p, dir, zu } = await aufbau('p-lesen')
+  try {
+    fs.writeFileSync(path.join(dir, 'NOTIZ.md'), '# Notiz\n\n- eins\n- zwei\n')
+    fs.writeFileSync(path.join(dir, '.env'), 'GEHEIM=1\n')
+    const draussen = path.join(path.dirname(dir), 'draussen.md')
+    fs.writeFileSync(draussen, 'nicht für das Gerät')
+    fs.symlinkSync(draussen, path.join(dir, 'link.md'))
+    const leg = (id: string, typ: string, extra: Record<string, unknown> = {}, daten?: unknown) => {
+      const d = path.join(dir, '.coop', 'artefakte', id)
+      fs.mkdirSync(d, { recursive: true })
+      fs.writeFileSync(path.join(d, 'artefakt.json'), JSON.stringify({ format: 1, id, titel: id, typ, typVersion: 1, erstellt: new Date().toISOString(), ...(daten ? { daten: 'daten.json' } : {}), ...extra }))
+      if (daten) fs.writeFileSync(path.join(d, 'daten.json'), JSON.stringify(daten))
+    }
+    leg('notiz', 'dokument', { quelle: 'NOTIZ.md' })
+    leg('geheim', 'dokument', { quelle: '.env' })
+    leg('hinaus', 'dokument', { quelle: 'link.md' })
+    leg('plan', 'roadmap', {}, { format: 1, titel: 'Plan', meilensteine: [{ id: 'M1', titel: 'Eins' }], punkte: [{ id: 'R-1', titel: 'Bauen', status: 'pruefen', meilenstein: 'M1', abnahme: ['läuft'] }] })
+    leg('seite', 'frei')
+    const hole = (pfad: string, h: Record<string, string> = { cookie: kopf.cookie }) => fetch(basis + pfad, { headers: h })
+
+    assert.equal((await hole('/api/artefakte', {})).status, 403)
+    const l = (await (await hole('/api/artefakte')).json()) as { projekte: { id: string; artefakte: { id: string; typ: string }[] }[] }
+    const hier = l.projekte.find((x) => x.id === p.id)!
+    assert.ok(!hier.artefakte.some((a) => a.id === 'seite'), 'freie Artefakte bleiben draußen')
+    assert.ok(hier.artefakte.some((a) => a.id === 'plan') && hier.artefakte.some((a) => a.id === 'notiz'))
+
+    const notiz = (await (await hole(`/api/artefakt?p=${p.id}&id=notiz`)).json()) as { markdown: string; typ: string }
+    assert.equal(notiz.typ, 'dokument')
+    assert.match(notiz.markdown, /- zwei/)
+    const plan = (await (await hole(`/api/artefakt?p=${p.id}&id=plan`)).json()) as { punkte: { id: string; status: string; abnahme: string[] }[] }
+    assert.deepEqual(plan.punkte.map((x) => [x.id, x.status, x.abnahme]), [['R-1', 'pruefen', ['läuft']]])
+    for (const id of ['geheim', 'hinaus', 'seite', 'gibt-es-nicht', '..%2F..']) assert.equal((await hole(`/api/artefakt?p=${p.id}&id=${id}`)).status, 404, id)
+    assert.equal(deck.projekte.artefakte(p).length >= 5, true)
+  } finally {
+    await zu()
+  }
+})
+
+test('Session mitlesen (R-91): der sichtbare Bildschirm als Text; fremde, beendete und unbekannte Sessions nicht, und kein Weg zurück', async () => {
+  const { deck, basis, kopf, p, zu } = await aufbau('p-mitlesen')
+  try {
+    const s = await deck.sitzungStarten({ projektId: p.id, art: 'terminal', titel: 'Probe' })
+    await tm.tmux(['send-keys', '-t', `=${s.tmux}:`, 'echo mitlesen-$((6*7))', 'Enter'])
+    const hole = (sid: string, pid = p.id, h: Record<string, string> = { cookie: kopf.cookie }) => fetch(`${basis}/api/bildschirm?p=${pid}&s=${sid}`, { headers: h })
+    assert.equal((await hole(s.id, p.id, {})).status, 403)
+    let text = ''
+    for (let i = 0; i < 40 && !text.includes('mitlesen-42'); i++) {
+      await new Promise((r) => setTimeout(r, 200))
+      text = ((await (await hole(s.id)).json()) as { text: string }).text
+    }
+    assert.match(text, /mitlesen-42/)
+    assert.ok(!/\x1b/.test(text), 'ohne Steuerzeichen')
+    assert.equal((await hole('gibt-es-nicht')).status, 404)
+    assert.equal((await hole(s.id, 'anderes-projekt')).status, 404)
+    // Nur lesen: der Server kennt keinen schreibenden Weg zur Session.
+    assert.equal((await fetch(`${basis}/api/bildschirm?p=${p.id}&s=${s.id}`, { method: 'POST', headers: kopf, body: 'ls' })).status, 404)
+    await deck.sitzungen.beenden(s.id)
+    assert.equal((await hole(s.id)).status, 404)
   } finally {
     await zu()
   }

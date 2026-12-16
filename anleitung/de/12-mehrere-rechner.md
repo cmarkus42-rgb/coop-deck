@@ -12,7 +12,7 @@ Gefunden wird das Deck dort in dieser Reihenfolge: am Ort, den du angibst; über
 
 ## Rechner hinzufügen und testen
 
-In den Einstellungen unter **{{einst.rechner}}**: SSH-Ziel eintragen (`nutzer@rechner` oder ein Alias aus `~/.ssh/config`) und **{{einst.rechner.hinzufuegen}}**. Das Deck testet sofort. Dasselbe im Terminal:
+In den Einstellungen unter **{{ui.einst.b.rechner}}**: SSH-Ziel eintragen (`nutzer@rechner` oder ein Alias aus `~/.ssh/config`) und **{{einst.rechner.hinzufuegen}}**. Das Deck testet sofort. Dasselbe im Terminal:
 
 ```
 coop rechner neu nutzer@rechner
@@ -42,9 +42,9 @@ Verstehen sich die Fassungen nicht, nennt die Meldung, welches Deck dort gefunde
 
 Jeder neue Stand des Decks hat eine eigene Fassung (`coop kern status` zeigt sie). Zwei Rechner müssen nicht denselben Stand haben, um sich zu verbinden: Es genügt dasselbe **Fernprotokoll**, eine Nummer, die nur steigt, wenn sich die Verbindung zwischen zwei Rechnern unverträglich ändert. So bleiben die Rechner verbunden, während du einen nach dem anderen auf den neuen Stand bringst.
 
-Die Fassung dort steht in den Einstellungen unter **{{einst.rechner}}** bei jedem verbundenen Rechner und in `coop rechner liste`. Weicht sie von der hier ab, ist das ruhig markiert, in der Projektleiste mit „{{ui.fern.fassungAnders}}“ neben dem Namen des Rechners. Das ist kein Fehler.
+Die Fassung dort steht in den Einstellungen unter **{{ui.einst.b.rechner}}** bei jedem verbundenen Rechner und in `coop rechner liste`. Weicht sie von der hier ab, ist das ruhig markiert, in der Projektleiste mit „{{ui.fern.fassungAnders}}“ neben dem Namen des Rechners. Das ist kein Fehler.
 
-Kann der Rechner dort etwas noch nicht, weil sein Deck älter ist, sagt das Deck es an der Stelle, an der du es brauchst: „Dafür ist das Deck auf … zu alt“, mit seiner Fassung. Es wartet dann auf nichts, und alles andere geht weiter. Nach einem Update dort geht es. Was dem Rechner dort fehlt, nennen die Einstellungen unter **{{einst.rechner}}**.
+Kann der Rechner dort etwas noch nicht, weil sein Deck älter ist, sagt das Deck es an der Stelle, an der du es brauchst: „Dafür ist das Deck auf … zu alt“, mit seiner Fassung. Es wartet dann auf nichts, und alles andere geht weiter. Nach einem Update dort geht es. Was dem Rechner dort fehlt, nennen die Einstellungen unter **{{ui.einst.b.rechner}}**.
 
 Passt das Fernprotokoll nicht, steht die Verbindung auf {{fern.zustand.gestoert}}. Die Meldung nennt beide Fassungen mit ihrem Fernprotokoll und sagt, welches Deck älter ist und dort oder hier auf den neuen Stand muss. Was der andere Rechner hier darf, bestimmt weiter nur die Freigabe dieses Decks, gleich welche Fassung er hat; umgekehrt ebenso.
 
@@ -52,7 +52,7 @@ Passt das Fernprotokoll nicht, steht die Verbindung auf {{fern.zustand.gestoert}
 
 ### Ein älterer Kern dort
 
-Nach einem neuen Stand läuft am anderen Rechner oft noch der Kern von vorher. Meist versteht er sich mit hier, und die Verbindung steht. Wenn nicht, steht sie auf {{fern.zustand.gestoert}}. Spricht das Deck dort schon das Fernprotokoll von hier, hilft ein Neustart des Kerns dort, und das Deck bietet ihn an: **{{einst.rechner.kernNeu}}** in den Einstellungen unter **{{einst.rechner}}**, **{{ui.fern.kernNeu}}** neben dem Namen des Rechners in der Projektleiste und im Band über dem Terminal eines Projekts dort. Im Terminal:
+Nach einem neuen Stand läuft am anderen Rechner oft noch der Kern von vorher. Meist versteht er sich mit hier, und die Verbindung steht. Wenn nicht, steht sie auf {{fern.zustand.gestoert}}. Spricht das Deck dort schon das Fernprotokoll von hier, hilft ein Neustart des Kerns dort, und das Deck bietet ihn an: **{{einst.rechner.kernNeu}}** in den Einstellungen unter **{{ui.einst.b.rechner}}**, **{{ui.fern.kernNeu}}** neben dem Namen des Rechners in der Projektleiste und im Band über dem Terminal eines Projekts dort. Im Terminal:
 
 ```
 coop rechner verbinden <name> --kern-neu
@@ -74,7 +74,7 @@ Artefakte öffnen sich rechts wie gewohnt; die Seiten kommen über die Verbindun
 
 ### Einen Ordner dort als Projekt aufnehmen
 
-Kennt der Kern dort noch kein Projekt, oder soll ein weiterer Ordner dort eines werden: in den Einstellungen unter **{{einst.rechner}}** bei einem verbundenen Rechner den Pfad dort eintragen und **{{einst.rechner.aufnehmen}}**. Im Terminal:
+Kennt der Kern dort noch kein Projekt, oder soll ein weiterer Ordner dort eines werden: in den Einstellungen unter **{{ui.einst.b.rechner}}** bei einem verbundenen Rechner den Pfad dort eintragen und **{{einst.rechner.aufnehmen}}**. Im Terminal:
 
 ```
 coop rechner projekt <name> '~/pfad/dort'

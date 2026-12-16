@@ -9,7 +9,8 @@ import { KERN_LOG, KernStartFehler, kernBeenden, kernLage, kernSicherstellen } f
 import { dienstEingerichtet, dienstEinrichten, dienstEntfernen, dienstPlan, einwand, standardAngaben } from '../core/kerndienst'
 import { FASSUNG } from '../core/fassung'
 import { FERN_PROTOKOLL } from '../core/fern/protokoll'
-import { t } from '../texte'
+import { signaturWert } from '../core/signatur'
+import { t, type Schluessel } from '../texte'
 
 /** Was der laufende Kern über sich sagt (Fenster verbunden?). Ohne Antwort: `null`. */
 async function kernInfo(): Promise<Record<string, unknown> | null> {
@@ -45,10 +46,12 @@ export async function kernBefehl(argv: string[]): Promise<number> {
       const i = await kernInfo()
       const r = i && typeof i.kennung === 'string' && typeof i.name === 'string' ? { kennung: i.kennung, name: i.name } : rechner()
       const faehig = Array.isArray(i?.faehigkeiten) ? i.faehigkeiten.join(', ') : '—'
+      // Art der Signatur (R-95): vom Kern selbst, sonst aus seinem Zugang; ein Kern davor nennt keine.
+      const signatur = signaturWert(i?.signatur ?? l.zugang?.signatur)
       aus(t('cli.kern.status', {
         rechner: r.name, kennung: r.kennung, faehigkeiten: faehig, pid: l.pid, seit: l.seit, port: l.zugang?.port ?? '—', fassung: l.zugang?.fassung ?? '—',
         fenster: i ? t(i.fenster ? 'cli.kern.fensterJa' : 'cli.kern.fensterNein') : t('cli.kern.antwortetNicht'),
-        dienst, log: KERN_LOG,
+        signatur: t(`cli.kern.signatur.${signatur}` as Schluessel), dienst, log: KERN_LOG,
       }))
       return 0
     }

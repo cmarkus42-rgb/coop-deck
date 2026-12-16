@@ -336,6 +336,21 @@ export class Projekte {
     return this.get(pid)
   }
 
+  /**
+   * Das Projekt, in dem ein Ordner liegt: der Ordner selbst oder der nächste darüber, der als Projekt eingetragen ist
+   * (eine Arbeit vor ihrem Werkzeug). Nimmt nichts auf: so findet `coop` ohne Session sein Projekt (R-97).
+   */
+  beiPfad(pfad: string): Projekt | null {
+    const abs = path.resolve(pfad.replace(/^~/, os.homedir()))
+    const echt = (() => { try { return fs.realpathSync(abs) } catch { return abs } })()
+    let best: Projekt | null = null
+    for (const p of this.liste()) {
+      const innen = [abs, echt].some((x) => x === p.pfad || x.startsWith(p.pfad.endsWith(path.sep) ? p.pfad : p.pfad + path.sep))
+      if (innen && (!best || p.pfad.length > best.pfad.length)) best = p
+    }
+    return best
+  }
+
   /** Marken für Projekte anderer Rechner, wie sie hier gelten (R-82). */
   fernMarken(): Record<string, FernMarke> {
     return { ...(this.reg.get().fernMarken ?? {}) }

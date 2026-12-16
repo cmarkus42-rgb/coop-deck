@@ -83,7 +83,7 @@ Richte den Dienst aus einem Terminal ein, in dem `tmux` und deine CLIs gefunden 
 
 ### Projektordner und Namen
 
-Unter **Einstellungen** trägst du die Ordner ein, in denen deine Projekte liegen; das Deck sucht dort nach Verzeichnissen mit Code oder Anweisungsdatei und kopiert nichts. Ein einzelnes Projekt nimmt **Verzeichnis hinzufügen** unten links auf. Im selben Dialog stehen dein Name, wie die Agenten dich nennen, und der Name dieses Rechners, wie andere Rechner ihn zeigen.
+Unter **Einstellungen** → **Ordner** trägst du die Ordner ein, in denen deine Projekte liegen; das Deck sucht dort nach Verzeichnissen mit Code oder Anweisungsdatei und kopiert nichts. Ein einzelnes Projekt nimmt **Verzeichnis hinzufügen** unten links auf. Im selben Dialog stehen dein Name, wie die Agenten dich nennen, und der Name dieses Rechners, wie andere Rechner ihn zeigen.
 
 Achte auf **Sessions ohne Rückfragen starten**: In der Vorgabe ist das eingeschaltet, Sessions fragen dann nicht vor jedem Schritt. Wenn du die Rückfragen der CLI behalten willst, schalte es aus; je Start lässt es sich auch im Dialog **Neue Session** abwählen.
 
@@ -93,12 +93,12 @@ Jeder Teil steht für sich; du kannst ihn auch später dazunehmen.
 
 | Teil | Was es braucht | Wo es steht |
 |---|---|---|
-| **Diktat** | `whisper-cli` und `ffmpeg` im Suchpfad, ein Whisper-Modell (`ggml-….bin`), den Pfad unter **Sprache und Fernbedienung**. Beim ersten Diktat fragt das System nach dem Mikrofon. | [Diktat und Vorlesen](08-diktat-und-vorlesen.md) |
+| **Diktat** | `whisper-cli` und `ffmpeg` im Suchpfad, ein Whisper-Modell (`ggml-….bin`), den Pfad unter **Stimme**. Beim ersten Diktat fragt das System nach dem Mikrofon. | [Diktat und Vorlesen](08-diktat-und-vorlesen.md) |
 | Vorlesen | `say` (macOS, ist dabei) oder `espeak-ng` (Linux); wahlweise eine Piper-Stimme. **Probe hören** spielt einen Satz. | [Diktat und Vorlesen](08-diktat-und-vorlesen.md) |
 | **Telegram** | Einen eigenen Bot bei `@BotFather`, dessen Token und deine Chat-Kennung. **Probenachricht** prüft. | [Meldungen über Telegram](07-telegram.md) |
-| **Handy und Tablet** | Einen Weiterleiter mit HTTPS in deinem Netz, etwa `tailscale serve`. Die Adresse fürs Handy holst du mit **Adresse kopieren**. | [Handy und Tablet](06-handy-und-tablet.md) |
+| **Handy** | Einen Weiterleiter mit HTTPS in deinem Netz, etwa `tailscale serve`. Die Adresse fürs Handy holst du mit **Adresse kopieren**. | [Handy und Tablet](06-handy-und-tablet.md) |
 | Designsysteme | Einen Sammelordner, in dem je System ein Ordner mit `tokens.json` liegt. | [Artefakte](03-artefakte.md) |
-| **Hilfsmodell für Inhaltsverzeichnisse** | Ein Modell mit OpenAI-kompatibler Adresse, am besten lokal. | [Sessions](02-sessions.md) |
+| **Hilfsmodell** | Ein Modell mit OpenAI-kompatibler Adresse, am besten lokal. | [Sessions](02-sessions.md) |
 
 ## Ein zweiter Rechner
 

@@ -207,6 +207,14 @@ test('Verbinden startet den Kern dort, ruft ihn auf und steht nach Abriss und st
   const r = ferne.liste.get('dort')!
   assert.ok(r.gestartet && lebt(r.gestartet), 'von diesem Deck gestartet')
   assert.match(String(r.kennung), /^[a-f0-9]{32}$/)
+  // Signatur des Kerns dort (R-95): er läuft als gewöhnliches Node, nicht aus einer App; sein Zugang sagt das, und der
+  // Test nennt es unter macOS als „unbekannt“, ohne zu scheitern.
+  assert.equal((zugangDort() as { signatur?: string }).signatur, 'unbekannt')
+  assert.equal((fernZugangDort() as { signatur?: string }).signatur, 'unbekannt')
+  const tb = await ferne.testen('dort')
+  const sg = tb.schritte.find((s) => s.was === 'signatur')
+  if (process.platform === 'darwin') { assert.equal(sg?.ok, null); assert.match(String(sg?.text), /Signatur dort: unbekannt/) } else assert.equal(sg, undefined)
+  assert.equal(tb.ok, true, tb.schritte.map((s) => s.text).join('\n'))
   assert.ok(Array.isArray(await ferne.ruf('dort', 'projekte')))
   // Der Kern dort zählt diese Verbindung nicht als Fenster.
   assert.equal(await ferne.ruf('dort', 'laufend').then((x) => typeof x), 'object')

@@ -12,9 +12,11 @@
  * Nichts davon schreibt in die Konfiguration der CLIs. Bleibt eine Meldung aus,
  * schätzt das Deck den Zustand weiter aus der Ausgabe.
  */
+import fs from 'fs'
 import path from 'path'
 import { spawn } from 'child_process'
 import { HOME, ensureDir, enhancedPath, writeFileAtomic, writeJson } from './basis'
+import { FERN_ZUGANG, ZUGANG } from './kernlauf'
 
 /** Was eine CLI melden kann. `beginn` sagt nur, welches Gespräch läuft (Start, `/resume`, `/clear`), nichts über den Zustand. `freigabe` kommt je Frage einmal, `wartet` erinnert nur daran. */
 export type Ereignis = 'beginn' | 'arbeitet' | 'ruhig' | 'wartet' | 'freigabe' | 'unterbrochen'
@@ -30,6 +32,7 @@ const befehl = (coop: string, was: Ereignis) => `"${coop}" _ereignis ${was}`
 export function claudeSettings(coop: string): object {
   const hook = (was: Ereignis, matcher?: string) => ({ ...(matcher && { matcher }), hooks: [{ type: 'command', command: befehl(coop, was) }] })
   return {
+    permissions: { deny: zugangSperren() },
     hooks: {
       SessionStart: [hook('beginn')],
       UserPromptSubmit: [hook('arbeitet')],
@@ -38,6 +41,30 @@ export function claudeSettings(coop: string): object {
       Notification: [hook('wartet', 'permission_prompt|elicitation_dialog'), hook('ruhig', 'idle_prompt')],
     },
   }
+}
+
+/**
+ * Leseverbot für die Schlüssel der Oberfläche und anderer Rechner (R-53). Mit ihnen gäbe sich eine Session als Fenster
+ * aus: heikle Einstellungen bestätigen, in Sessions tippen, über den Schlüssel der Seiten Projektdateien schreiben.
+ * `verbindung.json` bleibt lesbar, `coop` braucht sie.
+ *
+ * Gemessen an Claude Code 2.1.348 (15.12.2026, Probeordner mit Leerzeichen im Pfad, auch mit
+ * `--dangerously-skip-permissions`): Das Lese-Werkzeug ist damit immer gesperrt. `cat` in Bash scheitert nur, wenn die
+ * Sandbox von Claude Code an ist (`sandbox.enabled`, vom Menschen eingestellt): sie übernimmt die Regel als Leseverbot
+ * („Operation not permitted“). Ohne Sandbox liest Bash die Datei weiter; das verhindert keine Regel, eine Session mit den
+ * Rechten des Menschen ändert seine Dateien ohnehin direkt. Das Deck schaltet die Sandbox nicht selbst ein.
+ * Ein absoluter Pfad braucht in der Regel zwei Schrägstriche (`//…`); mit einem gälte er relativ zur Settings-Datei.
+ * `coop rechner` liest dieselbe Datei und geht deshalb aus einer Session in der Sandbox nicht; im eigenen Terminal schon.
+ */
+export function zugangSperren(): string[] {
+  const pfade = new Set<string>()
+  for (const f of [ZUGANG, FERN_ZUGANG]) {
+    pfade.add(path.resolve(f))
+    // Liegt der Zustandsordner hinter einem Verweis (etwa /tmp → /private/tmp), gilt die Regel auch für den echten Ort.
+    try { pfade.add(path.join(fs.realpathSync(path.dirname(f)), path.basename(f))) } catch { /* Ordner noch nicht da */ }
+  }
+  // Dazu die Zwischendatei von `writeFileAtomic` (`<datei>.<pid>.<zufall>.tmp`), die beim Schreiben kurz daneben liegt.
+  return [...pfade].flatMap((f) => [`Read(/${f})`, `Read(/${f}.*.tmp)`])
 }
 
 // --- Codex ----------------------------------------------------------------

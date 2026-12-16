@@ -12,6 +12,7 @@ import path from 'path'
 import { setzeSystemsprache, sprachVorgabe } from '../core/basis'
 import { ELECTRON_ORDNER, platzhalterFreigeben } from '../core/fenstersperre'
 import type { BildAuftrag } from '../core/deck'
+import { zeigtAufsDeck } from '../core/bildadresse'
 import type { Oberflaeche } from '../core/oberflaeche'
 import { PFAD as KANAL_PFAD } from '../core/kanal-format'
 import { KERN_LOG, KernStartFehler, kernBeenden, kernSicherstellen, type KernZugang } from '../core/kernlauf'
@@ -138,17 +139,46 @@ const artefakte = new Artefaktfenster({
   melden: (w, name, ...args) => { if (!w.isDestroyed()) w.webContents.send('fenster-ereignis', name, ...args) },
 })
 
-/** Rendert eine Adresse unsichtbar zu einem PNG: der Agent sieht, was der Mensch sieht (CP-06). */
+/**
+ * Partition für Bilder von Adressen, die nicht das Deck gebaut hat (R-96): nur im Speicher, ohne die Cookies der Seiten.
+ * Ihr Filter (in `whenReady`) lässt wie in `persist:coop` nur diesen Rechner zu und das Deck selbst in keiner Schreibweise,
+ * auch nicht über eine Weiterleitung, einen Rahmen oder eine Anfrage der Seite.
+ */
+const BILD_FREMD = 'coop-bild-fremd'
+
+/** Was eine Seite in `persist:coop` laden darf: nur diesen Rechner, nichts aus dem Netz (SI-04). */
+function lokalErlaubt(url: string): boolean {
+  const u = new URL(url)
+  return (u.hostname === '127.0.0.1' || u.hostname === 'localhost' || u.protocol === 'data:' || u.protocol === 'blob:' || u.protocol === 'devtools:' || u.protocol === 'about:' || PDF_ANZEIGE.test(url)) && herkunft(url, deckPort()) !== 'fern'
+}
+
+/**
+ * Rendert eine Adresse unsichtbar zu einem PNG: der Agent sieht, was der Mensch sieht (CP-06). Adressen, die das Deck
+ * gebaut hat, in der Partition der Seiten; jede andere ohne Cookie in `BILD_FREMD`, sonst sähe eine Session über ein Bild
+ * Seiten des Decks mit dessen Rechten (R-96).
+ */
 async function bild(a: BildAuftrag): Promise<Uint8Array> {
   const w = new BrowserWindow({
     show: false, width: a.breite, height: a.hoehe,
     // Ohne Bildschirm gerendert: ein verstecktes Fenster malt macOS nicht, sobald das Deck nicht vorn ist,
     // und das Bild käme leer zurück (gemessen am 23.11.2026).
-    webPreferences: { partition: 'persist:coop', offscreen: true, backgroundThrottling: false },
+    webPreferences: { partition: a.vomDeck ? 'persist:coop' : BILD_FREMD, offscreen: true, backgroundThrottling: false },
   })
   try {
     w.webContents.setFrameRate(30)
-    await w.loadURL(a.url)
+    // Mit dem Schlüssel der Seiten (`?t=`, R-53) bleibt das Bild bei seiner Herkunft: keine Weiterleitung anderswohin,
+    // und eine Meldung nennt die Adresse nicht. Sie geht als Fehler an `coop bild` und damit an die Session.
+    let start: URL | null = null
+    try { start = new URL(a.url) } catch { /* loadURL meldet es */ }
+    if (a.vomDeck || start?.searchParams.has('t')) {
+      const herkunft = start?.origin ?? ''
+      const halt = (e: { preventDefault: () => void }, ziel: string) => { try { if (new URL(ziel).origin !== herkunft) e.preventDefault() } catch { e.preventDefault() } }
+      w.webContents.on('will-redirect', halt)
+      w.webContents.on('will-navigate', halt)
+    }
+    try { await w.loadURL(a.url) } catch (e) {
+      throw new Error(String((e as { code?: unknown })?.code ?? 'ERR_FAILED'))
+    }
     await new Promise((r) => setTimeout(r, 900))
     if (a.scrollY) {
       await w.webContents.executeJavaScript(`scrollTo(0, ${Math.max(0, Math.round(Number(a.scrollY) || 0))})`)
@@ -156,7 +186,10 @@ async function bild(a: BildAuftrag): Promise<Uint8Array> {
     }
     return new Uint8Array((await w.webContents.capturePage()).toPNG())
   } finally {
+    const ses = w.webContents.session
     w.destroy()
+    // Nichts aus einem Bild bleibt für das nächste: Cookies und Speicher der fremden Partition gehen mit.
+    if (!a.vomDeck) await ses.clearStorageData().catch(() => undefined)
   }
 }
 
@@ -407,11 +440,13 @@ if (!app.requestSingleInstanceLock()) {
     // Ohne sie bleibt ein PDF im Dateibrowser leer (gemessen am 03.12.2026). Mehr als diese beiden geht nicht durch.
     // Seiten anderer Rechner laufen nur in ihrer eigenen Partition (`fernSitzung`, R-62); hier und in den Web-Reitern
     // wird jede Anfrage an *.fern.localhost abgebrochen.
-    session.fromPartition('persist:coop').webRequest.onBeforeRequest((d, cb) => {
-      const u = new URL(d.url)
-      const lokal = (u.hostname === '127.0.0.1' || u.hostname === 'localhost' || u.protocol === 'data:' || u.protocol === 'blob:' || u.protocol === 'devtools:' || u.protocol === 'about:' || PDF_ANZEIGE.test(d.url)) && herkunft(d.url, deckPort()) !== 'fern'
-      cb({ cancel: !lokal })
-    })
+    session.fromPartition('persist:coop').webRequest.onBeforeRequest((d, cb) => cb({ cancel: !lokalErlaubt(d.url) }))
+    // Bilder von Adressen einer Session (R-96): dieselbe Grenze, dazu nie das Deck selbst, in keiner Schreibweise. Jede
+    // Weiterleitung, jeder Rahmen und jede Anfrage der Seite geht hier durch; ohne bekannten Port nichts auf diesem Rechner.
+    // Ohne Rechte: keine Kamera, kein Mikrofon, keine Mitteilung.
+    const bildFremd = session.fromPartition(BILD_FREMD)
+    bildFremd.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !lokalErlaubt(d.url) || zeigtAufsDeck(d.url, deckPort()) }))
+    bildFremd.setPermissionRequestHandler((_wc, _erlaubnis, cb) => cb(false))
     // In den Web-Reitern gilt das Netz, nur nie *.fern.localhost.
     session.fromPartition('persist:web').webRequest.onBeforeRequest((d, cb) => cb({ cancel: abbrechen(d.url, deckPort()) || herkunft(d.url, deckPort()) === 'fern' }))
 

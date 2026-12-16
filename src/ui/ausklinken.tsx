@@ -9,9 +9,11 @@
  * Palette, Verweise im Terminal). Das Artefaktfenster meldet seine Reiter zurück; holt der Mensch den Bereich zurück,
  * stehen sie wieder im Hauptfenster. Die Nachrichten reicht die Hülle durch (`src/shell/artefaktfenster.ts`).
  */
+import type { ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { deck, fenster, type Artefakt } from './bruecke'
 import type { Verknuepfung } from '../core/konnektor'
+import type { AnsichtSchrift } from '../core/diktat-feld'
 import { I } from './icon'
 import { t } from '../texte'
 
@@ -34,6 +36,8 @@ export type AnArtefakte =
   | { art: 'oeffne'; pid: string; artefakt?: Artefakt; ref?: string; adresse?: string; titel?: string }
   | { art: 'schliesse'; pid: string; key: string }
   | { art: 'hilfe'; pid: string }
+  /** Erkannter Text für das Feld in einer Ansicht dieses Fensters (R-94). */
+  | { art: 'diktat'; key: string; was: AnsichtSchrift }
 /** Reiter des Artefaktfensters, wie das Hauptfenster sie ins Layout schreibt und beim Zurückholen übernimmt. */
 export interface Stand<R> { art: 'stand'; pid: string; reiter: R[]; aktivNr: number }
 /** Nachrichten des Artefaktfensters an das Hauptfenster. */
@@ -41,6 +45,13 @@ export type AnHaupt<R> =
   | Stand<R>
   | { art: 'verkn'; sid: string; v: Verknuepfung | null }
   | { art: 'sitzung'; o: Record<string, unknown> }
+  /** Das Feld mit Fokus in einer Ansicht dieses Fensters, sobald es vorn ist; null: keines (R-94). */
+  | { art: 'feld'; ziel: FeldHier | null }
+  /** Diktat oder Zuhören per Taste in diesem Fenster; aufgenommen wird im Hauptfenster, das allein das Mikrofon hat. */
+  | { art: 'aktion'; aktion: 'diktat' | 'zuhoeren'; ziel: FeldHier | null }
+
+/** Ein Feld in einer Ansicht des Artefaktfensters: Schlüssel des Reiters und sein Titel für die Zielanzeige. */
+export interface FeldHier { key: string; titel: string }
 
 const senden = (n: unknown) => { void fenster('ausklinkenSenden', n).catch(() => undefined) }
 
@@ -150,17 +161,35 @@ export function useAusklinken<R>(p: {
   return { geloest, fremd, angedockt, umleiten, an, loesen, zurueck, wechseln, uebergabe }
 }
 
-/** Kopfzeile des Artefaktfensters: Name des Projekts, ob es angedockt ist, und der Knopf zum Zurückholen. */
-export function ArtefaktKopf(p: { projekt: string; angedockt: boolean; zurueck: () => void; wechseln: () => void }) {
+/**
+ * Die drei Sicht-Knöpfe, wenn der Bereich gelöst ist, in beiden Fenstern gleich und an derselben Stelle wie im
+ * gemeinsamen Fenster: Session holt das Hauptfenster nach vorn, Beide holt den Bereich zurück, Artefakt holt das
+ * Artefaktfenster nach vorn. Der Knopf des Fensters, in dem man ist, steht an und tut nichts.
+ */
+export function FensterSicht(p: { hier: 'haupt' | 'artefakte'; zurueck: () => void; wechseln: () => void }) {
+  const knopf = (wer: 'haupt' | 'beide' | 'artefakte') => {
+    const hier = wer === p.hier
+    const titel = hier ? t('ui.ausklinken.hierTitel') : wer === 'beide' ? t('ui.ausklinken.zurueckTitel') : t(wer === 'haupt' ? 'ui.ausklinken.zumHauptTitel' : 'ui.ausklinken.zuArtefaktenTitel')
+    return (
+      <button class={`knopf${hier ? ' an' : ''}`} aria-pressed={hier} title={titel} onClick={hier ? undefined : wer === 'beide' ? p.zurueck : p.wechseln}>
+        <I n={wer === 'haupt' ? 'view-left' : wer === 'beide' ? 'view-both' : 'view-right'} /><span class="wort">{t(wer === 'haupt' ? 'ui.sicht.links' : wer === 'beide' ? 'ui.sicht.beide' : 'ui.sicht.rechts')}</span>
+      </button>
+    )
+  }
+  return <>{knopf('haupt')}{knopf('beide')}{knopf('artefakte')}</>
+}
+
+/** Kopfzeile des Artefaktfensters: Name des Projekts, ob es angedockt ist, die Sicht-Knöpfe wie im Hauptfenster. */
+export function ArtefaktKopf(p: { projekt: string; angedockt: boolean; zurueck: () => void; wechseln: () => void; worte: boolean; klappe: ComponentChildren; kopfEl: { current: HTMLDivElement | null } }) {
   useEffect(() => { document.title = p.projekt ? `${p.projekt} · ${t('ui.ausklinken.fenster')}` : t('ui.ausklinken.fenster') }, [p.projekt])
   return (
-    <div class="kopf beschriftet">
+    <div class={`kopf${p.worte ? ' beschriftet' : ''}`} ref={p.kopfEl}>
       <span class="marke">Coop <i>Deck</i></span>
       <span class="projektname">{p.projekt}</span>
       <span class="frei" />
-      <span class="leise" title={t(p.angedockt ? 'ui.ausklinken.angedocktTitel' : 'ui.ausklinken.geloestTitel')}><I n={p.angedockt ? 'link' : 'external'} /> {t(p.angedockt ? 'ui.ausklinken.angedockt' : 'ui.ausklinken.geloest')}</span>
-      {!p.angedockt && <button class="knopf" title={t('ui.ausklinken.zumHauptTitel')} onClick={p.wechseln}><I n="terminal" /><span class="wort">{t('ui.ausklinken.zumHaupt')}</span></button>}
-      <button class="knopf" title={t('ui.ausklinken.zurueckTitel')} onClick={p.zurueck}><I n="view-both" /><span class="wort">{t('ui.ausklinken.zurueck')}</span></button>
+      <span class="leise" role="img" aria-label={t(p.angedockt ? 'ui.ausklinken.angedockt' : 'ui.ausklinken.geloest')} title={`${t(p.angedockt ? 'ui.ausklinken.angedockt' : 'ui.ausklinken.geloest')}: ${t(p.angedockt ? 'ui.ausklinken.angedocktTitel' : 'ui.ausklinken.geloestTitel')}`}><I n={p.angedockt ? 'link' : 'external'} /></span>
+      {p.klappe}
+      <span class="gruppe" title={t('ui.kopf.bereicheTitel')}><FensterSicht hier="artefakte" zurueck={p.zurueck} wechseln={p.wechseln} /></span>
     </div>
   )
 }

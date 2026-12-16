@@ -65,6 +65,7 @@ test('Verzeichnis: jedes Feld der Einstellungstypen hat einen Schlüssel, jeder 
 test('Einstellung: liste, setzen mehrerer Paare, der Kern kennt den Wert, Hinweis im Deck, Prüfung und nächstliegende Schlüssel', async () => {
   const projekt = neuesProjekt('p-setzen')
   const deck = new deckMod.Deck()
+  assert.ok(deck.projekte.hinzufuegen(projekt)) // wie der Mensch im Fenster (R-97)
   const k = { projektPfad: projekt }
   const geaendert: string[][] = []
   deck.on('einstellungen', (s: string[]) => geaendert.push(s))
@@ -132,6 +133,7 @@ test('Einstellung: liste, setzen mehrerer Paare, der Kern kennt den Wert, Hinwei
 test('Heikle Einstellung: wartet auf den Klick im Deck; die Session kann ihn nicht geben, auch nicht über die Datei der Frage oder das Handy', async () => {
   const projekt = neuesProjekt('p-heikel')
   const deck = new deckMod.Deck()
+  assert.ok(deck.projekte.hinzufuegen(projekt)) // wie der Mensch im Fenster (R-97)
   const k = { projektPfad: projekt }
   try {
     const vorher = JSON.stringify(datei().helfer ?? null)
@@ -202,6 +204,7 @@ test('Heikle Einstellung: wartet auf den Klick im Deck; die Session kann ihn nic
 test('Geheime Werte: setzen geht, ausgegeben wird nur „gesetzt“ oder „leer“, nirgends der Wert', async () => {
   const projekt = neuesProjekt('p-geheim')
   const deck = new deckMod.Deck()
+  assert.ok(deck.projekte.hinzufuegen(projekt)) // wie der Mensch im Fenster (R-97)
   const k = { projektPfad: projekt }
   const GEHEIM = 'sk-probe-1234567890'
   try {
@@ -235,6 +238,7 @@ test('Geheime Werte: setzen geht, ausgegeben wird nur „gesetzt“ oder „leer
 test('Einstellungen nur mit dem Token im Kopf: Seiten des Decks und fremder Inhalt erreichen sie nicht (V10)', async () => {
   const projekt = neuesProjekt('p-v10')
   const deck = new deckMod.Deck()
+  assert.ok(deck.projekte.hinzufuegen(projekt)) // wie der Mensch im Fenster (R-97)
   const server = await srv.serverStarten(deck)
   try {
     await deck.befehl(['artefakt', 'neu', 'roadmap', 'Plan'], { projektPfad: projekt })
@@ -242,10 +246,10 @@ test('Einstellungen nur mit dem Token im Kopf: Seiten des Decks und fremder Inha
     const koerper = (argv: string[]) => JSON.stringify({ argv, projektPfad: projekt })
     const vorher = fs.readFileSync(path.join(tmp, 'home', 'einstellungen.json'), 'utf-8')
     // Eine Typseite hat nur das Cookie; mit dem Token in der Adresse bekommt sie es gesetzt, nicht aber den Kopf.
-    const cookie = { cookie: `coop_t=${deck.token}` }
+    const cookie = { cookie: `coop_t=${deck.seitenToken}` }
     for (const argv of [['einstellung', 'setze', 'name', 'Seite'], ['einstellung', 'liste']]) {
       assert.equal((await fetch(`${deck.basis()}/api/cli`, { method: 'POST', headers: cookie, body: koerper(argv) })).status, 403)
-      assert.equal((await fetch(`${deck.basis()}/api/cli?t=${deck.token}`, { method: 'POST', body: koerper(argv) })).status, 403)
+      assert.equal((await fetch(`${deck.basis()}/api/cli?t=${deck.seitenToken}`, { method: 'POST', body: koerper(argv) })).status, 403)
     }
     // Eine Seite anderer Herkunft auch mit Token nicht.
     assert.equal((await fetch(`${deck.basis()}/api/cli`, { method: 'POST', headers: { 'x-coop-token': deck.token, origin: 'https://example.com' }, body: koerper(['einstellung', 'setze', 'name', 'Fremd']) })).status, 403)
@@ -253,7 +257,7 @@ test('Einstellungen nur mit dem Token im Kopf: Seiten des Decks und fremder Inha
     assert.equal((await fetch(`${deck.basis()}/api/p/${pid}/aktion`, { method: 'POST', headers: cookie, body: JSON.stringify({ art: 'einstellung', artefakt: 'plan', schluessel: 'name', wert: 'Seite' }) })).status, 400)
     // Fremder Inhalt unter /u/ hat weder Cookie noch Kopf und darf nichts verbinden.
     await deck.befehl(['artefakt', 'neu', 'frei', 'Frei'], { projektPfad: projekt })
-    const frei = await fetch(`${deck.basis()}/p/${pid}/a/frei/?t=${deck.token}`)
+    const frei = await fetch(`${deck.basis()}/p/${pid}/a/frei/?t=${deck.seitenToken}`)
     assert.match(frei.headers.get('content-security-policy') ?? '', /connect-src 'none'/)
     assert.equal(fs.readFileSync(path.join(tmp, 'home', 'einstellungen.json'), 'utf-8'), vorher)
     // Die Kommandozeile mit dem Token erreicht es; bestätigen kann sie damit nichts.
@@ -275,6 +279,7 @@ test('Einstellungen nur mit dem Token im Kopf: Seiten des Decks und fremder Inha
 test('Probe des Hilfsmodells und MCP-Tool: dieselbe Wirkung wie der Befehl', async () => {
   const projekt = neuesProjekt('p-probe')
   const deck = new deckMod.Deck()
+  assert.ok(deck.projekte.hinzufuegen(projekt)) // wie der Mensch im Fenster (R-97)
   const k = { projektPfad: projekt }
   const server = http.createServer((req, res) => {
     if (req.url?.endsWith('/models')) { res.writeHead(200); return res.end('{"data":[]}') }

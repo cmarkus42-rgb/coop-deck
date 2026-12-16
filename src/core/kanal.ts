@@ -6,8 +6,10 @@
  * Wer verbinden darf:
  * - nur mit dem Schlüssel der Oberfläche. Er entsteht bei jedem Start neu, liegt nur im Speicher und
  *   geht über die Hülle an das Fenster. Er steht nicht in `verbindung.json` und in keinem Cookie: das
- *   Token, das Sessions für `coop` kennen, und das Cookie der Typseiten öffnen diesen Kanal nicht. Der
- *   Kanal kann in jede Session tippen; Sessions und Seiten bekommen dadurch nicht mehr Rechte als vorher.
+ *   Token, das Sessions für `coop` kennen, und der Schlüssel der Seiten (Cookie der Typseiten) öffnen diesen
+ *   Kanal nicht. Der Kanal kann in jede Session tippen; Sessions und Seiten bekommen dadurch nicht mehr Rechte als vorher.
+ * - Über den Kanal bekommt das Fenster auch den Schlüssel der Seiten (`zustand`, R-53), den es an Seitenadressen hängt.
+ *   Nur er öffnet die Wege der Seiten am Server, das Token der Sessions nur `/api/cli` (siehe `server.ts`).
  * - nur ohne Herkunft (kein Browser) oder mit der Herkunft des Fensters (`file://`). Seiten fremden Inhalts
  *   laufen abgeschottet mit der Herkunft `null`, Typseiten und Dienste unter `http://127.0.0.1:…`;
  *   beide werden schon vor dem Schlüssel abgewiesen (V10).

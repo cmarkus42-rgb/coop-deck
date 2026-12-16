@@ -3,7 +3,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { ruf, fenster, dienstZustand, type Artefakt, type Dienst, type DienstZustandArt, type ProjektMeta, type WeitererOrdner, type MobilLage, type TelegramLage, type Projekt, type Raum, type Sitzung, type SprachLage, type Zustand } from './bruecke'
 import { SPRACHEN, setzeSprache, t, type Schluessel, type Sprache } from '../texte'
 import { I } from './icon'
-import { RechnerAbschnitt } from './rechner'
+import { Einstellungen, einstellWache, type Bereich } from './einstellungen'
 import * as T from './terminal'
 import { themaAus, themen, type Gestaltung, type Palette, type Thema } from '../core/thema'
 import type { HeimatSicht } from '../core/heimat-regeln'
@@ -21,7 +21,8 @@ export type DialogArt =
   | { art: 'dienste'; auswahl?: string }
   | { art: 'dienst-weg'; dienst: Dienst; projektId: string; zurueck?: boolean }
   | { art: 'beenden'; sitzung: Sitzung }
-  | { art: 'einstellungen' }
+  // `bereich`: mit diesem Bereich öffnen (R-87); ohne: der zuletzt gewählte.
+  | { art: 'einstellungen'; bereich?: Bereich }
   | { art: 'projekt-neu' }
   | { art: 'projekt' }
   // Aus der Projektleiste entfernen (R-82): fragt nach, löscht keine Datei.
@@ -50,6 +51,8 @@ interface Props {
   dienstMenue: (e: MouseEvent, d: Dienst, verwaltung?: boolean) => void
   /** Ein Projekt ist aus der Liste genommen (R-82): neue Liste; war es offen, schließt die Oberfläche es. */
   projektWeg: (pid: string, projekte: Projekt[]) => void
+  /** Worte neben den Symbolen in Kopf und Leiste über dem Artefakt (Einstellungen, Bereich Darstellung). */
+  beschriftet: { kopf: boolean; leiste: boolean; setze: (wo: 'kopf' | 'leiste', an: boolean) => void }
 }
 
 /** Setzt Elemente in eine Textvorlage ein: `{name}` wird durch `teile.name` ersetzt. */
@@ -62,7 +65,7 @@ const fehlerText = (e: unknown) => String((e as Error).message ?? e).replace(/^E
 export function Dialoge(p: Props) {
   const d = p.dialog
   return (
-    <div class="schleier" onMouseDown={(e) => { if (e.target === e.currentTarget) p.zu() }}>
+    <div class="schleier" onMouseDown={(e) => { if (e.target === e.currentTarget && !(d.art === 'einstellungen' && einstellWache.halt?.())) p.zu() }}>
       {d.art === 'sitzung' && <SitzungDialog {...p} dialog={d} />}
       {d.art === 'artefakt' && <ArtefaktDialog {...p} />}
       {d.art === 'projekt-neu' && <ProjektNeuDialog {...p} />}
@@ -72,7 +75,7 @@ export function Dialoge(p: Props) {
       {d.art === 'projekt' && <ProjektDialog {...p} />}
       {d.art === 'projekt-weg' && <ProjektWeg {...p} dialog={d} />}
       {d.art === 'heimat' && <HeimatDialog {...p} dialog={d} />}
-      {d.art === 'einstellungen' && <Einstellungen {...p} />}
+      {d.art === 'einstellungen' && <Einstellungen {...p} bereich={d.bereich} />}
       {d.art === 'dienst-start' && <DienstStart {...p} dienst={d.dienst} projektId={d.projektId} neustart={d.neustart} />}
       {d.art === 'beenden' && (
         <div class="dialog">
@@ -563,292 +566,6 @@ function DienstStart(p: Props & { dienst: Dienst; projektId: string; neustart?: 
           await p.fertig()
         }}>{laeuft ? t('ui.ds.startet') : t(p.dienst.start ? 'ui.ds.ja' : 'ui.ds.jaOhneStart')}</button>
       </footer>
-    </div>
-  )
-}
-
-function Einstellungen(p: Props) {
-  const [frei, setFrei] = useState(p.z.kern.ohneRueckfragen)
-  const [wurzeln, setWurzeln] = useState(p.z.wurzeln.join('\n'))
-  const [designOrdner, setDesignOrdner] = useState('')
-  const [designStand, setDesignStand] = useState('')
-  useEffect(() => { void ruf<string[]>('designOrdner').then((o) => setDesignOrdner((o ?? []).join('\n'))) }, [])
-  const [gespeichert, setGespeichert] = useState('')
-  const [schrift, setSchrift] = useState(T.schriftGroesse())
-  const [name, setName] = useState(p.z.kern.name)
-  const [rechnerName, setRechnerName] = useState(p.z.kern.rechner?.name ?? '')
-  const s0 = p.z.kern.sprache ?? {}
-  const [modell, setModell] = useState(s0.modell ?? '')
-  const [ausgabe, setAusgabe] = useState(!!s0.ausgabe)
-  const [stimme, setStimme] = useState(s0.stimme ?? '')
-  const [piper, setPiper] = useState(s0.piper ?? '')
-  const [laut, setLaut] = useState(s0.lautstaerke ?? 100)
-  const [bruecke, setBruecke] = useState(s0.bruecke ?? '')
-  const [tasten, setTasten] = useState(Object.entries(s0.tasten ?? {}).map(([k, v]) => `${k}=${v}`).join('\n'))
-  const [lage, setLage] = useState<SprachLage | null>(null)
-  useEffect(() => { void ruf<SprachLage>('spracheLage').then(setLage) }, [])
-  const [mobil, setMobil] = useState<MobilLage | null>(null)
-  const [mobilPort, setMobilPort] = useState('')
-  const [mobilAdresse, setMobilAdresse] = useState('')
-  const [kopiert, setKopiert] = useState(false)
-  const mobilUebernehmen = (m: MobilLage) => { setMobil(m); setMobilPort(String(m.port)); setMobilAdresse(m.adresse); setKopiert(false) }
-  useEffect(() => { void ruf<MobilLage>('mobilLage').then(mobilUebernehmen) }, [])
-  const [tele, setTele] = useState<TelegramLage | null>(null)
-  const [teleToken, setTeleToken] = useState('')
-  const [teleChat, setTeleChat] = useState('')
-  const [teleStand, setTeleStand] = useState('')
-  const teleUebernehmen = (l: TelegramLage) => { setTele(l); setTeleChat(l.chat); setTeleToken('') }
-  useEffect(() => { void ruf<TelegramLage>('telegramLage').then(teleUebernehmen) }, [])
-  const [hf, setHf] = useState<HelferLage | null>(null)
-  const [hfFeld, setHfFeld] = useState({ lokalUrl: '', lokalModell: '', lokalSchluessel: '', gatewayUrl: '', gatewayModell: '', gatewaySchluessel: '', jeLauf: '' })
-  const [hfStand, setHfStand] = useState('')
-  const hfUebernehmen = (l: HelferLage) => { setHf(l); setHfFeld({ lokalUrl: l.lokal.url, lokalModell: l.lokal.modell, lokalSchluessel: '', gatewayUrl: l.gateway.url, gatewayModell: l.gateway.modell, gatewaySchluessel: '', jeLauf: String(l.jeLauf) }) }
-  useEffect(() => { void ruf<HelferLage>('helferLage').then(hfUebernehmen) }, [])
-  const hfSpeichern = async () => hfUebernehmen(await ruf<HelferLage>('helferEinstellen', {
-    jeLauf: Number(hfFeld.jeLauf) || 0,
-    lokal: { url: hfFeld.lokalUrl, modell: hfFeld.lokalModell, schluessel: hfFeld.lokalSchluessel },
-    gateway: { url: hfFeld.gatewayUrl, modell: hfFeld.gatewayModell, schluessel: hfFeld.gatewaySchluessel },
-  }))
-  const hfEingabe = (k: keyof typeof hfFeld, platz: string, geheim = false) => {
-    const setze = (e: Event) => setHfFeld({ ...hfFeld, [k]: (e.target as HTMLInputElement).value })
-    return geheim
-      ? <input class="feld mono" type="password" autocomplete="off" spellcheck={false} value={hfFeld[k]} placeholder={platz} onInput={setze} />
-      : <input class="feld mono" autocomplete="off" spellcheck={false} value={hfFeld[k]} placeholder={platz} onInput={setze} />
-  }
-  const mobilSetzen = async (patch: { an?: boolean; port?: number; adresse?: string; neuerSchluessel?: boolean }) => mobilUebernehmen(await ruf<MobilLage>('mobilEinstellen', patch))
-  /** Anzeigesprache wechseln: Kern, eigene Texte, Zustand der App (rendert alles neu), offene Ansichten. */
-  const waehleSprache = async (anzeigesprache: Sprache) => {
-    const kern = await ruf<Zustand['kern']>('kernEinstellen', { anzeigesprache })
-    setzeSprache(kern.anzeigesprache)
-    p.setZ({ ...p.z, kern })
-    p.sprachwechsel()
-    // Die Lage trägt Texte aus dem Kern (was fehlt, Namen der Aktionen): in der neuen Sprache holen.
-    setLage(await ruf<SprachLage>('spracheLage'))
-  }
-  const spracheSpeichern = async () => {
-    const paare = Object.fromEntries(tasten.split('\n').map((z) => z.split('=').map((x) => x.trim())).filter((x) => x.length === 2 && x[0] && x[1]))
-    p.setZ({ ...p.z, kern: await ruf<Zustand['kern']>('spracheEinstellen', { ...(p.z.kern.sprache ?? {}), modell, ausgabe, stimme, piper, lautstaerke: laut, bruecke, tasten: paare }) })
-    setLage(await ruf<SprachLage>('spracheLage'))
-  }
-  return (
-    <div class="dialog">
-      <header><h2>{t('ui.einstellungen')}</h2></header>
-      <div class="rumpf">
-        <label>{t('ui.einst.sprache')}
-          <select class="feld" value={p.z.kern.anzeigesprache} onChange={(e) => void waehleSprache((e.target as HTMLSelectElement).value as Sprache)}>
-            {(Object.keys(SPRACHEN) as Sprache[]).map((s) => <option value={s}>{SPRACHEN[s]}</option>)}
-          </select>
-        </label>
-        <span class="leise">{t('ui.einst.spracheHinweis')}</span>
-        <label class="haken"><input type="checkbox" checked={frei} onChange={async (e) => {
-          const v = (e.target as HTMLInputElement).checked
-          setFrei(v)
-          p.setZ({ ...p.z, kern: await ruf<Zustand['kern']>('kernEinstellen', { ohneRueckfragen: v }) })
-        }} /><span>{t('ui.einst.frei')}</span></label>
-        <span class="leise">{mitTeilen(t('ui.einst.freiHinweis'), {
-          claude: <span class="mono">--dangerously-skip-permissions</span>,
-          codex: <span class="mono">--dangerously-bypass-approvals-and-sandbox</span>,
-          opencode: <span class="mono">--auto</span>,
-        })}</span>
-        <label>{t('ui.einst.name')}
-          <input class="feld" value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} onChange={async () => p.setZ({ ...p.z, kern: await ruf<Zustand['kern']>('kernEinstellen', { name }) })} />
-        </label>
-        {/* Ein Kern älterer Fassung nennt keinen Rechner; die Einstellungen müssen trotzdem aufgehen. */}
-        {p.z.kern.rechner && <>
-          <label>{t('ui.einst.rechner')}
-            <input class="feld" value={rechnerName} onInput={(e) => setRechnerName((e.target as HTMLInputElement).value)} onChange={async () => {
-              const r = await ruf<Zustand['kern']['rechner']>('rechnerBenennen', rechnerName)
-              setRechnerName(r.name)
-              p.setZ({ ...p.z, kern: { ...p.z.kern, rechner: r } })
-            }} />
-          </label>
-          <span class="leise">{t('ui.einst.rechnerHinweis', { kennung: p.z.kern.rechner.kennung.slice(0, 8) })}</span>
-        </>}
-        <div class="zeile">
-          <label>{t('ui.einst.gestaltung')}
-            <select class="feld" value={p.gestaltung} onChange={async (e) => {
-              const neu = (e.target as HTMLSelectElement).value as Gestaltung
-              // Ein Thema, das die neue Gestaltung nicht kennt (Dämmerung, Glut, Tauchgang), wird ihr dunkles.
-              const thema = themaAus(neu, p.thema)
-              p.setGestaltung(neu); p.setThema(thema)
-              p.setZ({ ...p.z, einstellungen: await ruf<Zustand['einstellungen']>('einstellen', { gestaltung: neu, thema }) })
-            }}>
-              <option value="neoncipher">NeonCipher</option><option value="bluecollar">BlueCollar</option>
-            </select>
-          </label>
-          <label>{t('ui.einst.thema')}
-            <select class="feld" value={p.thema} onChange={async (e) => {
-              const neu = (e.target as HTMLSelectElement).value as Thema
-              p.setThema(neu)
-              p.setZ({ ...p.z, einstellungen: await ruf<Zustand['einstellungen']>('einstellen', { thema: neu }) })
-            }}>
-              {themen(p.gestaltung).map((th) => <option value={th}>{t(p.gestaltung === 'bluecollar' ? (th === 'hell' ? 'ui.thema.hell' : 'ui.thema.dunkel') : th === 'hell' ? 'ui.thema.tag' : th === 'daemmer' ? 'ui.thema.daemmer' : th === 'glut' ? 'ui.thema.glut' : th === 'tauchgang' ? 'ui.thema.tauchgang' : 'ui.thema.nacht')}</option>)}
-            </select>
-          </label>
-        </div>
-        <span class="leise">{t('ui.einst.gestaltungHinweis')}</span>
-        <label>{t('ui.einst.terminalFarben')}
-          <select class="feld" value={p.z.einstellungen.terminalFarben} onChange={async (e) => {
-            const neu = (e.target as HTMLSelectElement).value as Palette
-            T.setzePalette(neu)
-            p.setZ({ ...p.z, einstellungen: await ruf<Zustand['einstellungen']>('einstellen', { terminalFarben: neu }) })
-          }}>
-            <option value="standard">{t('ui.einst.terminalFarben.standard')}</option><option value="farbsicher">{t('ui.einst.terminalFarben.farbsicher')}</option>
-          </select>
-        </label>
-        <span class="leise">{t('ui.einst.terminalFarbenHinweis')}</span>
-        <label>{t('ui.einst.terminalSchrift', { n: schrift })}
-          <input type="range" min={T.SCHRIFT_MIN} max={T.SCHRIFT_MAX} step={1} value={schrift} onInput={(e) => setSchrift(T.setzeSchrift(Number((e.target as HTMLInputElement).value)))}
-            onChange={async () => p.setZ({ ...p.z, einstellungen: await ruf<Zustand['einstellungen']>('einstellen', { terminalSchrift: T.schriftGroesse() }) })} />
-        </label>
-        <span class="leise">{t('ui.einst.terminalSchriftHinweis')}</span>
-        <label>{t('ui.einst.wurzeln')}
-          <textarea class="feld mono" rows={4} value={wurzeln} onInput={(e) => { setWurzeln((e.target as HTMLTextAreaElement).value); setGespeichert('') }} />
-        </label>
-        <div class="zeile" style={{ alignItems: 'center' }}>
-          <span class="leise">{gespeichert}</span>
-          <button class="knopf" style={{ flex: 'none' }} onClick={async () => {
-            const r = await ruf<{ wurzeln: string[]; projekte: Zustand['projekte'] }>('wurzelnSetzen', wurzeln.split('\n').map((x) => x.trim()).filter(Boolean))
-            p.setZ({ ...p.z, wurzeln: r.wurzeln, projekte: r.projekte })
-            setWurzeln(r.wurzeln.join('\n'))
-            setGespeichert(t(r.projekte.length === 1 ? 'ui.einst.gefunden.eins' : 'ui.einst.gefunden.viele', { n: r.projekte.length }))
-          }}>{t('ui.einst.speichern')}</button>
-        </div>
-        <label>{t('ui.einst.design')}
-          <textarea class="feld mono" rows={2} value={designOrdner} spellcheck={false} onInput={(e) => { setDesignOrdner((e.target as HTMLTextAreaElement).value); setDesignStand('') }} />
-        </label>
-        <div class="zeile" style={{ alignItems: 'center' }}>
-          <span class="leise">{designStand || t('ui.einst.designHinweis')}</span>
-          <button class="knopf" style={{ flex: 'none' }} onClick={async () => {
-            const r = await ruf<{ ordner: string[]; systeme: number }>('designOrdnerSetzen', designOrdner.split('\n').map((x) => x.trim()).filter(Boolean))
-            setDesignOrdner(r.ordner.join('\n'))
-            setDesignStand(t(r.systeme === 1 ? 'ui.einst.design.eins' : 'ui.einst.design.viele', { n: r.systeme }))
-          }}>{t('ui.einst.speichern')}</button>
-        </div>
-        <h3 style={{ margin: '8px 0 0' }}>{t('ui.einst.voice')}</h3>
-        {lage && <div class={`sprachlage ${lage.erkennung ? 'gut' : 'fehlt'}`}>{lage.erkennung ? t('ui.einst.diktatBereit', { modell: lage.modell }) : lage.fehlt.join(' ')}{lage.fernFehler ? ` ${lage.fernFehler}` : ''}</div>}
-        <label>{t('ui.einst.modell')}
-          <input class="feld mono" value={modell} spellcheck={false} placeholder="~/…/ggml-small.bin" onInput={(e) => setModell((e.target as HTMLInputElement).value)} />
-        </label>
-        {([['kurzbefehle', s0.kurzbefehle !== false, 'ui.einst.kurzbefehle'], ['selbstSenden', !!s0.selbstSenden, 'ui.einst.selbstSenden']] as const).map(([feld, an, text]) => (
-          <label class="haken"><input type="checkbox" checked={an} onChange={async (e) => p.setZ({ ...p.z, kern: await ruf<Zustand['kern']>('spracheEinstellen', { ...s0, [feld]: (e.target as HTMLInputElement).checked }) })} /><span>{t(text)}</span></label>
-        ))}
-        <label class="haken"><input type="checkbox" checked={ausgabe} onChange={async (e) => {
-          // Wirkt sofort wie die anderen Haken; übernimmt nur diesen Wert, nicht halb bearbeitete Felder darunter.
-          const v = (e.target as HTMLInputElement).checked
-          setAusgabe(v)
-          if (!v) void ruf('schweigen')
-          p.setZ({ ...p.z, kern: await ruf<Zustand['kern']>('spracheEinstellen', { ...(p.z.kern.sprache ?? {}), ausgabe: v }) })
-        }} /><span>{t('ui.einst.vorlesen')}</span></label>
-        <label>{t('ui.einst.sagen')}
-          <select class="feld" value={s0.sagen ?? 'knapp'} onChange={async (e) => p.setZ({ ...p.z, kern: await ruf<Zustand['kern']>('spracheEinstellen', { ...(p.z.kern.sprache ?? {}), sagen: (e.target as HTMLSelectElement).value as 'aus' | 'knapp' | 'alles' }) })}>
-            {(['knapp', 'alles', 'aus'] as const).map((v) => <option value={v}>{t(`ui.einst.sagen.${v}`)}</option>)}
-          </select>
-        </label>
-        <span class="leise">{t('ui.einst.sagenHinweis')}</span>
-        <label>{t('ui.einst.stimme')}
-          <input class="feld mono" value={stimme} spellcheck={false} placeholder="~/…/de_DE-….onnx" onInput={(e) => setStimme((e.target as HTMLInputElement).value)} />
-        </label>
-        {lage && lage.stimmen.length > 1 && (
-          <label>{t('ui.einst.stimmenImOrdner')}
-            <select class="feld" value={lage.stimmen.find((s) => s.endsWith(stimme.replace(/^~/, ''))) ?? ''} onChange={(e) => setStimme((e.target as HTMLSelectElement).value)}>
-              <option value="" />
-              {lage.stimmen.map((s) => <option value={s}>{s.split('/').pop()!.replace(/\.onnx$/, '')}</option>)}
-            </select>
-          </label>
-        )}
-        <label>{t('ui.einst.piper')}
-          <input class="feld mono" value={piper} spellcheck={false} placeholder="~/…/bin/piper" onInput={(e) => setPiper((e.target as HTMLInputElement).value)} />
-        </label>
-        <label>{t('ui.einst.lautstaerke', { n: laut })}
-          <input type="range" min={5} max={150} step={5} value={laut} onInput={(e) => setLaut(Number((e.target as HTMLInputElement).value))} />
-        </label>
-        {lage && <div class={`sprachlage ${lage.vorleser ? 'gut' : 'fehlt'}`}>{lage.vorleserFehlt ?? t(`ui.einst.vorleser.${lage.vorleser ?? 'keiner'}`)}</div>}
-        <div class="zeile" style={{ justifyContent: 'flex-end' }}><button class="knopf flach" style={{ flex: 'none' }} onClick={async () => { await spracheSpeichern(); void ruf('sprechProbe') }}>{t('ui.einst.sprechProbe')}</button></div>
-        <label>{t('ui.einst.bruecke')}
-          <input class="feld mono" value={bruecke} spellcheck={false} placeholder="/…/bt-remote-bridge" onInput={(e) => setBruecke((e.target as HTMLInputElement).value)} />
-        </label>
-        <label>{t('ui.einst.tasten', { vorgabe: lage ? Object.entries(lage.tastenVorgabe).map(([k, v]) => `${k}=${v}`).join(', ') : '…' })}
-          <textarea class="feld mono" rows={3} value={tasten} spellcheck={false} onInput={(e) => setTasten((e.target as HTMLTextAreaElement).value)} />
-        </label>
-        {lage && <span class="leise">{t('ui.einst.aktionen', { liste: Object.entries(lage.aktionen).map(([k, v]) => `${k} (${v})`).join(', ') })}</span>}
-        <div class="zeile" style={{ justifyContent: 'flex-end' }}><button class="knopf" style={{ flex: 'none' }} onClick={() => void spracheSpeichern()}>{t('ui.einst.voiceSpeichern')}</button></div>
-        <h3 style={{ margin: '8px 0 0' }}>{t('ui.einst.telegram')}</h3>
-        {tele && (
-          <>
-            <label class="haken"><input type="checkbox" checked={tele.an} onChange={async (e) => teleUebernehmen(await ruf<TelegramLage>('telegramEinstellen', { an: (e.target as HTMLInputElement).checked }))} /><span>{t('ui.einst.telegramAn')}</span></label>
-            <span class="leise">{t('ui.einst.telegramHinweis')}</span>
-            <label>{t('ui.einst.telegramToken')}
-              <input class="feld mono" type="password" autocomplete="off" spellcheck={false} value={teleToken} placeholder={tele.tokenDa ? t('ui.einst.telegramTokenDa') : '123456789:AA…'} onInput={(e) => setTeleToken((e.target as HTMLInputElement).value)} />
-            </label>
-            <label>{t('ui.einst.telegramChat')}
-              <input class="feld mono" spellcheck={false} value={teleChat} placeholder="123456789" onInput={(e) => setTeleChat((e.target as HTMLInputElement).value)} />
-            </label>
-            <div class={`sprachlage ${tele.bereit ? 'gut' : 'fehlt'}`}>{teleStand || t(tele.bereit ? 'ui.einst.telegramBereit' : !tele.an ? 'ui.einst.telegramAus' : tele.tokenDa && !tele.tokenGueltig ? 'ui.einst.telegramTokenFalsch' : 'ui.einst.telegramFehlt')}</div>
-            <div class="zeile" style={{ justifyContent: 'flex-end' }}>
-              <button class="knopf flach" style={{ flex: 'none' }} disabled={!tele.bereit} onClick={async () => { setTeleStand('…'); const f = await ruf<string | null>('telegramProbe'); setTeleStand(f ? t('ui.einst.telegramProbeFehler', { grund: f }) : t('ui.einst.telegramProbeOk')) }}>{t('ui.einst.telegramProbe')}</button>
-              <button class="knopf" style={{ flex: 'none' }} onClick={async () => { setTeleStand(''); teleUebernehmen(await ruf<TelegramLage>('telegramEinstellen', { token: teleToken, chat: teleChat })) }}>{t('ui.einst.telegramSpeichern')}</button>
-            </div>
-          </>
-        )}
-        <h3 style={{ margin: '8px 0 0' }}>{t('ui.einst.helfer')}</h3>
-        {hf && (
-          <>
-            <label class="haken"><input type="checkbox" checked={hf.an} onChange={async (e) => hfUebernehmen(await ruf<HelferLage>('helferEinstellen', { an: (e.target as HTMLInputElement).checked }))} /><span>{t('ui.einst.helferAn')}</span></label>
-            <span class="leise">{t('ui.einst.helferHinweis')}</span>
-            <div class="zeile">
-              <label>{t('ui.einst.helferLokal')}{hfEingabe('lokalUrl', 'http://…:8000/v1')}</label>
-              <label>{t('ui.einst.helferModell')}{hfEingabe('lokalModell', 'qwen…')}</label>
-            </div>
-            <div class="zeile">
-              <label>{t('ui.einst.helferGateway')}{hfEingabe('gatewayUrl', 'http://…:4000/v1')}</label>
-              <label>{t('ui.einst.helferModell')}{hfEingabe('gatewayModell', 't1')}</label>
-            </div>
-            <span class="leise">{t('ui.einst.helferGatewayHinweis')}</span>
-            <div class="zeile">
-              <label>{t('ui.einst.helferSchluessel')}{hfEingabe('gatewaySchluessel', hf.gateway.schluesselDa ? t('ui.einst.helferSchluesselDa') : 'sk-…', true)}</label>
-              <label>{t('ui.einst.helferJeLauf')}{hfEingabe('jeLauf', '30')}</label>
-            </div>
-            <div class={`sprachlage ${hfStand.startsWith('✓') ? 'gut' : 'fehlt'}`}>{hfStand || (hf.zuletzt ? t('ui.einst.helferZuletzt', { saetze: hf.zuletzt.saetze, quelle: hf.zuletzt.art ? `${t(`ui.einst.helfer.${hf.zuletzt.art}`)} (${hf.zuletzt.modell})` : t('ui.einst.helferKeine'), s: Math.round(hf.zuletzt.ms / 1000) }) : t(hf.an ? 'ui.einst.helferNochNicht' : 'ui.einst.helferAus'))}</div>
-            <div class="zeile" style={{ justifyContent: 'flex-end' }}>
-              <button class="knopf flach" style={{ flex: 'none' }} onClick={async () => {
-                await hfSpeichern(); setHfStand('…')
-                const r = await ruf<{ art?: 'lokal' | 'gateway'; modell?: string; satz?: string; ms: number }>('helferProbe')
-                setHfStand(!r.art ? t('ui.einst.helferProbeKeine') : r.satz ? `✓ ${t('ui.einst.helferProbeOk', { quelle: t(`ui.einst.helfer.${r.art}`), modell: r.modell ?? '', s: (r.ms / 1000).toFixed(1), satz: r.satz })}` : t('ui.einst.helferProbeStumm', { quelle: t(`ui.einst.helfer.${r.art}`) }))
-              }}>{t('ui.einst.helferProbe')}</button>
-              <button class="knopf" style={{ flex: 'none' }} onClick={() => { setHfStand(''); void hfSpeichern() }}>{t('ui.einst.helferSpeichern')}</button>
-            </div>
-          </>
-        )}
-        <RechnerAbschnitt />
-        <h3 style={{ margin: '8px 0 0' }}>{t('ui.einst.mobil')}</h3>
-        {mobil && (
-          <>
-            <label class="haken"><input type="checkbox" checked={mobil.an} onChange={(e) => void mobilSetzen({ an: (e.target as HTMLInputElement).checked })} /><span>{t('ui.einst.mobilAn')}</span></label>
-            <span class="leise">{mitTeilen(t('ui.einst.mobilHinweis'), { befehl: <span class="mono">tailscale serve --bg --https={Number(mobilPort) + 1 || 8745} http://127.0.0.1:{mobilPort || mobil.port}</span> })}</span>
-            {mobil.fehler && <div class="sprachlage fehlt">{mobil.fehler}</div>}
-            <label>{t('ui.einst.mobilPort')}
-              <input class="feld mono" inputMode="numeric" value={mobilPort} onInput={(e) => setMobilPort((e.target as HTMLInputElement).value)} />
-            </label>
-            <label>{t('ui.einst.mobilAdresse')}
-              <input class="feld mono" value={mobilAdresse} spellcheck={false} placeholder="https://…:8745" onInput={(e) => setMobilAdresse((e.target as HTMLInputElement).value)} />
-            </label>
-            <div class="zeile" style={{ justifyContent: 'flex-end' }}><button class="knopf" style={{ flex: 'none' }} onClick={() => void mobilSetzen({ port: Number(mobilPort) || undefined, adresse: mobilAdresse })}>{t('ui.einst.mobilSpeichern')}</button></div>
-            {mobil.link && (
-              <>
-                <span class="leise">{t('ui.einst.mobilLink')}</span>
-                <div class="sprachlage gut mono" style={{ overflowWrap: 'anywhere', wordBreak: 'break-all', userSelect: 'text' }}>{mobil.link}</div>
-                <div class="zeile" style={{ justifyContent: 'flex-end', alignItems: 'center' }}>
-                  <span class="leise">{kopiert ? t('ui.einst.mobilKopiert') : ''}</span>
-                  <button class="knopf flach" style={{ flex: 'none' }} onClick={() => void mobilSetzen({ neuerSchluessel: true })}>{t('ui.einst.mobilSchluessel')}</button>
-                  <button class="knopf" style={{ flex: 'none' }} onClick={() => void navigator.clipboard.writeText(mobil.link).then(() => setKopiert(true))}>{t('ui.einst.mobilKopieren')}</button>
-                </div>
-              </>
-            )}
-          </>
-        )}
-      </div>
-      <footer><button class="knopf haupt" onClick={p.zu}>{t('ui.fertig')}</button></footer>
     </div>
   )
 }

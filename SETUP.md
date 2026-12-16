@@ -51,7 +51,7 @@ Buttons and places in the window, as this file names them and as the German inte
 
 Your shell state does not survive between commands. Write paths out in full each time, quoted: the macOS state folder contains a space.
 
-**`coop einstellung` and the project it runs in.** Outside a deck session, `coop` acts on the project in `COOP_PROJEKT`, else the nearest folder with `.coop/` above the working directory, else the working directory itself, which it then adds to the deck as a project. Hints and questions about setting changes are written into that project's `.coop/`. So run every `coop einstellung` and `coop melden` from the source folder of the deck (`cd <source> && …`). The deck will list that folder as a project “coop-deck”; its `.coop/hinweise/` and `.coop/fragen/` are ignored by git. Tell the person in the final report that they can remove it from the list with a right-click → “Remove from list …”; no file is deleted.
+**`coop einstellung` and the project it runs in.** Outside a deck session, `coop` acts on the project in `COOP_PROJEKT`, else the nearest folder with `.coop/` above the working directory, else the working directory itself. The deck must already know that folder as a project (a folder inside a project counts); `coop` does not add folders by itself, so a session cannot turn a foreign folder into a project. Hints and questions about setting changes are written into that project's `.coop/`. So the person adds the source folder of the deck once in the window (step 5), and you run every `coop einstellung` and `coop melden` from there (`cd <source> && …`). The deck lists that folder as a project “coop-deck”; its `.coop/hinweise/` and `.coop/fragen/` are ignored by git. Tell the person in the final report that they can remove it from the list with a right-click → “Remove from list …”; no file is deleted.
 
 **Commands are German words** in every language of the deck: `kern` = core, `dienst ein` = service on, `einstellung setze` = set setting, `zeige` = show, `liste` = list, `rechner` = computer, `neu` = new, `verbinden` = connect. `coop hilfe` lists them all, `coop einstellung liste` every setting with its key, value and whether it is secret or sensitive.
 
@@ -210,6 +210,8 @@ If the person declined the service: start the core once with the app (macOS: `op
 - Linux: start the AppImage detached (`setsid "<AppImage>" >/dev/null 2>&1 &`), or ask the person to start it from the menu.
 
 Check: `"<STATE>/bin/coop" kern status` shows `Window: connected` (`Fenster: verbunden`). Tell the person the window is open; from now on clicks in it are possible.
+
+Then ask the person for one click: **Add directory** (`Verzeichnis hinzufügen`) at the bottom of the project bar, and choose the source folder. `coop` outside a session only works in a folder the deck already knows as a project, and it never adds one by itself (see below). Check: `cd "<source>" && "<STATE>/bin/coop" artefakt liste` answers without “is not a project of the deck”.
 
 ### Step 6. Basic settings
 

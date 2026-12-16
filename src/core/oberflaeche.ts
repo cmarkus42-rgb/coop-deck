@@ -22,6 +22,7 @@ import type { NeueRueckmeldung } from './protokoll'
 import type { Methoden } from './kanal'
 import { rechner } from './rechner'
 import { FASSUNG } from './fassung'
+import { eigeneSignatur } from './signatur'
 import { fernOrdner } from './fern/freigabe'
 import { NAME_MUSTER } from './fern/eingabe'
 import { t } from '../texte'
@@ -135,7 +136,7 @@ export function kernMethoden(k: OberflaecheKontext): { methoden: Methoden; fernE
   /** Was die Einstellungen zum Zugang fürs Handy zeigen. Die Adresse mit Schlüssel geht nur an das Fenster des Decks. */
   function mobilLage() {
     const e = deck.mobilEinstellung()
-    return { an: e.an, port: e.port, adresse: e.adresse, laeuft: mobil.port > 0, fehler: mobil.fehler, link: e.an && e.schluessel ? deck.mobilAdresse(true) : '' }
+    return { an: e.an, port: e.port, adresse: e.adresse, laeuft: mobil.port > 0, fehler: mobil.fehler, link: e.an && e.schluessel ? deck.mobilAdresse(true) : '', benutzt: mobil.letzteBenutzung() }
   }
 
   /** Zuhören (VO-01): die Oberfläche liefert Ton, hier entstehen daraus Sätze und Befehle. */
@@ -157,13 +158,15 @@ export function kernMethoden(k: OberflaecheKontext): { methoden: Methoden; fernE
 
   const methoden: Methoden = {
     zustand: () => ({
-      projekte: deck.projektListe(), clis: deck.clis(), typen: deck.projekte.typen(), basis: deck.basis(), token: deck.token,
+      projekte: deck.projektListe(), clis: deck.clis(), typen: deck.projekte.typen(), basis: deck.basis(), token: deck.seitenToken,
       startfehler: deck.startfehler(), einstellungen: lesen(), wurzeln: deck.projekte.wurzeln(), kern: kern(),
     }),
     // Einstellungen setzt der Kern: dieselben Methoden ruft das Verzeichnis der Einstellungen für Sessions (R-71).
     kernEinstellen: (patch: Parameters<Deck['kernEinstellen']>[0]) => { deck.kernEinstellen(patch); return kern() },
     /** Kennung und Name dieses Rechners (R-60). */
     rechner: () => rechner(),
+    /** Wie die App dieses Kerns signiert ist (R-95): `fest`, `adhoc` oder `unbekannt`. Die Einstellungen warnen bei `adhoc`. */
+    signatur: () => eigeneSignatur(),
     /** Für einen anderen Rechner (R-62): wer hier ist, in welcher Fassung. */
     fernRechner: () => ({ ...rechner(), fassung: FASSUNG }),
     /** Projekte und Sessions ohne den Rest von `zustand` (der trägt das Token dieses Decks). */
@@ -232,7 +235,11 @@ export function kernMethoden(k: OberflaecheKontext): { methoden: Methoden; fernE
       const nurNutzen = !!deck.heimatSperre(p)
       return {
         projekt: deck.projekte.get(pid) ?? p,
-        artefakte: nurNutzen ? [] : deck.projekte.artefakteMitEingebauten(p).map((a) => ({ ...a, adresse: deck.artefaktUrl(p, a) })),
+        artefakte: nurNutzen ? [] : (() => {
+          // Was an einem Artefakt aufzuräumen ist (R-88): die Artefaktliste zeigt es neben dem Typ.
+          const vermerk = deck.hygieneVermerke(p)
+          return deck.projekte.artefakteMitEingebauten(p).map((a) => ({ ...a, adresse: deck.artefaktUrl(p, a), ...(vermerk[a.id] ? { faellig: vermerk[a.id] } : {}) }))
+        })(),
         sitzungen: deck.sitzungen.liste(pid).map((s) => ({ ...s, schlange: deck.sitzungen.schlangenlaenge(s.id) })),
         dienste: await deck.dienste(pid),
         hinweise: p.hatCoop && !nurNutzen ? pk.hinweise(p.pfad).filter((h) => !h.gesehen) : [],

@@ -6,6 +6,10 @@ Mit `coop` bedient eine Session das Deck. Der Befehl liegt in jeder Session des 
 {{befehle}}
 ```
 
+## In welchem Projekt ein Befehl wirkt
+
+In einer Session des Decks wirkt `coop` immer in ihrem Projekt, gleich in welchem Ordner sie gerade steht. Nennt ein Aufruf eine Session, die das Deck nicht kennt, lehnt es ihn ab. Außerhalb einer Session, etwa in deinem eigenen Terminal, gilt das Projekt aus `COOP_PROJEKT`, sonst der nächste Ordner mit `.coop/` über dem Arbeitsordner, sonst der Arbeitsordner selbst. Das Deck muss ihn schon als Projekt kennen; ein Ordner darin zählt mit. `coop` nimmt keinen Ordner von selbst auf: einen neuen nimmst du im Fenster über **{{ui.verzeichnisHinzufuegen}}** auf, danach geht `coop` auch von dort. So kann eine Session, die ihre Kennung weglässt, keinen fremden Ordner zum Projekt machen und daraus Bilder bekommen.
+
 ## Die wichtigsten im Alltag
 
 | Befehl | Was geschieht bei dir |
@@ -13,13 +17,28 @@ Mit `coop` bedient eine Session das Deck. Der Befehl liegt in jeder Session des 
 | `coop zeigen` | Rechts öffnet sich ein Reiter und springt an die genannte Stelle. Mit einer Datei des Projekts öffnet sich der Dateibrowser, `--ref 12` springt an die Zeile. |
 | `coop hinweis` | Ein Band erscheint über der Ansicht, der Hinweis steht im Eingang. |
 | `coop frage` | Eine Frage mit Optionen steht im Eingang. Mit `--warten` wartet die Session auf deine Antwort. |
-| `coop bild` | Die Session sieht eine Ansicht als Bild, bevor sie sie dir zeigt. |
+| `coop bild` | Die Session sieht eine Ansicht als Bild, bevor sie sie dir zeigt. Artefakte und Dateien des Projekts rendert das Deck wie bei dir. Eine Adresse, die die Session selbst nennt (etwa ein Dienst auf `127.0.0.1`), lädt ohne Cookies und ohne Anmeldung, auch ohne die aus deinen Reitern; eine Adresse, die auf das Deck selbst zeigt, lehnt das Deck ab und nennt Artefakt oder Datei als Weg. |
 | `coop melden` | Eine Meldung über Telegram oder als Mitteilung am Rechner. |
 | `coop anfordern` | Eine Anfrage nach Fotos oder Ton auf dem Handy. |
 | `coop roadmap` | Die Roadmap wird gelesen und fortgeschrieben. |
 | `coop sitzung thema` | Der Reiter der Session bekommt einen Namen. |
-| `coop uebergabe` | Stand und Offenes werden für die nächste Session festgehalten. |
+| `coop uebergabe` | Stand und Offenes werden für die nächste Session festgehalten. Mit `--an <projekt>` geht die Übergabe an ein anderes Projekt: sie entsteht dort im Artefakt **{{typ.uebergabe}}** und steht dort im **{{ui.eingang}}**; im eigenen Projekt entsteht nichts. |
+| `coop aufraeumen` | Die Session sieht, was an Artefakten fällig ist, und räumt vor einem Push auf, siehe [Artefakte](03-artefakte.md). |
 | `coop einstellung` | Die Session liest oder setzt eine Einstellung. Du siehst danach einen Hinweis, bei heiklen eine Frage. |
+
+## Übergaben an andere Projekte
+
+Merkt eine Session, dass ein Teil der Arbeit in ein anderes Projekt gehört, legt sie die Übergabe dort an, nicht als lose Datei und nicht im eigenen Projekt: wechselst du das Projekt, wäre sie sonst nicht mehr zu finden.
+
+```
+coop uebergabe "<Stand>" --offen "…" --naechster "…" --an "<projekt>"
+```
+
+Das Ziel nennt sie mit dem Namen wie in der Projektleiste, mit seiner Kennung oder mit dem Pfad, auch für eine Arbeit eines Werkzeugprojekts (`--an ~/Werkzeug/projekte/kabelhalter`). Passt ein Name auf mehrere Projekte, scheitert der Befehl und nennt sie alle; dann hilft Kennung oder Pfad. Im Zielprojekt steht der Eintrag im Artefakt **{{typ.uebergabe}}** (angelegt, wenn es fehlt) mit der Herkunft: Quellprojekt und Session. Der **{{ui.eingang}}** meldet ihn dort.
+
+Ein Projekt, dessen Heimat ein anderer Rechner ist, bekommt seine Übergaben nur dort: nur die Heimat schreibt sein `.coop/` (siehe [Mehrere Rechner](12-mehrere-rechner.md)). Der Befehl sagt das und schreibt nichts. Die Verbindung zwischen den Rechnern reicht Übergaben absichtlich nicht weiter: sie kennt keinen Weg, auf dem ein anderer Rechner Text in ein Projekt hier schreibt, den eine Session dann liest.
+
+Im Artefakt **{{typ.uebergabe}}** hat jeder offene Eintrag zwei Knöpfe: **{{typ.uebergabe.weiter}}** beginnt eine neue Session mit der Übergabe, **{{typ.uebergabe.geben}}** gibt sie einer Session, die in diesem Projekt schon läuft. Läuft genau eine, bekommt sie die Übergabe gleich, bei mehreren wählst du; läuft keine, ist der Knopf gesperrt. Die Session bekommt eine Zeile mit Kennung und Datei der Übergabe, nicht deren Text, über dieselbe Warteschlange wie Rückmeldungen: wartet sie gerade auf eine Freigabe, kommt der Auftrag danach.
 
 ## Einstellungen aus der Session
 
@@ -43,11 +62,11 @@ Eine Session kann mit ihrer Shell Dateien schreiben wie du auch, also auch die E
 
 ## Der Kern
 
-Der Kern läuft auch ohne Fenster (siehe [Erste Schritte](01-start.md)). `coop kern status` sagt, ob er läuft, mit Name und Kennung des Rechners, Port, Fassung und ob ein Fenster verbunden ist. `coop kern start` startet ihn, `coop kern stop` hält ihn an; Sessions laufen dabei in tmux weiter, Dienste ebenso, und der nächste Kern übernimmt sie.
+Der Kern läuft auch ohne Fenster (siehe [Erste Schritte](01-start.md)). `coop kern status` sagt, ob er läuft, mit Name und Kennung des Rechners, Port, Fassung, Signatur der App und ob ein Fenster verbunden ist. `coop kern start` startet ihn, `coop kern stop` hält ihn an; Sessions laufen dabei in tmux weiter, Dienste ebenso, und der nächste Kern übernimmt sie.
 
 `coop kern dienst ein` richtet den Kern als Dienst beim Anmelden ein: unter macOS als LaunchAgent (`~/Library/LaunchAgents/dev.coopdeck.kern.plist`), unter Linux als systemd-Unit des Benutzers (`~/.config/systemd/user/coop-deck-kern.service`). Er startet dann beim Anmelden und nach einem Absturz wieder, nicht nach `coop kern stop`. Den Suchpfad trägt der Befehl beim Einrichten ein, damit der Kern die CLIs findet; richte ihn aus einem Terminal ein, in dem sie gefunden werden. Liegen die CLIs später woanders, richte ihn neu ein. `coop kern dienst aus` entfernt ihn, `--trocken` zeigt nur, was geschähe. Als Dienst wartet ein Kern, solange schon ein anderer läuft, und übernimmt, wenn dieser endet.
 
-`coop rechner liste | neu <ssh-ziel> | aendern <name> | test <name> | verbinden <name> [--kern-neu] | trennen <name> | entfernen <name> | projekt <name> <pfad>` bindet andere Rechner über SSH an (siehe [Mehrere Rechner](12-mehrere-rechner.md)). Der Befehl spricht den Kern mit dem Schlüssel des Fensters an, nicht mit dem Token der Sessions.
+`coop rechner liste | neu <ssh-ziel> | aendern <name> | test <name> | verbinden <name> [--kern-neu] | trennen <name> | entfernen <name> | projekt <name> <pfad>` bindet andere Rechner über SSH an (siehe [Mehrere Rechner](12-mehrere-rechner.md)). Der Befehl spricht den Kern mit dem Schlüssel des Fensters an, nicht mit dem Token der Sessions. In einer Session von Claude Code mit eingeschalteter Sandbox geht er deshalb nicht (siehe [Daten und Sicherheit](11-daten-und-sicherheit.md)); du rufst ihn in deinem eigenen Terminal auf.
 
 Unter Linux ohne Fenster läuft der Kern mit einem gewöhnlichen Node (ab 20), ohne Electron, aus dem Quelltext: `npm ci && npm run build`, dann `node dist/kern/coop-deck-kern.js`, oder `node dist/cli/coop.js kern dienst ein`. tmux braucht er in jedem Fall.
 

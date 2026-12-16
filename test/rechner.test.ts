@@ -118,10 +118,12 @@ test('Über /kern: rechnerBenennen ändert den Namen, jede verbundene Oberfläch
     const ohne = await fetch(`${deck.basis()}/api/rechner`)
     assert.equal(ohne.status, 403)
     assert.ok(!(await ohne.text()).includes(vorher.kennung))
-    const mit = await fetch(`${deck.basis()}/api/rechner`, { headers: { 'x-coop-token': deck.token } })
+    // Mit dem Token der Sessions auch nicht (R-53): nur die Seiten des Decks.
+    assert.equal((await fetch(`${deck.basis()}/api/rechner`, { headers: { 'x-coop-token': deck.token } })).status, 403)
+    const mit = await fetch(`${deck.basis()}/api/rechner`, { headers: { 'x-coop-token': deck.seitenToken } })
     assert.equal(mit.status, 200)
     assert.deepEqual(await mit.json(), { kennung: vorher.kennung, name: leer.name, fassung: fa.FASSUNG })
-    assert.equal((await fetch(`${deck.basis()}/api/rechner`, { method: 'POST', headers: { 'x-coop-token': deck.token } })).status >= 400, true)
+    assert.equal((await fetch(`${deck.basis()}/api/rechner`, { method: 'POST', headers: { 'x-coop-token': deck.seitenToken } })).status >= 400, true)
   } finally {
     k1.stop()
     k2.stop()

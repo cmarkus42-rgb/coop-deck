@@ -15,12 +15,12 @@ Ein Artefakt ist etwas, worüber du mit der Session sprichst und das bleibt: ein
 
 Für zwei Bildschirme oder das MacBook lässt sich der Artefaktbereich vom Fenster lösen. Der Knopf mit dem Pfeil nach außen in der Reiterleiste rechts macht daraus ein eigenes Fenster. Am Bildschirm ändert sich zuerst nichts: das Hauptfenster wird so schmal wie die Fläche links vom Bereich, und das Artefaktfenster steht genau dort, wo der Bereich war. Ab jetzt bewegst du beide getrennt und änderst ihre Größe, auch auf einen anderen Bildschirm.
 
-- **Andocken:** Ziehst du eines der Fenster mit einer Kante an die passende Kante des anderen (bis auf etwa 20 px), rastet es beim Loslassen bündig ein. Das geht an allen vier Seiten. Angedockt nimmt das Hauptfenster das Artefaktfenster mit, wenn du es bewegst oder seine Größe änderst; Höhe und Oberkante (oben und unten: Breite und linke Kante) übernimmt das Artefaktfenster. Ziehst du an der gemeinsamen Kante des Artefaktfensters, folgt das Hauptfenster wie einem Teiler. Im Kopf des Artefaktfensters steht, ob es **angedockt** oder **gelöst** ist.
+- **Andocken:** Ziehst du eines der Fenster mit einer Kante an die passende Kante des anderen (bis auf etwa 20 px), rastet es beim Loslassen bündig ein. Das geht an allen vier Seiten. Angedockt nimmt das Hauptfenster das Artefaktfenster mit, wenn du es bewegst oder seine Größe änderst; Höhe und Oberkante (oben und unten: Breite und linke Kante) übernimmt das Artefaktfenster. Ziehst du an der gemeinsamen Kante des Artefaktfensters, folgt das Hauptfenster wie einem Teiler. Ein Symbol im Kopf des Artefaktfensters zeigt, ob es **angedockt** (Kettenglied) oder **gelöst** (Pfeil nach außen) ist. Beide Fenster zeigen im Kopf dieselben drei Sicht-Knöpfe wie das gemeinsame Fenster; der des Fensters, in dem du bist, steht an.
 - **Wieder lösen:** Zieh das angedockte Artefaktfenster ein Stück weg.
-- **Zurückholen:** **Zurückholen** im Kopf eines der beiden Fenster, oder schließ das Artefaktfenster. Die Reiter kommen mit zurück. Stand es am Hauptfenster, nimmt das Hauptfenster die Fläche beider ein.
-- **Nach vorn holen:** Liegen beide Fenster übereinander, etwa jedes im Vollbild am Notebook, holt **Artefakte** im Hauptfenster das Artefaktfenster nach vorn und **Sessions** im Artefaktfenster das Hauptfenster. Angedockt sind beide ohnehin sichtbar, der Knopf fehlt dann im Artefaktfenster. Auf dem Mac wechselt auch ⌘` zwischen den Fenstern.
+- **Zurückholen:** **Beide** im Kopf eines der beiden Fenster, oder schließ das Artefaktfenster. Die Reiter kommen mit zurück. Stand es am Hauptfenster, nimmt das Hauptfenster die Fläche beider ein.
+- **Nach vorn holen:** Liegen beide Fenster übereinander, etwa jedes im Vollbild am Notebook, holt **Artefakt** im Hauptfenster das Artefaktfenster nach vorn und **Session** im Artefaktfenster das Hauptfenster. Auf dem Mac wechselt auch ⌘` zwischen den Fenstern.
 
-Im Artefaktfenster gilt alles wie rechts im Hauptfenster: Reiter, `coop zeigen`, Verweise aus dem Terminal, Hinweise der Session, Markieren und Rückmeldung. Wechselst du im Hauptfenster das Projekt, wechseln die Reiter mit; ebenso Thema und Sprache. Sessions, Terminal, Eingang, Diktat und Vorlesen bleiben im Hauptfenster und laufen nicht doppelt. Lage, Größe und ob der Bereich eingebettet, gelöst oder angedockt ist, bleiben über einen Neustart erhalten; ist der Bildschirm von damals nicht mehr da, erscheint das Fenster auf dem Hauptbildschirm.
+Im Artefaktfenster gilt alles wie rechts im Hauptfenster: Reiter, `coop zeigen`, Verweise aus dem Terminal, Hinweise der Session, Markieren und Rückmeldung. Wechselst du im Hauptfenster das Projekt, wechseln die Reiter mit; ebenso Thema und Sprache. Sessions, Terminal, Eingang, Diktat und Vorlesen bleiben im Hauptfenster und laufen nicht doppelt; ein Diktat mit ⌘⇧D im Artefaktfenster nimmt das Hauptfenster auf und schreibt es in das Feld dort. Lage, Größe und ob der Bereich eingebettet, gelöst oder angedockt ist, bleiben über einen Neustart erhalten; ist der Bildschirm von damals nicht mehr da, erscheint das Fenster auf dem Hauptbildschirm.
 
 Markierungen, die beim Lösen oder Zurückholen offen sind, gehen dabei verloren, denn die Ansichten laden im anderen Fenster neu. Ein Reiter, der eine Datei über ihre Adresse zeigt, kommt nach einem Neustart nicht wieder; das gilt auch für das eingebettete Fenster.
 
@@ -36,12 +36,22 @@ Typisierte Artefakte trennen Daten und Darstellung. Die Session ändert die Date
 | **Fragebogen** | Mehrere Fragen der Session auf einmal, jede mit Vorschlag. Die Antworten gehen gesammelt zurück. |
 | **Variantenwahl** | Zwei bis drei Entwürfe nebeneinander: wählen und begründen. |
 | **Review** | Befunde mit Schwere, Fundstelle und Zustand. Aus jedem Befund startet eine Session. |
-| **Übergabe** | Stand, Offenes und nächster Schritt am Ende einer Session. Die nächste Session liest die neueste offene im Briefing; was sich erledigt hat, klickst du mit **Erledigt** weg. |
+| **Übergabe** | Stand, Offenes und nächster Schritt am Ende einer Session. Die nächste Session liest die neueste offene im Briefing; was sich erledigt hat, klickst du mit **Erledigt** weg. Übergaben aus anderen Projekten landen hier mit ihrer Herkunft. Jeder offene Eintrag startet eine Session oder geht an eine, die schon läuft. |
 | **Web-Vorschau** | Eine laufende Seite, etwa ein Dev-Server, als Reiter zum Markieren und Zeigen. |
 | **Freies Artefakt** | Eigenes HTML im Artefaktordner, wenn kein Typ passt. |
 | **Designsystem** | Ordnet dem Projekt ein Designsystem zu und zeigt Farben, Schrift, Maße und Bausteine. |
 
 Hast du im Fragebogen oder in der Variantenwahl gesendet, ist der Knopf gesperrt und daneben steht, wann abgeschickt wurde. Die Session liest es, sobald ihr laufender Schritt endet; so lange passiert sichtbar nichts. Änderst du eine Antwort oder die Wahl, kannst du erneut senden. Derselbe Auftrag wartet in einer Session nie zweimal.
+
+## Aufräumen
+
+Artefakte zeigen den aktuellen Stand und sollen sich nicht stapeln. Was fällig ist, nennt `coop aufraeumen`; im Menü der Artefakte steht es neben dem Typ, etwa „beantwortet, aufräumen“.
+
+- **Fragebogen:** Er lebt eine Runde. Sind die Antworten eingearbeitet, trägt die Session jede als Entscheidung ins Projektblatt ein, mit Datum und Anlass („Fragebogen <Titel>, F3“), und entfernt den Bogen selbst. Ein Bogen ohne Antwort, älter als 14 Tage, wird mit dir geklärt.
+- **Berichte** unter `.coop/berichte/`: Sind alle Roadmap-Punkte, die ein Bericht nennt, erledigt oder verworfen, kommt sein Wesentliches ins Projektblatt oder in die Doku. Entfernt wird er erst, wenn du die Liste bestätigt hast.
+- **Erledigtes:** Erledigte Rückmeldungen und Übergaben, älter als 14 Tage, räumt `coop aufraeumen erledigen` weg; die neueste Übergabe bleibt stehen.
+
+`coop artefakt entfernen <id>` nimmt ein Artefakt mit seinen Dateien weg, ein Bericht unter `.coop/berichte/` geht mit seiner Datei. Projektblatt, Roadmap und Übergabe bleiben immer. Der alte Stand steht in Git. Vor einem Push arbeitet die Session die Liste ab; so steht es im Briefing jeder Session.
 
 ## Dateien
 
@@ -75,7 +85,7 @@ Den Zustand eines Punktes änderst du in der Ansicht, die Session mit `coop road
 
 Ein Designsystem ist ein eigener Ordner außerhalb der Projekte: `tokens.json`, `tokens.css`, ein `README.md` als Markenbuch und Bausteine unter `components/<Name>/` mit je `README.md` und `preview.html`, dazu Schriften und Icons. Mehrere Projekte können dasselbe System nutzen.
 
-- Unter **Einstellungen** nennst du bei **Sammelordner der Designsysteme (eines je Zeile)** die Ordner, in denen die Systeme liegen. Jeder Unterordner mit `tokens.json` ist ein System.
+- Unter **Einstellungen** → **Ordner** nennst du bei **Sammelordner der Designsysteme (eines je Zeile)** die Ordner, in denen die Systeme liegen. Jeder Unterordner mit `tokens.json` ist ein System.
 - Zuordnen: über **Neues Artefakt** den Typ **Designsystem** wählen und das System aussuchen. Die Session kann es mit `coop artefakt neu designsystem "<Name>" --system <kennung>`; `coop design liste` nennt die Systeme.
 - Im Reiter siehst du die Farben je Thema, die Schriftstile mit Probe, die Maße und jeden Baustein mit seiner Vorschau und Anleitung.
 - **Vom Projekt lösen** im Reiter (oder `coop artefakt loesen <id>`) nimmt die Zuordnung aus dem Projekt. Der Ordner des Systems bleibt unberührt.
@@ -84,7 +94,7 @@ Ein Designsystem ist ein eigener Ordner außerhalb der Projekte: `tokens.json`, 
 
 Das Deck selbst folgt dem Designsystem NeonCipher: Oberfläche, Ansichten der Typen und die Seite fürs Handy nehmen Farben und Schriften aus seinen Tokens. **Nacht**, **Dämmerung**, **Glut**, **Tauchgang** und **Tag** in den Einstellungen sind die Themes night, dusk, ember, scuba-day mit scuba und day des Systems; die Dämmerung ist eine gedämpfte zweite Nacht in Grau-Blau-Grün, die Glut eine warme dritte in Umbra und Sand, auf der das Cyan als Gegenfarbe steht. Der Tauchgang ist geteilt wie eine Tauchausrüstung: das Fenster ist hell in Signalgelb (scuba-day) mit Schrift und Kanten in Neopren-Schwarz, die Auswahl in tiefem Petrol, der Schriftzug schwarz und dunkelgelb; Terminal und Ansichten der Artefakte bleiben im dunklen Petrol (scuba). Die Seite fürs Handy wählt im Tauchgang nach dem Handy: hell das gelbe, dunkel das Petrol. Der Schalter in der Kopfzeile zeigt das aktuelle Thema und geht reihum durch alle fünf.
 
-Wer es schlichter mag, wählt in den Einstellungen unter **Gestaltung** statt NeonCipher **BlueCollar**: neutrale Flächen, dünne Linien, eine Akzentfarbe, keine Versalien und keine Schrägen, mit den Themen **Dunkel** und **Hell** (Kennungen `bc-night` und `bc-day`). Text hält dort auf jeder Fläche 7:1 Kontrast. Oberfläche, Ansichten der Typen, Terminal und die Seite fürs Handy wechseln gemeinsam. **Farben im Terminal** stellt die Palette des Terminals auf **Farbsicher (Rot-Grün-Schwäche)**: Rot rückt Richtung Orange, Grün Richtung Blaugrün, beide sind verschieden hell und bleiben bei Rot-Grün-Schwäche auseinanderzuhalten. Das gilt in jeder Gestaltung und jedem Thema.
+Wer es schlichter mag, wählt in den Einstellungen unter **Darstellung** → **Gestaltung** statt NeonCipher **BlueCollar**: neutrale Flächen, dünne Linien, eine Akzentfarbe, keine Versalien und keine Schrägen, mit den Themen **Dunkel** und **Hell** (Kennungen `bc-night` und `bc-day`). Text hält dort auf jeder Fläche 7:1 Kontrast. Oberfläche, Ansichten der Typen, Terminal und die Seite fürs Handy wechseln gemeinsam. **Farben im Terminal** stellt die Palette des Terminals auf **Farbsicher (Rot-Grün-Schwäche)**: Rot rückt Richtung Orange, Grün Richtung Blaugrün, beide sind verschieden hell und bleiben bei Rot-Grün-Schwäche auseinanderzuhalten. Das gilt in jeder Gestaltung und jedem Thema.
 
 ## Eigene Dienste anbinden (Konnektor)
 

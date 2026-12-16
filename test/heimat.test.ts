@@ -243,7 +243,7 @@ test('Kern: Heimat anderswo – kein Öffnen, kein coop, keine Seite, nichts im 
   const server = await srv.serverStarten(deck)
   try {
     const holen = (pfad: string, methode = 'GET', body?: string) => new Promise<number>((ja) => {
-      const req = http.request({ host: '127.0.0.1', port: deck.port, path: pfad, method: methode, headers: { 'x-coop-token': deck.token } }, (res) => { res.resume(); ja(res.statusCode ?? 0) })
+      const req = http.request({ host: '127.0.0.1', port: deck.port, path: pfad, method: methode, headers: { 'x-coop-token': deck.seitenToken } }, (res) => { res.resume(); ja(res.statusCode ?? 0) })
       req.end(body)
     })
     assert.equal(await holen(`/api/p/${p.id}/a/roadmap`), 409)

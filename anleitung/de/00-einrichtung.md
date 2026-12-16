@@ -81,7 +81,7 @@ Richte den Dienst aus einem Terminal ein, in dem `tmux` und deine CLIs gefunden 
 
 ### Projektordner und Namen
 
-Unter **{{ui.einstellungen}}** trägst du die Ordner ein, in denen deine Projekte liegen; das Deck sucht dort nach Verzeichnissen mit Code oder Anweisungsdatei und kopiert nichts. Ein einzelnes Projekt nimmt **{{ui.verzeichnisHinzufuegen}}** unten links auf. Im selben Dialog stehen dein Name, wie die Agenten dich nennen, und der Name dieses Rechners, wie andere Rechner ihn zeigen.
+Unter **{{ui.einstellungen}}** → **{{ui.einst.b.ordner}}** trägst du die Ordner ein, in denen deine Projekte liegen; das Deck sucht dort nach Verzeichnissen mit Code oder Anweisungsdatei und kopiert nichts. Ein einzelnes Projekt nimmt **{{ui.verzeichnisHinzufuegen}}** unten links auf. Im selben Dialog stehen dein Name, wie die Agenten dich nennen, und der Name dieses Rechners, wie andere Rechner ihn zeigen.
 
 Achte auf **{{ui.einst.frei}}**: In der Vorgabe ist das eingeschaltet, Sessions fragen dann nicht vor jedem Schritt. Wenn du die Rückfragen der CLI behalten willst, schalte es aus; je Start lässt es sich auch im Dialog **{{ui.neueSitzung}}** abwählen.
 
@@ -91,19 +91,19 @@ Jeder Teil steht für sich; du kannst ihn auch später dazunehmen.
 
 | Teil | Was es braucht | Wo es steht |
 |---|---|---|
-| **{{ui.diktat}}** | `whisper-cli` und `ffmpeg` im Suchpfad, ein Whisper-Modell (`ggml-….bin`), den Pfad unter **{{ui.einst.voice}}**. Beim ersten Diktat fragt das System nach dem Mikrofon. | [Diktat und Vorlesen](08-diktat-und-vorlesen.md) |
+| **{{ui.diktat}}** | `whisper-cli` und `ffmpeg` im Suchpfad, ein Whisper-Modell (`ggml-….bin`), den Pfad unter **{{ui.einst.b.stimme}}**. Beim ersten Diktat fragt das System nach dem Mikrofon. | [Diktat und Vorlesen](08-diktat-und-vorlesen.md) |
 | Vorlesen | `say` (macOS, ist dabei) oder `espeak-ng` (Linux); wahlweise eine Piper-Stimme. **{{ui.einst.sprechProbe}}** spielt einen Satz. | [Diktat und Vorlesen](08-diktat-und-vorlesen.md) |
-| **{{ui.einst.telegram}}** | Einen eigenen Bot bei `@BotFather`, dessen Token und deine Chat-Kennung. **{{ui.einst.telegramProbe}}** prüft. | [Meldungen über Telegram](07-telegram.md) |
-| **{{ui.einst.mobil}}** | Einen Weiterleiter mit HTTPS in deinem Netz, etwa `tailscale serve`. Die Adresse fürs Handy holst du mit **{{ui.einst.mobilKopieren}}**. | [Handy und Tablet](06-handy-und-tablet.md) |
+| **{{ui.einst.b.telegram}}** | Einen eigenen Bot bei `@BotFather`, dessen Token und deine Chat-Kennung. **{{ui.einst.telegramProbe}}** prüft. | [Meldungen über Telegram](07-telegram.md) |
+| **{{ui.einst.b.handy}}** | Einen Weiterleiter mit HTTPS in deinem Netz, etwa `tailscale serve`. Die Adresse fürs Handy holst du mit **{{ui.einst.mobilKopieren}}**. | [Handy und Tablet](06-handy-und-tablet.md) |
 | Designsysteme | Einen Sammelordner, in dem je System ein Ordner mit `tokens.json` liegt. | [Artefakte](03-artefakte.md) |
-| **{{ui.einst.helfer}}** | Ein Modell mit OpenAI-kompatibler Adresse, am besten lokal. | [Sessions](02-sessions.md) |
+| **{{ui.einst.b.helfer}}** | Ein Modell mit OpenAI-kompatibler Adresse, am besten lokal. | [Sessions](02-sessions.md) |
 
 ## Ein zweiter Rechner
 
 Auf dem anderen Rechner kommt das Deck genauso hin: dieselben Schritte dort, von Hand oder mit einer CLI dort. Damit das Deck hier ihn erreicht, braucht es:
 
 1. **SSH ohne Passwortfrage.** Ein Schlüssel, eingerichtet etwa mit `ssh-copy-id`; dabei tippst du das Passwort des anderen Rechners ein letztes Mal. Den Hostschlüssel bestätigst du einmal mit `ssh <ziel>`. Auf einem Mac schaltest du dafür unter Systemeinstellungen → Allgemein → Teilen „Entfernte Anmeldung“ ein.
-2. **Den Rechner im Deck eintragen:** unter **{{ui.einstellungen}}** → **{{einst.rechner}}** das SSH-Ziel und **{{einst.rechner.hinzufuegen}}**, oder `coop rechner neu <ziel>`. Das Deck testet sofort und sagt, was fehlt.
+2. **Den Rechner im Deck eintragen:** unter **{{ui.einstellungen}}** → **{{ui.einst.b.rechner}}** das SSH-Ziel und **{{einst.rechner.hinzufuegen}}**, oder `coop rechner neu <ziel>`. Das Deck testet sofort und sagt, was fehlt.
 3. **Wenn du auch dort sitzt:** den Rechner hier im Deck dort genauso eintragen. Verbunden wird immer von dem Deck aus, an dem du sitzt.
 4. **Heimat je Projekt.** Liegt ein Projekt auf beiden Rechnern, legst du fest, welcher es führt: Rechtsklick in der Leiste → **{{ui.pm.heimat}}**. Wirksam wird das erst, wenn an beiden Rechnern jemand im Fenster zugestimmt hat (**{{ui.heimat.ja}}** im Eingang dort). Das kann keine Session für dich erledigen.
 

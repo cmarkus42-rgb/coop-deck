@@ -22,7 +22,7 @@ The deck keeps these things as **artifacts**: readable files in the project unde
 
 | Inbox across projects | Page for the phone |
 |---|---|
-| ![Inbox with a request to the phone, a note and two questions](docs/bilder/en/eingang.png) | ![The inbox on the phone: a note and questions with options](docs/bilder/en/handy.png) |
+| ![Inbox with a request to the phone, a note and two questions](docs/bilder/en/eingang.png) | ![The inbox on the phone: a question with options, a field for your own text and a dictate button](docs/bilder/en/handy.png) |
 
 | Questionnaire | Review |
 |---|---|
@@ -37,7 +37,7 @@ The screenshots show a demo project, with a plain terminal standing in for a CLI
 - **Roadmap with sessions**: every item has an ID that never changes, acceptance criteria and a status. A session can be started on an item and gets that item in its briefing.
 - **Feedback** with numbered marks on any view, sent to a session as readable text; a history per artifact with before and after.
 - **Inbox** across all projects: sessions that are done or need approval, open questions, notes.
-- **From the phone**: a session asks for photos or a spoken note with `coop anfordern`; you deliver from a page on your phone and the session gets the file paths, with speech transcribed locally. The same page shows the inbox and lets you answer a question by picking an option. Off by default.
+- **From the phone**: a session asks for photos or a spoken note with `coop anfordern`; you deliver from a page on your phone and the session gets the file paths, with speech transcribed locally. The same page shows the inbox: answer a question by tapping an option, with text of your own or dictated, read the artifacts of a project, or follow a running session. Off by default.
 - **Reports where you are**: with `coop melden` a session that has waited for a build or a test run tells you through a Telegram bot you set up, or as a notification on the computer.
 - **Voice**: dictation with local speech recognition, reading notes aloud with the system voice or a Piper voice of your own, an optional Bluetooth remote.
 - **Several computers**: take another Mac or Linux machine in over SSH and work on its projects and sessions from here. Each project has one home computer, agreed in the window on both sides, so two machines never write the same files; move the home when you travel, and work offline at home.
@@ -65,7 +65,7 @@ The deck is a new code base, not a fork. It takes the tmux control-mode parser a
 
 ## Status
 
-Version 0.0.6, built and used daily by one person. It works for that person's projects; expect rough edges elsewhere.
+Version 0.0.7, built and used daily by one person. It works for that person's projects; expect rough edges elsewhere.
 
 - Developed on macOS. On Linux the core tests run in CI, but the window itself has not been tried by hand there yet. Windows only through WSL.
 - If the project lives in a synced folder (iCloud, Dropbox, OneDrive), put the output elsewhere: one build writes well over a thousand files at once. `COOP_DECK_RELEASE=<folder> npm run app` sets it for one run; to keep it, write the folder into the first line of a file `release.lokal` in the project, which stays out of the repository.
@@ -115,6 +115,8 @@ npm run dmg        # disk image
 ```
 
 The app is not signed with a developer ID. On another Mac, open it the first time with right-click → Open.
+
+Ad hoc signed, every rebuild is a new program to macOS, and it forgets the app's permissions (Local Network, Microphone, Notifications). With a self-signed code signing identity of your own (`COOP_DECK_SIGNATUR=<name>` or the first line of `signatur.lokal`) they survive rebuilds; see the guide, chapter “First steps”.
 
 On first start the deck knows no project. Add a single directory, or list the folders that contain your projects in the settings. The deck opens projects in place and copies nothing.
 

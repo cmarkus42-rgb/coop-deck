@@ -85,6 +85,7 @@ function neuesProjekt(name: string): string {
 test('Heikle Einstellung im abgetrennten Kern: Session-Token kann nicht bestätigen, Fernverbindung kann nicht bestätigen und sieht die Frage nicht, die Oberfläche kann', async () => {
   const projekt = neuesProjekt('p-kanal')
   const { deck, kanal, fernSchluessel, verbindung, ende } = await kernAufbauen()
+  assert.ok(deck.projekte.hinzufuegen(projekt)) // wie der Mensch im Fenster (R-97)
   const ui = verbindung(kanal.schluessel)
   const fern = verbindung(fernSchluessel)
   try {
@@ -162,6 +163,7 @@ test('Freigabe mit den echten Methoden des Kerns: keine Methode zum Lesen oder S
 test('Einstellungen der Oberfläche über den Kanal: Thema setzen meldet hell an die Hülle, Rechnername kommt als Ereignis, Session setzt rechner.name', async () => {
   const projekt = neuesProjekt('p-thema')
   const deck = new deckMod.Deck()
+  assert.ok(deck.projekte.hinzufuegen(projekt)) // wie der Mensch im Fenster (R-97)
   const server = await srv.serverStarten(deck)
   const hell: boolean[] = []
   let kern: ReturnType<Ob['kernMethoden']> | null = null

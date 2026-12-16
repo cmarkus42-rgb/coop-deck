@@ -117,14 +117,19 @@ test('Von A aus Projekte und eine Session auf B bedienen, ohne Kopie, mit Frage,
     // Neue Projekte zeigt die Leiste sofort: die Oberfläche von A erfährt es von hier und von B (Ereignis `projekte`).
     const neueProjekte = () => ereignisse.filter((e) => e[0] === 'projekte').length
     await bis(() => neueProjekte() >= 2, 10000, 'Ereignis „projekte“ von hier und von B')
-    // Ebenso, wenn `coop` aus einem Ordner aufgerufen wird, den B noch nicht kennt (Session oder Terminal dort).
+    // R-97: `coop` aus einem Ordner, den B nicht kennt, nimmt ihn nicht auf; erst das ausdrückliche Hinzufügen (wie im Fenster) tut es.
     const vorNeu = neueProjekte()
     const NEU_DORT = path.join(DORT, 'per-coop')
     fs.mkdirSync(path.join(NEU_DORT, '.coop'), { recursive: true })
     const vbNeu = json<{ port: number; token: string }>(path.join(DORT_ZUSTAND, 'verbindung.json'))
-    const per = await (await fetch(`http://127.0.0.1:${vbNeu.port}/api/cli`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-coop-token': vbNeu.token }, body: JSON.stringify({ argv: ['artefakt'], projektPfad: NEU_DORT }) })).json() as { code: number }
-    assert.equal(per.code, 0)
-    await bis(() => neueProjekte() > vorNeu, 10000, 'Ereignis „projekte“ nach coop auf B')
+    const per = await (await fetch(`http://127.0.0.1:${vbNeu.port}/api/cli`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-coop-token': vbNeu.token }, body: JSON.stringify({ argv: ['artefakt'], projektPfad: NEU_DORT }) })).json() as { code: number; aus: string }
+    assert.equal(per.code, 1)
+    assert.match(per.aus, /Verzeichnis hinzufügen/)
+    await warte(500)
+    assert.equal(neueProjekte(), vorNeu, 'coop nimmt den unbekannten Ordner nicht auf und meldet kein neues Projekt')
+    const vorHinzu = neueProjekte()
+    await b.ruf('projektHinzufuegen', NEU_DORT)
+    await bis(() => neueProjekte() > vorHinzu, 10000, 'Ereignis „projekte“ nach dem Hinzufügen auf B')
     const nochmal = neueProjekte()
     await b.ruf('projektHinzufuegen', NEU_DORT)
     await warte(500)

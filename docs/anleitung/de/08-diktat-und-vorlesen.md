@@ -6,10 +6,15 @@ Beides läuft lokal: Kein Ton verlässt den Rechner.
 
 ## Diktat
 
-Voraussetzung sind `whisper-cli` und `ffmpeg` im Suchpfad und ein Whisper-Modell (eine Datei `ggml-….bin`). Den Pfad zum Modell trägst du unter **Einstellungen**, Abschnitt **Sprache und Fernbedienung**, ein.
+Voraussetzung sind `whisper-cli` und `ffmpeg` im Suchpfad und ein Whisper-Modell (eine Datei `ggml-….bin`). Den Pfad zum Modell trägst du unter **Einstellungen**, Bereich **Stimme**, ein.
 
 - **Diktat** in der Kopfzeile oder ⌘⇧D startet und beendet die Aufnahme.
 - Der Text geht in das Textfeld, in dem der Cursor steht, sonst in die aktive Session. Der Knopf nennt das Ziel.
+- Das gilt auch für Felder in einem Artefakt oder einer Webseite rechts, etwa eine Antwort im Fragebogen: Klick hinein, dann diktieren. Der Knopf nennt dann „das Feld in …“ mit dem Titel des Reiters, und der Text steht an der Cursorstelle, als hättest du ihn getippt. ⌘⇧D und ⌘⇧H wirken auch, während der Cursor dort steht.
+- Ein Feld zählt nur, wenn du es selbst gewählt hast: per Klick auf das Feld oder seine Beschriftung, oder mit Tab. Ein Klick anderswo in der Seite genügt nicht, und ein Feld, das nicht zu sehen ist, zählt nie. Setzt eine Seite den Cursor von sich aus in ein Feld, auch nach deinem Klick auf einen ihrer Knöpfe, geht das Diktat weiter an die Session. Kennwort- und Zahlenfelder bekommen nie ein Diktat.
+- Die Zwischenablage fügt das Deck nicht von selbst in eine Seite ein, auch nicht mit dem Sprachbefehl. Dort fügst du mit ⌘V ein.
+- Steht der Cursor nicht mehr im Feld, wenn der Text fertig ist, geht er nicht in die Session, sondern erscheint als Meldung.
+- Im gelösten Artefaktfenster nimmt das Hauptfenster auf, der Text geht in das Feld drüben. Es gilt das Fenster, das zuletzt vorn war: ⌘⇧D im Artefaktfenster diktiert in sein Feld, ein Klick auf **Diktat** im Hauptfenster in dessen Ziel.
 - Beim ersten Mal fragt das System nach der Freigabe für das Mikrofon.
 
 ## Zuhören
@@ -20,7 +25,7 @@ Voraussetzung sind `whisper-cli` und `ffmpeg` im Suchpfad und ein Whisper-Modell
 - Ausschalten: noch einmal klicken, ⌘⇧H, ⌘⇧D oder „Mikrofon aus“ sagen.
 - Wartet die Session auf eine Freigabe, tippt das Zuhören nichts hinein, auch kein „senden“. Der Satz erscheint als Meldung. Bewusst freigeben kannst du mit „Deck, senden“ oder der Tastatur. Das gilt, sobald die CLI ihre Frage gemeldet hat, meist im selben Augenblick. Mit pi und in Terminals ohne CLI gibt es diese Sperre nicht.
 - Liest das Deck gerade vor, zählt nur ein Wort, das es beendet, etwa „stopp“ oder „reicht“. Über Lautsprecher hört das Mikrofon die Stimme mit; mit Kopfhörer klappt das Unterbrechen besser.
-- Unter **Sprache und Fernbedienung** kannst du einstellen, dass jeder Satz sofort abgeschickt wird.
+- Unter **Stimme** kannst du einstellen, dass jeder Satz sofort abgeschickt wird.
 
 ## Eine Session anheften
 
@@ -43,11 +48,11 @@ Kurzbefehle gelten beim Diktat und beim Zuhören, wenn du sie allein sprichst. M
 | „Session anheften“, „Session lösen“ | Ziel festhalten oder freigeben |
 | „Mikrofon aus“ | Zuhören beenden |
 
-Mit „Deck, …“ am Anfang gehen alle diese Befehle ebenfalls, dazu „Deck, Session …“ und „Deck, Projekt …“ mit einem Namen und „Deck, Eingang öffnen“. Wer nur diese Form will, schaltet die Kurzbefehle unter **Sprache und Fernbedienung** aus. Die englischen Wörter („send“, „clear“, „new line“ …) gelten daneben.
+Mit „Deck, …“ am Anfang gehen alle diese Befehle ebenfalls, dazu „Deck, Session …“ und „Deck, Projekt …“ mit einem Namen und „Deck, Eingang öffnen“. Wer nur diese Form will, schaltet die Kurzbefehle unter **Stimme** aus. Die englischen Wörter („send“, „clear“, „new line“ …) gelten daneben.
 
 ## Vorlesen
 
-Unter **Sprache und Fernbedienung** schaltest du das Vorlesen ein und aus; der Haken wirkt sofort, eine laufende Ansage bricht beim Ausschalten ab. Vorgelesen werden Hinweise und Fragen der Session, die du gerade vor dir hast, alles, was eine Session mit `coop melden` meldet, und was sie mit `coop sagen` sagt (siehe unten).
+Unter **Stimme** schaltest du das Vorlesen ein und aus; der Haken wirkt sofort, eine laufende Ansage bricht beim Ausschalten ab. Vorgelesen werden Hinweise und Fragen der Session, die du gerade vor dir hast, alles, was eine Session mit `coop melden` meldet, und was sie mit `coop sagen` sagt (siehe unten).
 
 - Ohne weitere Angabe spricht die Stimme des Systems (`say` unter macOS, `espeak-ng` unter Linux).
 - Für eine Piper-Stimme trägst du den Pfad einer `.onnx`-Datei ein. Liegt neben dem Modell eine Aussprachetabelle, wird sie benutzt.
@@ -65,4 +70,4 @@ Mit Zuhören und Vorlesen arbeitest du auch ohne Blick auf den Bildschirm: Du sp
 
 ## Fernbedienung
 
-Eine Bluetooth-Fernbedienung kann Diktat, Zuhören, Senden, Anheften und das Blättern durch Sessions und Reiter auslösen. Dafür trägst du unter **Sprache und Fernbedienung** ein Programm ein, das die Tasten meldet, und belegst die Tasten.
+Eine Bluetooth-Fernbedienung kann Diktat, Zuhören, Senden, Anheften und das Blättern durch Sessions und Reiter auslösen. Dafür trägst du unter **Stimme** ein Programm ein, das die Tasten meldet, und belegst die Tasten.

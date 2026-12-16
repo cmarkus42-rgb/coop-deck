@@ -48,6 +48,8 @@ test('Designsystem: Sammelordner, Zuordnung zu mehreren Projekten, Briefing und 
   fs.mkdirSync(a)
   fs.mkdirSync(b)
   const deck = new deckMod.Deck()
+  assert.ok(deck.projekte.hinzufuegen(a)) // wie der Mensch im Fenster (R-97)
+  assert.ok(deck.projekte.hinzufuegen(b))
   try {
     // Ohne Sammelordner gibt es keine Systeme, und das sagt der Befehl.
     assert.match((await deck.befehl(['design', 'liste'], { projektPfad: a })).aus, /Kein Sammelordner/)
@@ -103,13 +105,14 @@ test('Designsystem: Seite mit Daten des Systems, Vorschauen und Schriften abgesc
   const projekt = path.join(tmp, 'projekt-c')
   fs.mkdirSync(projekt)
   const deck = new deckMod.Deck()
+  assert.ok(deck.projekte.hinzufuegen(projekt)) // wie der Mensch im Fenster (R-97)
   const server = await srv.serverStarten(deck)
   try {
     deck.designOrdnerSetzen([sammel])
     await deck.befehl(['artefakt', 'neu', 'designsystem', 'Leuchtwerk'], { projektPfad: projekt })
     const pid = deck.projekte.liste().find((x) => x.pfad === projekt)!.id
-    const kopf = { 'x-coop-token': deck.token }
-    const seite = await fetch(`${deck.basis()}/p/${pid}/a/leuchtwerk/?t=${deck.token}`)
+    const kopf = { 'x-coop-token': deck.seitenToken }
+    const seite = await fetch(`${deck.basis()}/p/${pid}/a/leuchtwerk/?t=${deck.seitenToken}`)
     assert.equal(seite.status, 200)
     assert.match(await seite.text(), /\/typ\/designsystem\/designsystem\.js/)
     const api = await (await fetch(`${deck.basis()}/api/p/${pid}/a/leuchtwerk`, { headers: kopf })).json() as { fehler: string[]; design: { name: string; tokens: { name: string }; readme: string; basis: string; bausteine: { name: string; vorschau: string; text: string }[] } }
@@ -121,7 +124,7 @@ test('Designsystem: Seite mit Daten des Systems, Vorschauen und Schriften abgesc
     // Vorschau: eigene Kennung je System, abgeschottet, ohne Token in der Adresse.
     const v = api.design.bausteine[0].vorschau
     assert.match(new URL(v).pathname, /^\/u\/[a-f0-9]{32}\/d\/leuchtwerk\/components\/Button\/preview\.html$/)
-    assert.ok(!v.includes(deck.token))
+    assert.ok(!v.includes(deck.token) && !v.includes(deck.seitenToken))
     const vr = await fetch(v)
     assert.equal(vr.status, 200)
     assert.match(vr.headers.get('content-security-policy') ?? '', /^sandbox allow-scripts;.*connect-src 'none'/)
@@ -138,7 +141,7 @@ test('Designsystem: Seite mit Daten des Systems, Vorschauen und Schriften abgesc
     // Lösen aus der Seite: die Seite nennt nur Art und Artefakt.
     const aktionen: { art: string; artefakt?: string }[] = []
     deck.on('aktion', (_p: string, x: { art: string; artefakt?: string }) => aktionen.push(x))
-    const r = await fetch(`${deck.basis()}/api/p/${pid}/aktion`, { method: 'POST', headers: { cookie: `coop_t=${deck.token}` }, body: JSON.stringify({ art: 'design-loesen', artefakt: 'leuchtwerk' }) })
+    const r = await fetch(`${deck.basis()}/api/p/${pid}/aktion`, { method: 'POST', headers: { cookie: `coop_t=${deck.seitenToken}` }, body: JSON.stringify({ art: 'design-loesen', artefakt: 'leuchtwerk' }) })
     assert.equal(r.status, 200)
     assert.deepEqual(aktionen, [{ art: 'design-geloest', artefakt: 'leuchtwerk' }])
     assert.ok(!fs.existsSync(path.join(projekt, '.coop/artefakte/leuchtwerk')))

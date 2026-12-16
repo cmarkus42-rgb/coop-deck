@@ -5,7 +5,10 @@
  * Zustandsordner (Rechte 0600) mit PID, Port, Fassung und dem Schlüssel der Oberfläche. Die Datei ist
  * getrennt von `verbindung.json`, die jede Session für `coop` liest: Sessions bekommen den Schlüssel weder
  * in ihre Umgebung noch in eine Datei, die sie brauchen. Eine Session mit den Shell-Rechten des Menschen
- * kann die Datei trotzdem lesen; das ist bekannt und Teil von R-53 (Sessions von der Schnittstelle trennen).
+ * kann die Datei trotzdem lesen und sich damit als Oberfläche ausgeben (heikle Einstellungen bestätigen, in Sessions
+ * tippen, über den Schlüssel der Seiten Projektdateien schreiben). Ohne Sandbox ist das nicht zu verhindern: dieselbe
+ * Session ändert jede Datei des Menschen auch direkt. R-53 trennt nur, was über den Server geht: das Token aus
+ * `verbindung.json` öffnet allein `/api/cli`, die Wege der Seiten verlangen den Schlüssel der Seiten (`server.ts`).
  *
  * Gilt die Datei? Nur wenn die Besitzsperre von einem lebenden Kern mit derselben PID gehalten wird.
  * Sonst ist sie ein Rest eines abgestürzten Kerns.
@@ -15,6 +18,7 @@ import path from 'path'
 import { spawn } from 'child_process'
 import { APP_ROOT, HOME, ensureDir, readJson, writeFileAtomic } from './basis'
 import { KERN_BESETZT, KERN_KENNUNG, SPERRE, sperreHalter } from './sperre'
+import type { Signatur } from './signatur'
 
 export const ZUGANG = path.join(HOME, 'oberflaeche-zugang.json')
 export const KERN_LOG = path.join(HOME, 'kern.log')
@@ -31,6 +35,11 @@ export interface KernZugang {
   protokoll?: number
   /** Ordner des Decks, aus dem dieser Kern stammt: ein anderer Rechner nennt ihn bei abweichender Fassung (R-61). */
   ort?: string
+  /**
+   * Wie die App des Kerns signiert ist (R-95); fehlt bei einem Kern davor. `coop rechner test` liest es auf der
+   * Gegenseite aus dieser Datei und nimmt dort nur bekannte Werte an.
+   */
+  signatur?: Signatur
 }
 
 export function zugangSchreiben(z: KernZugang): void {

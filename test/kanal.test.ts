@@ -129,6 +129,7 @@ test('Zugang (V10): nur mit dem Schlüssel der Oberfläche und nur ohne Herkunft
     const proto = (x: string) => ({ 'sec-websocket-protocol': `coop-deck, s.${x}` })
     // Der Schlüssel ist ein anderer als das Token, das Sessions kennen, und steht nirgends, wo eine Session oder Seite liest.
     assert.notEqual(s, deck.token)
+    assert.notEqual(s, deck.seitenToken)
     assert.ok(!fs.readFileSync(path.join(process.env.COOP_DECK_HOME!, 'verbindung.json'), 'utf-8').includes(s))
     assert.equal(await handschlag(deck.port, proto(s), '/kern'), 101)
     assert.equal(await handschlag(deck.port, { ...proto(s), origin: 'file://' }), 101)
@@ -139,6 +140,8 @@ test('Zugang (V10): nur mit dem Schlüssel der Oberfläche und nur ohne Herkunft
     // Das Token aus verbindung.json (Sessions, `coop`) und das Cookie der Typseiten öffnen den Kanal nicht.
     assert.equal(await handschlag(deck.port, proto(deck.token)), 403)
     assert.equal(await handschlag(deck.port, { ...proto(''), cookie: `coop_t=${deck.token}`, 'x-coop-token': deck.token }), 403)
+    assert.equal(await handschlag(deck.port, proto(deck.seitenToken)), 403)
+    assert.equal(await handschlag(deck.port, { ...proto(''), cookie: `coop_t=${deck.seitenToken}`, 'x-coop-token': deck.seitenToken }), 403)
     // Fremder Inhalt läuft abgeschottet mit Herkunft „null“; Typseiten und Dienste haben http://127.0.0.1:…; beide abgewiesen, selbst mit Schlüssel.
     for (const origin of ['null', deck.basis(), 'http://127.0.0.1:1234', 'https://example.com', 'file://x']) {
       assert.equal(await handschlag(deck.port, { ...proto(s), origin }), 403, origin)
@@ -149,7 +152,7 @@ test('Zugang (V10): nur mit dem Schlüssel der Oberfläche und nur ohne Herkunft
     fs.writeFileSync(path.join(projekt, 'seite.html'), '<script>new WebSocket("ws://127.0.0.1/kern")</script>')
     deck.projekte.hinzufuegen(projekt)
     const pid = deck.projekte.liste().find((p) => p.pfad === projekt)!.id
-    const seite = await fetch(`${deck.basis()}/p/${pid}/f/seite.html`, { headers: { 'x-coop-token': deck.token } })
+    const seite = await fetch(`${deck.basis()}/p/${pid}/f/seite.html`, { headers: { 'x-coop-token': deck.seitenToken } })
     assert.match(seite.headers.get('content-security-policy') ?? '', /^sandbox allow-scripts;.*connect-src 'none'/)
     // Mit Schlüssel aus dem Fenster: Aufruf und Antwort, Unbekanntes mit Fehler, Ererbtes ist keine Methode.
     const k = new kv.KernVerbindung(async () => ({ adresse: `ws://127.0.0.1:${deck.port}/kern`, schluessel: s }))

@@ -139,6 +139,7 @@ test('Deck: Befehle der Kommandozeile legen Artefakte, Punkte, Fragen und Hinwei
   fs.mkdirSync(projekt)
   fs.writeFileSync(path.join(projekt, 'PROJEKT.md'), '# P3\n\n## Vorgaben\n\n- V1 nichts kopieren\n')
   const deck = new deckMod.Deck()
+  assert.ok(deck.projekte.hinzufuegen(projekt)) // wie der Mensch im Fenster (R-97)
   const k = { projektPfad: projekt }
   const zeigen: unknown[] = []
   deck.on('zeigen', (z) => zeigen.push(z))
@@ -187,6 +188,7 @@ test('Sagen: spricht nur mit eingeschaltetem Vorlesen und nur für die Session, 
   const projekt = path.join(tmp, 'p-sagen')
   fs.mkdirSync(projekt)
   const deck = new deckMod.Deck()
+  assert.ok(deck.projekte.hinzufuegen(projekt)) // wie der Mensch im Fenster (R-97)
   const k = { projektPfad: projekt }
   try {
     assert.equal((await deck.befehl(['sagen', ' '], k)).code, 1)
@@ -228,13 +230,14 @@ test('Server: ohne Token kein Zugriff; mit Token Artefaktseite, Daten und Schrei
   fs.mkdirSync(projekt)
   fs.writeFileSync(path.join(projekt, '.env'), 'GEHEIM=1')
   const deck = new deckMod.Deck()
+  assert.ok(deck.projekte.hinzufuegen(projekt)) // wie der Mensch im Fenster (R-97)
   const server = await srv.serverStarten(deck)
   try {
     await deck.befehl(['artefakt', 'neu', 'roadmap', 'Plan'], { projektPfad: projekt })
     const pid = deck.projekte.liste().find((p) => p.pfad === projekt)!.id
-    const kopf = { 'x-coop-token': deck.token }
+    const kopf = { 'x-coop-token': deck.seitenToken }
     assert.equal((await fetch(`${deck.basis()}/p/${pid}/a/plan/`)).status, 403)
-    const seite = await fetch(`${deck.basis()}/p/${pid}/a/plan/?t=${deck.token}`)
+    const seite = await fetch(`${deck.basis()}/p/${pid}/a/plan/?t=${deck.seitenToken}`)
     assert.equal(seite.status, 200)
     assert.match(seite.headers.get('content-security-policy') ?? '', /connect-src 'self'/)
     assert.match(seite.headers.get('set-cookie') ?? '', /coop_t=.*HttpOnly/)
@@ -249,12 +252,12 @@ test('Server: ohne Token kein Zugriff; mit Token Artefaktseite, Daten und Schrei
     assert.equal((await fetch(`${deck.basis()}/p/${pid}/f/..%2F..%2Fetc%2Fpasswd`, { headers: kopf })).status, 404)
     assert.equal((await fetch(`${deck.basis()}/lib/coop.js`)).status, 200)
     assert.equal((await fetch(`${deck.basis()}/lib/fonts/pixelify-sans-latin-400-normal.woff2`)).status, 200)
-    const cli = await (await fetch(`${deck.basis()}/api/cli`, { method: 'POST', headers: kopf, body: JSON.stringify({ argv: ['artefakt', 'liste'], projektPfad: projekt }) })).json() as { aus: string }
+    const cli = await (await fetch(`${deck.basis()}/api/cli`, { method: 'POST', headers: { 'x-coop-token': deck.token }, body: JSON.stringify({ argv: ['artefakt', 'liste'], projektPfad: projekt }) })).json() as { aus: string }
     assert.match(cli.aus, /^plan\troadmap\tPlan/)
 
     // Sicherheit: Eine Seite im Browser hat nur das Cookie. Damit erreicht sie die Kommandozeilen-Schnittstelle nicht,
     // und was sie als Aktion schickt, wird nie wörtlich an eine Session gegeben.
-    const cookie = { cookie: `coop_t=${deck.token}` }
+    const cookie = { cookie: `coop_t=${deck.seitenToken}` }
     assert.equal((await fetch(`${deck.basis()}/api/cli`, { method: 'POST', headers: cookie, body: JSON.stringify({ argv: ['hinweis', 'x'], projektPfad: projekt }) })).status, 403)
     assert.equal((await fetch(`${deck.basis()}/api/p/${pid}/aktion`, { method: 'POST', headers: cookie, body: JSON.stringify({ art: 'auftrag', text: 'rm -rf ~' }) })).status, 400)
     const aktionen: { art: string; text?: string }[] = []
@@ -267,10 +270,10 @@ test('Server: ohne Token kein Zugriff; mit Token Artefaktseite, Daten und Schrei
 
     // Fremder Inhalt aus dem Projekt: abgeschottet, eigene Kennung, nie mit Cookie oder Token.
     await deck.befehl(['artefakt', 'neu', 'frei', 'Frei'], { projektPfad: projekt })
-    const frei = await fetch(`${deck.basis()}/p/${pid}/a/frei/?t=${deck.token}`)
+    const frei = await fetch(`${deck.basis()}/p/${pid}/a/frei/?t=${deck.seitenToken}`)
     assert.equal(frei.status, 200)
     assert.match(new URL(frei.url).pathname, /^\/u\/[a-f0-9]{32}\/p\//)
-    assert.ok(!frei.url.includes(deck.token))
+    assert.ok(!frei.url.includes(deck.token) && !frei.url.includes(deck.seitenToken))
     assert.match(frei.headers.get('content-security-policy') ?? '', /^sandbox allow-scripts;.*connect-src 'none'/)
     assert.equal(deck.artefaktUrl(deck.projekt(pid), deck.projekte.artefakt(deck.projekt(pid), 'frei')!), frei.url)
     assert.equal(deck.mitToken(frei.url), frei.url)
@@ -317,8 +320,11 @@ test('tmux: Session starten, tippen, Ausgabe und Schnappschuss stimmen, Ende wir
 test('MCP: Tools übersetzen in die Argumente des Befehls; Pflichtfelder werden geprüft', async () => {
   const mcp = await import('../src/cli/mcp')
   // Wenige Tools: jedes kostet Platz in jedem Kontext. `coop_sagen` kam als zwanzigstes dazu,
-  // `coop_einstellung` als einundzwanzigstes, ein Tool für alle Einstellungen (R-71).
-  assert.ok(mcp.TOOLS.length <= 21)
+  // `coop_einstellung` als einundzwanzigstes, ein Tool für alle Einstellungen (R-71), `coop_aufraeumen` als
+  // zweiundzwanzigstes, ein Tool für die ganze Hygiene (R-88).
+  assert.ok(mcp.TOOLS.length <= 22)
+  assert.deepEqual(mcp.TOOLS.find((x) => x.name === 'coop_aufraeumen')!.argv({ entfernen: 'alt' }), ['artefakt', 'entfernen', 'alt'])
+  assert.deepEqual(mcp.TOOLS.find((x) => x.name === 'coop_aufraeumen')!.argv({ erledigen: true }), ['aufraeumen', 'erledigen'])
   assert.deepEqual(mcp.TOOLS.find((x) => x.name === 'coop_sagen')!.argv({ text: 'Fertig.' }), ['sagen', 'Fertig.'])
   const rufe: string[][] = []
   const aus = async (argv: string[]) => { rufe.push(argv); return { code: 0, aus: 'gut' } }
@@ -663,6 +669,7 @@ test('Verlauf: Rückmeldungen je Artefakt mit Zustand, und „erledigt“ nimmt 
   const projekt = path.join(tmp, 'p-verlauf')
   fs.mkdirSync(projekt)
   const deck = new deckMod.Deck()
+  assert.ok(deck.projekte.hinzufuegen(projekt)) // wie der Mensch im Fenster (R-97)
   const server = await srv.serverStarten(deck)
   try {
     const k = { projektPfad: projekt }
@@ -681,9 +688,9 @@ test('Verlauf: Rückmeldungen je Artefakt mit Zustand, und „erledigt“ nimmt 
     // Gleiche Größe, gleiche Stelle, aktuelle Adresse des Artefakts statt der gespeicherten.
     assert.equal(auftraege.length, 1)
     assert.deepEqual([auftraege[0].breite, auftraege[0].hoehe, auftraege[0].scrollY], [900, 700, 240])
-    assert.equal(auftraege[0].url, `${deck.basis()}/p/${p.id}/a/plan/?t=${deck.token}`)
+    assert.equal(auftraege[0].url, `${deck.basis()}/p/${p.id}/a/plan/?t=${deck.seitenToken}`)
 
-    const kopf = { 'x-coop-token': deck.token }
+    const kopf = { 'x-coop-token': deck.seitenToken }
     type Posten = { id: string; status: string; notiz: string; bildUrl?: string; nachherUrl?: string; erledigt?: { notiz?: string } }
     const je = await (await fetch(`${deck.basis()}/api/p/${p.id}/rueckmeldungen/plan`, { headers: kopf })).json() as { rueckmeldungen: Posten[] }
     assert.equal(je.rueckmeldungen.length, 1)
@@ -693,7 +700,7 @@ test('Verlauf: Rückmeldungen je Artefakt mit Zustand, und „erledigt“ nimmt 
     assert.equal(await (await fetch(je.rueckmeldungen[0].nachherUrl!)).text(), 'nachher')
     const alle = await (await fetch(`${deck.basis()}/api/p/${p.id}/rueckmeldungen`, { headers: kopf })).json() as { rueckmeldungen: Posten[] }
     assert.deepEqual(alle.rueckmeldungen.map((r) => [r.notiz, r.status]), [['Andere', 'offen'], ['Erste', 'erledigt']])
-    assert.equal((await fetch(`${deck.basis()}/p/${p.id}/verlauf/plan?t=${deck.token}`)).status, 200)
+    assert.equal((await fetch(`${deck.basis()}/p/${p.id}/verlauf/plan?t=${deck.seitenToken}`)).status, 200)
     assert.equal((await fetch(`${deck.basis()}/api/p/${p.id}/rueckmeldungen/gibtsnicht`, { headers: kopf })).status, 404)
 
     // Fremde Adressen ruft das Deck nicht von sich aus auf.
@@ -713,6 +720,7 @@ test('Suche: jedes Wort muss vorkommen, Titel vor Text, eigenes Projekt vor frem
   const a = path.join(tmp, 'suche-a')
   const b = path.join(tmp, 'suche-b')
   fs.mkdirSync(a); fs.mkdirSync(b)
+  assert.ok(deck.projekte.hinzufuegen(a)); assert.ok(deck.projekte.hinzufuegen(b)) // wie der Mensch im Fenster (R-97)
   for (const [dir, titel] of [[a, 'Anmeldung umbauen'], [b, 'Anmeldung prüfen']]) {
     await deck.befehl(['artefakt', 'neu', 'roadmap', 'Plan'], { projektPfad: dir })
     await deck.befehl(['roadmap', 'neu', titel, '--beschreibung', 'Passwort vergessen fehlt'], { projektPfad: dir })
@@ -776,6 +784,7 @@ test('Review und Übergabe: Daten werden geprüft, Befund und Übergabe starten 
   const dir = path.join(tmp, 'p-weitere')
   fs.mkdirSync(dir)
   const deck = new deckMod.Deck()
+  assert.ok(deck.projekte.hinzufuegen(dir)) // wie der Mensch im Fenster (R-97)
   try {
     const k = { projektPfad: dir }
     assert.match((await deck.befehl(['artefakt', 'neu', 'review', 'Prüfung `$(boese)`'], k)).aus, /Schwere: `kritisch`/)
@@ -978,6 +987,7 @@ test('Import: eine fertige HTML-Seite wird freies Artefakt, ohne Verweise ins Ne
   const dir = path.join(tmp, 'p-import')
   fs.mkdirSync(dir)
   const deck = new deckMod.Deck()
+  assert.ok(deck.projekte.hinzufuegen(dir)) // wie der Mensch im Fenster (R-97)
   try {
     const seite = path.join(tmp, 'seite-import.html')
     fs.writeFileSync(seite, `<!doctype html><title>Plan</title>
@@ -1056,6 +1066,7 @@ test('Sprache der Oberfläche: Englisch gilt für Briefing, Befehl, Rückmeldung
   const dir = path.join(tmp, 'projekt-en')
   fs.mkdirSync(dir)
   fs.writeFileSync(path.join(dir, 'package.json'), '{}')
+  assert.ok(deck.projekte.hinzufuegen(dir)) // wie der Mensch im Fenster (R-97)
   try {
     assert.equal(texte.sprache(), 'de')
     assert.equal(deck.spracheSetzen('fr'), 'de')
@@ -1239,8 +1250,8 @@ test('Anleitung: beide Sprachen decken dasselbe ab, nennen Knöpfe beim Namen un
   }
   // Was neu in die Oberfläche kommt, muss in die Anleitung: Werkzeuge, Arten von Posten im Eingang,
   // Abschnitte der Einstellungen, die Knöpfe der Kopfzeile, jeder Typ und die Befehlsliste.
-  const pflicht = Object.keys(ui.de).filter((k) => /^ui\.(werkzeug\.[a-z]+|eingang\.art\.[a-z]+|sicht\.[a-z]+)$/.test(k))
-  pflicht.push('ui.eingang', 'ui.diktat', 'ui.suchen', 'ui.hilfe', 'ui.einstellungen', 'ui.verlauf', 'ui.einst.voice', 'ui.einst.mobil', 'ui.einst.telegram', 'befehle')
+  const pflicht = Object.keys(ui.de).filter((k) => /^ui\.(werkzeug\.[a-z]+|eingang\.art\.[a-z]+|sicht\.[a-z]+|einst\.b\.[a-z]+)$/.test(k))
+  pflicht.push('ui.eingang', 'ui.diktat', 'ui.suchen', 'ui.hilfe', 'ui.einstellungen', 'ui.verlauf', 'befehle')
   const typen = fs.readdirSync(path.join(__dirname, '..', 'typen')).filter((d) => fs.existsSync(path.join(__dirname, '..', 'typen', d, 'typ.json')))
   for (const k of [...pflicht, ...typen.map((d) => `typ.${d}`)]) assert.ok(genannt.has(k), `Die Anleitung nennt ${k} nicht`)
   // Die Fassung für GitHub ist aus den Quellen erzeugt und auf dem Stand (`npm run anleitung`).

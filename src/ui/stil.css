@@ -290,6 +290,43 @@ button.heimat:hover { color: var(--ink); }
 .dialog .fehler { color: var(--danger-ink); font-weight: 600; user-select: text; }
 .dialog .fehler::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: var(--space-2); background: var(--danger-ink); }
 .dialog .leise { font-family: var(--font-text); }
+
+/* --- Einstellungen (R-87): Bereiche links nach NeonCipher Navigation, der gewählte rechts; feste Höhe, damit nichts springt. */
+.dialog.einst { width: min(940px, 94vw); height: min(720px, 86vh); max-height: none; }
+.einst-koerper { flex: 1; min-height: 0; display: grid; grid-template-columns: 220px minmax(0, 1fr); }
+.einst-nav { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) var(--space-3) var(--space-3) var(--space-6); overflow-y: auto; border-right: var(--stroke-md) solid var(--line); }
+.einst-nav-gruppe { margin: var(--space-4) 0 var(--space-1); padding: 0 var(--space-3); color: var(--ink-muted); font-family: var(--font-mono); font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
+.einst-nav-gruppe:first-child { margin-top: 0; }
+.einst-nav-punkt {
+  display: flex; align-items: center; gap: var(--space-3); box-sizing: border-box; width: 100%; flex: none;
+  min-height: calc(var(--control-md) + var(--space-1)); padding: 0 var(--space-3) 0 var(--space-4);
+  border: 0; background: none; color: var(--ink); font-family: var(--font-text); font-size: 15px; line-height: 22px; font-weight: 500; text-align: left; cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.einst-nav-punkt .name { flex: 1; white-space: nowrap; }
+.einst-nav-punkt:hover { background: var(--surface-overlay); box-shadow: inset var(--stroke-xl) 0 0 var(--edge-hi); }
+.einst-nav-punkt:focus-visible { outline: var(--stroke-md) solid var(--focus); outline-offset: -2px; }
+.einst-nav-punkt[aria-current] { background: linear-gradient(90deg, var(--cyan-wash), var(--surface-overlay)); box-shadow: inset var(--stroke-xl) 0 0 var(--cyan), 0 2px 0 var(--edge-lo); font-weight: 700; }
+:is([data-theme='day'], [data-theme='scuba-day']) .einst-nav-punkt:hover { box-shadow: inset var(--stroke-xl) 0 0 var(--ink); }
+:is([data-theme='day'], [data-theme='scuba-day']) .einst-nav-punkt[aria-current] { background: var(--wahl-voll); color: var(--auf-wahl-voll); box-shadow: inset var(--stroke-xl) 0 0 var(--ink), 3px 3px 0 var(--ink); }
+html[data-theme^='bc-'] .einst-nav-punkt:hover { box-shadow: none; }
+html[data-theme^='bc-'] .einst-nav-punkt[aria-current] { background: var(--cyan-wash); color: var(--ink); box-shadow: inset var(--stroke-xl) 0 0 var(--cyan); }
+/* Nicht übernommen: ein Quadrat in Warnfarbe vor der Lampe. */
+.einst-nav-punkt .offen-marke { flex: none; width: 8px; height: 8px; background: var(--warning); }
+.dialog.einst .rumpf { min-height: 0; padding-top: var(--space-1); }
+.dialog.einst .rumpf h3 { margin: var(--space-3) 0 0; }
+.dialog.einst .rumpf h3:first-child { margin-top: 0; }
+.dialog.einst footer { align-items: center; margin: 0 var(--stroke-md); border-top: var(--stroke-md) solid var(--line); padding-top: var(--space-3); }
+.dialog.einst footer .knopf { flex: none; }
+.einst-stand { margin-right: auto; font-family: var(--font-mono); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: var(--warning-ink); }
+.einst-fehler { margin-right: auto; font-size: 13px; color: var(--danger-ink); }
+/* Schmales Fenster: die Bereiche als waagerechte Leiste über dem Inhalt, ohne Gruppen. */
+@media (max-width: 840px) {
+  .einst-koerper { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .einst-nav { flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 0 var(--space-6) var(--space-2); border-right: 0; border-bottom: var(--stroke-md) solid var(--line); }
+  .einst-nav-gruppe { display: none; }
+  .einst-nav-punkt { width: auto; }
+}
 /* Verwaltung der Dienste (R-80): Zeilen nach NeonCipher List (Platte, Balken links, ≥ 56 px), Zustand als Lampe mit Wort (StatusTag). */
 .dienstliste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .dienstliste .eintrag { display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); background: var(--surface-raised); box-shadow: inset var(--stroke-xl) 0 0 var(--line-strong); cursor: pointer; }

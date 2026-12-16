@@ -2,8 +2,11 @@
  * Der Kern des Coop Deck: Projekte, Sessions, Artefakte, Protokoll, Dienste.
  * Ohne Electron lauffähig; die Oberfläche hängt sich über Ereignisse und Methoden an (NF-09).
  */
+import { mitSchluessel, ohneSchluessel } from './seitenadresse'
+import { zeigtAufsDeck } from './bildadresse'
 import fs from 'fs'
 import path from 'path'
+import os from 'os'
 import crypto from 'crypto'
 import { EventEmitter } from 'events'
 import { spawn, execFileSync, type ChildProcess } from 'child_process'
@@ -15,6 +18,7 @@ import * as inhalt from './inhalt'
 import * as helfer from './helfer'
 import * as pk from './protokoll'
 import * as wt from './weitere'
+import * as hy from './hygiene'
 import { erkennenDatei, sprechen, sagenStufe, AKTIONEN, type SprachEinstellung } from './sprache'
 import * as of from './oberflaeche'
 import * as einst from './einstellungen'
@@ -53,7 +57,7 @@ export interface EingangPosten {
 
 /** Treffer der Suche über alles (QL-09). */
 export interface Treffer {
-  art: 'projekt' | 'sitzung' | 'artefakt' | 'punkt' | 'rueckmeldung'
+  art: 'projekt' | 'sitzung' | 'artefakt' | 'punkt' | 'rueckmeldung' | 'uebergabe'
   projektId: string
   projekt: string
   kennung: string
@@ -131,6 +135,11 @@ export interface BildAuftrag {
   breite: number
   hoehe: number
   scrollY?: number
+  /**
+   * Die Adresse hat das Deck selbst gebaut (Artefakt, Datei, R-96). Nur dann rendert die Hülle in der Partition der
+   * Seiten; jede andere Adresse lädt sie in einer flüchtigen Partition ohne Cookie, in der das Deck nicht erreichbar ist.
+   */
+  vomDeck?: boolean
 }
 
 export class Deck extends EventEmitter {
@@ -142,7 +151,10 @@ export class Deck extends EventEmitter {
   /** Einstellungen des Kerns. Vorgabe wie im Mux: Sessions starten ohne Rückfragen. */
   einstellungen = new Ablage<KernEinstellungen>(path.join(HOME, 'einstellungen.json'), 1, () => ({ ohneRueckfragen: true }))
   port = 0
+  /** Schlüssel der Sessions für `/api/cli` (R-53); steht in `verbindung.json`. Öffnet keinen Weg der Seiten. */
   token = ''
+  /** Schlüssel der Seiten des Decks (R-53): nur im Speicher, geht über den Kanal ans Fenster, nie an eine Session. */
+  seitenToken = ''
   /** Port des Zugangs fürs Handy, solange er läuft; setzt `Mobil`. */
   mobilPort = 0
   /** Von der Oberfläche gesetzt: rendert eine Adresse zu einem PNG (CP-06). */
@@ -770,7 +782,8 @@ export class Deck extends EventEmitter {
 
   /** Adresse für fremden Inhalt aus dem Projekt: abgeschottet, ohne Zugang zur Schnittstelle. */
   fremdUrl(p: Projekt, rest: string): string {
-    const kennung = crypto.createHmac('sha256', this.token).update(`lesen:${p.id}`).digest('hex').slice(0, 32)
+    // Wie `leseKennung` im Server: aus dem Schlüssel der Seiten (R-53).
+    const kennung = crypto.createHmac('sha256', this.seitenToken).update(`lesen:${p.id}`).digest('hex').slice(0, 32)
     return `${this.basis()}/u/${kennung}/p/${p.id}/${rest}`
   }
 
@@ -789,7 +802,7 @@ export class Deck extends EventEmitter {
    * Was eine Artefaktseite auslösen darf. Die Seite nennt Art und Kennungen; Titel und
    * Text holt der Kern aus den Daten und kürzt sie auf eine Zeile.
    */
-  aktionAusSeite(p: Projekt, b: { art: string; artefakt: string; punkt?: string }): { art: string; artefakt?: string; punkt?: string; titel?: string; text?: string } | null {
+  aktionAusSeite(p: Projekt, b: { art: string; artefakt: string; punkt?: string; sitzung?: string }): { art: string; artefakt?: string; punkt?: string; titel?: string; text?: string } | null {
     const a = this.projekte.artefakt(p, b.artefakt)
     if (!a) return null
     const pfad = this.projekte.datenPfad(p, a)
@@ -809,6 +822,16 @@ export class Deck extends EventEmitter {
       const e = wt.uebergabenNormalisieren(daten).eintraege.find((x) => x.id === b.punkt)
       if (!e || !rm.kennungOk(e.id)) return null
       return { art: 'sitzung-neu', titel: t('auftrag.uebergabeTitel', { id: e.id }), text: t('auftrag.uebergabe', { id: e.id, pfad }) }
+    }
+    // Eine Übergabe an eine offene Session dieses Projekts (V16, R-86): die Seite nennt Eintrag und Session, den Auftrag
+    // bildet der Kern wie beim Starten. Er geht in die Warteschlange und wartet dort auf eine offene Freigabefrage.
+    if (b.art === 'sitzung-geben' && a.typ === 'uebergabe') {
+      const e = wt.uebergabenNormalisieren(daten).eintraege.find((x) => x.id === b.punkt)
+      if (!e || !rm.kennungOk(e.id) || e.erledigt) return null
+      const s = this.offeneSitzungen(p).find((x) => x.id === b.sitzung)
+      if (!s) return null
+      this.sitzungen.zustellen(s.id, t('auftrag.uebergabe', { id: e.id, pfad }), `ue:${a.id}:${e.id}`)
+      return { art: 'gemeldet' }
     }
     if (b.art === 'design-loesen' && a.typ === 'designsystem') {
       return this.designLoesen(p.id, a.id) ? { art: 'design-geloest', artefakt: a.id } : null
@@ -832,6 +855,11 @@ export class Deck extends EventEmitter {
       return { art: 'auftrag', text: t('auftrag.wahl', { name: nutzer(), titel, variante: kurz(String(v.id), 12), pfad }) }
     }
     return null
+  }
+
+  /** Sessions dieses Projekts, denen das Deck einen Auftrag tippen darf: laufende CLI-Sessions, kein bloßes Terminal. */
+  offeneSitzungen(p: Projekt): Sitzung[] {
+    return this.sitzungen.liste(p.id).filter((s) => s.art === 'cli' && s.zustand !== 'beendet')
   }
 
   neuesArtefakt(pid: string, o: { typ: ArtefaktTyp; titel: string; quelle?: string; url?: string; system?: string; id?: string }): Artefakt {
@@ -882,6 +910,36 @@ export class Deck extends EventEmitter {
       .map((p) => ({ id: p.id, name: p.name }))
   }
 
+  /** Was die Hygiene über ein Projekt wissen muss (R-88). */
+  hygieneEingabe(p: Projekt): hy.Eingabe {
+    return { pfad: p.pfad, artefakte: this.projekte.artefakte(p), datenPfad: (a) => this.projekte.datenPfad(p, a) }
+  }
+
+  /** Vermerke für die Artefaktliste: was an welchem Artefakt aufzuräumen ist (R-88). */
+  hygieneVermerke(p: Projekt): Record<string, string> {
+    if (!p.hatCoop) return {}
+    try { return hy.vermerke(hy.faellig(this.hygieneEingabe(p))) } catch { return {} }
+  }
+
+  /**
+   * Entfernt ein Artefakt (R-88). Ein Bericht des Decks (Quelle direkt unter `.coop/berichte/`) geht mit seiner Datei.
+   * Quellen anderswo im Projekt bleiben, ebenso Symlinks. Projektblatt, Roadmap und Übergabe gehören zum Projekt und bleiben.
+   */
+  artefaktEntfernen(pid: string, aid: string): { quelle?: string } {
+    const p = this.projekt(pid)
+    const a = this.projekte.artefakt(p, aid)
+    if (!a) throw new Error(`${t('server.artefaktUnbekannt')} (${aid})`)
+    if (a.eingebaut || ['projektblatt', 'roadmap', 'uebergabe', 'designsystem'].includes(a.typ)) throw new Error(t('hygiene.entfernenNicht', { id: aid }))
+    // Nur Berichte des Decks gehen mit: eine Datei direkt unter .coop/berichte/, kein Symlink, im Projekt aufgelöst.
+    const ort = a.quelle && /^\.coop\/berichte\/[^/\\]+\.md$/.test(a.quelle) ? innerhalb(p.pfad, a.quelle) : null
+    let quelle: string | undefined
+    try { if (ort && fs.lstatSync(ort).isFile()) quelle = a.quelle } catch { /* schon weg */ }
+    this.projekte.artefaktEntfernen(p, a.id)
+    if (quelle && ort) fs.rmSync(ort, { force: true })
+    this.emit('dateien', p.id, 'artefakte')
+    return { quelle }
+  }
+
   /** Löst ein System vom Projekt: das Artefakt geht, der Ordner des Systems bleibt unberührt. */
   designLoesen(pid: string, aid: string): boolean {
     const p = this.projekt(pid)
@@ -898,7 +956,7 @@ export class Deck extends EventEmitter {
   }
 
   designKennung(id: string): string {
-    return crypto.createHmac('sha256', this.token).update(`design:${id}`).digest('hex').slice(0, 32)
+    return crypto.createHmac('sha256', this.seitenToken).update(`design:${id}`).digest('hex').slice(0, 32)
   }
 
   /**
@@ -1044,7 +1102,9 @@ export class Deck extends EventEmitter {
     if (s.zweck) z.push('', t('briefing.zweck', { zweck: s.zweck }))
     z.push('', t('briefing.zusammenarbeit'), '')
     z.push(t('briefing.coop'), '')
-    for (const k of ['zeigen', 'hinweis', 'frage', 'bild', 'roadmap', 'artefakt', 'thema', 'ergebnis', 'uebergabe'] as const) z.push(t(`briefing.${k}`))
+    for (const k of ['zeigen', 'hinweis', 'frage', 'bild', 'roadmap', 'artefakt'] as const) z.push(t(`briefing.${k}`))
+    z.push(t('briefing.aufraeumen', { name: nutzer() }))
+    for (const k of ['thema', 'ergebnis', 'uebergabe'] as const) z.push(t(`briefing.${k}`))
     z.push(t('briefing.einstellung', { name: nutzer() }))
     // Nur nennen, was geht: ohne eingeschalteten Zugang gibt es niemanden, der liefert.
     if (this.mobilEinstellung().an) z.push(t('briefing.anfordern', { name: nutzer() }))
@@ -1174,16 +1234,19 @@ export class Deck extends EventEmitter {
     if (!this.bildgeber) return
     const a = r.artefakt ? this.projekte.artefakt(p, r.artefakt.id) : null
     let url: string | null = null
-    if (a && a.typ !== 'web') url = this.mitToken(this.artefaktUrl(p, a))
+    const vomDeck = !!a && a.typ !== 'web'
+    if (vomDeck) url = this.mitToken(this.artefaktUrl(p, a))
     else {
+      // Die Rückmeldung liegt unter `.coop/`, eine Session kann ihre Adresse ändern: nur ein Dienst auf diesem Rechner,
+      // nie das Deck selbst, in keiner Schreibweise (R-96; `//api/` oder `%61pi` kamen an der Prüfung des Pfads vorbei).
       try {
         const u = new URL(a?.url || r.url)
-        if ((u.hostname === '127.0.0.1' || u.hostname === 'localhost') && !/^\/(p|u|api)\//.test(u.pathname)) url = u.toString()
+        if ((u.hostname === '127.0.0.1' || u.hostname === 'localhost') && !zeigtAufsDeck(u.href, this.port)) url = u.toString()
       } catch { /* keine Adresse */ }
     }
     if (!url) return
     try {
-      const png = await this.bildgeber({ url, breite: r.ansicht.breite || 1280, hoehe: r.ansicht.hoehe || 900, scrollY: r.ansicht.scrollY })
+      const png = await this.bildgeber({ url, vomDeck, breite: r.ansicht.breite || 1280, hoehe: r.ansicht.hoehe || 900, scrollY: r.ansicht.scrollY })
       const name = `${r.id}-nachher.png`
       writeFileAtomic(path.join(coopDir(p), 'rueckmeldungen', name), png)
       pk.rueckmeldungAendern(p.pfad, r.id, { nachher: name })
@@ -1572,9 +1635,10 @@ export class Deck extends EventEmitter {
   // --- Suche (QL-09, UI-05) ----------------------------------------------
 
   /**
-   * Sucht über Projekte, Sessions, Artefakte, Roadmap-Punkte und Rückmeldungen. Jedes Wort
+   * Sucht über Projekte, Sessions, Artefakte, Roadmap-Punkte, Übergaben und Rückmeldungen. Jedes Wort
    * muss vorkommen; Treffer im Titel stehen vor Treffern im Text, das eigene Projekt vor den anderen.
-   * Was eine Session ausgegeben hat, durchsucht das Deck nicht: es hält davon nichts fest.
+   * Was eine Session ausgegeben hat, durchsucht das Deck nicht: es hält davon nichts fest (SE-09 gestrichen).
+   * Das Wesentliche steht in Worten in den Übergaben (R-93).
    */
   suche(frage: string, hier?: string, grenze = 40): Treffer[] {
     const worte = frage.toLowerCase().split(/\s+/).filter(Boolean)
@@ -1596,8 +1660,18 @@ export class Deck extends EventEmitter {
       if (!p.hatCoop) continue
       for (const a of this.projekte.artefakte(p)) {
         pruefe({ art: 'artefakt', projektId: p.id, projekt: p.name, kennung: a.id, titel: a.titel, text: a.typ, artefakt: a.id })
-        if (a.typ !== 'roadmap') continue
         const datei = this.projekte.datenPfad(p, a)
+        if (a.typ === 'uebergabe') {
+          const d = readJson<{ eintraege?: { id?: string; zeit?: string; von?: string; stand?: string; offen?: string[]; naechster?: string }[] }>(datei ?? '', {})
+          for (const e of Array.isArray(d.eintraege) ? d.eintraege : []) {
+            if (!e || typeof e.id !== 'string' || typeof e.stand !== 'string') continue
+            const offen = Array.isArray(e.offen) ? e.offen.filter((x) => typeof x === 'string') : []
+            pruefe({ art: 'uebergabe', projektId: p.id, projekt: p.name, kennung: e.id, titel: `${e.id} ${kurz(e.stand.replace(/\s+/g, ' '), 90)}`,
+              text: [e.stand, ...offen, e.naechster, e.von].filter(Boolean).join(' — '), artefakt: a.id, ref: `uebergabe:${e.id}` })
+          }
+          continue
+        }
+        if (a.typ !== 'roadmap') continue
         const r = rm.normalisieren(datei ? readJson(datei, {}) : {})
         for (const x of r.punkte) {
           pruefe({ art: 'punkt', projektId: p.id, projekt: p.name, kennung: x.id, titel: x.titel, text: [x.status, x.beschreibung, ...(x.abnahme ?? [])].filter(Boolean).join(' — '), artefakt: a.id, ref: `roadmap:${x.id}` })
@@ -1950,9 +2024,13 @@ export class Deck extends EventEmitter {
       }
       return ok(antwort)
     }
-    // `coop` aus einem Ordner nimmt ihn von selbst auf, aber nicht, wenn der Mensch ihn aus der Liste genommen hat (R-82).
-    const p = s ? this.projekte.get(s.projektId) : kontext.projektPfad ? this.projekte.hinzufuegen(kontext.projektPfad, { vonSelbst: true }) : null
+    // Eine Session arbeitet in ihrem Projekt; nennt sie eine, die es nicht gibt, fällt das nicht auf den Ordner zurück.
+    // Ohne Session gilt nur ein Projekt, das das Deck schon kennt, oder ein Ordner darin: `coop` nimmt keinen Ordner
+    // von selbst auf, sonst machte eine Session ohne `sitzung` jeden Ordner zum Projekt (R-97). Aufnehmen tut der Mensch.
+    if (kontext.sitzung && !s) throw new Error(t('befehl.sitzungUnbekannt'))
+    const p = s ? this.projekte.get(s.projektId) : kontext.projektPfad ? this.projekte.beiPfad(kontext.projektPfad) : null
     if (!p && !s && kontext.projektPfad && this.projekte.vergessenIst(kontext.projektPfad)) throw new Error(t('befehl.projektVergessen'))
+    if (!p && !s && kontext.projektPfad) throw new Error(t('befehl.keinProjektOrdner', { ordner: kontext.projektPfad }))
     if (!p) throw new Error(t('befehl.keinProjekt'))
     const von = s?.id ?? 'extern'
     // Liegt die Heimat anderswo (R-63), schreibt `coop` hier nichts und reicht nichts weiter: es sagt, wo sie ist.
@@ -1976,6 +2054,11 @@ export class Deck extends EventEmitter {
           if (!a || a.typ !== 'designsystem') throw new Error(t('design.loesenAufruf'))
           this.designLoesen(p.id, a.id)
           return ok(t('design.geloest', { id: a.id }))
+        }
+        if (rest[0] === 'entfernen') {
+          if (!rest[1]) throw new Error(t('hygiene.entfernenAufruf'))
+          const r = this.artefaktEntfernen(p.id, rest[1])
+          return ok(t('hygiene.entfernt', { id: rest[1], quelle: r.quelle ? t('hygiene.entferntQuelle', { datei: r.quelle }) : '' }))
         }
         if (rest[0] === 'import') {
           if (!rest[1] || !rest[2]) throw new Error(t('befehl.importAufruf'))
@@ -2019,6 +2102,14 @@ export class Deck extends EventEmitter {
         this.emit('frage', p.id, frage)
         this.emit('eingang')
         return { code: 0, aus: t(flag('warten') !== undefined ? 'befehl.frageWartet' : 'befehl.frageGestellt', { id: frage.id }), warteAuf: flag('warten') !== undefined ? datei : undefined }
+      }
+      case 'aufraeumen': {
+        if (rest[0] === 'erledigen') {
+          const r = hy.erledigen(this.hygieneEingabe(p))
+          this.emit('dateien', p.id, 'artefakte')
+          return ok(t('hygiene.erledigt', r))
+        }
+        return ok(hy.alsText(hy.faellig(this.hygieneEingabe(p))))
       }
       case 'einstellung':
         return this.einstellungBefehl(p, s, von, rest, flag)
@@ -2137,7 +2228,13 @@ export class Deck extends EventEmitter {
         // Mit Bezug rendert die Seite an der Stelle: sie liest ihn aus dem Anker (der Dateibrowser öffnet so Datei und Zeile).
         const bref = flag('ref')
         const bezug = bref && /^\d+$/.test(bref) && z.ref ? `${z.ref}:${bref}` : bref ?? z.ref
-        const url = a ? this.artefaktUrl(p, a) + (bezug ? `#${encodeURIComponent(bezug)}` : '') : z.url ?? this.dateiUrl(p, z.datei!)
+        // Den Schlüssel der Seiten bekommt nur eine Adresse, die das Deck selbst baut (R-53): Artefakt oder Datei des Projekts.
+        // Eine Adresse aus der Session (`coop bild http://…`, auch die eines Web-Artefakts) lädt ohne ihn und darf nicht aufs
+        // Deck zeigen (R-96): sonst sähe die Session im Bild, was ihr Token nicht öffnet. Die Hülle lädt sie ohne Cookie.
+        const anker = bezug ? `#${encodeURIComponent(bezug)}` : ''
+        const vomDeck = a ? a.typ !== 'web' : !z.url
+        const url = !vomDeck ? (a ? this.artefaktUrl(p, a) + anker : z.url!) : a ? this.mitToken(this.artefaktUrl(p, a) + anker) : this.mitToken(this.dateiUrl(p, z.datei!))
+        if (!vomDeck && zeigtAufsDeck(url, this.port)) throw new Error(t('befehl.bildDeckAdresse'))
         // Ein dunkles Thema für dieses eine Bild: die Seite liest es beim Laden aus /lib/texte.js. Hell oder dunkel meldet das System.
         const dunkel = flag('thema')
         if (dunkel && !(DUNKLE_IDS as readonly string[]).includes(dunkel)) throw new Error(t('befehl.bildThemaSeite'))
@@ -2145,7 +2242,10 @@ export class Deck extends EventEmitter {
         // Mit dem dunklen Thema wechselt auch das helle der Gestaltung, falls das System gerade hell meldet.
         if (dunkel) { this.dunkelThema = dunkel as typeof vorher.dunkel; this.hellThema = dunkel === 'bc-night' ? 'bc-day' : dunkel === 'scuba' ? 'scuba-day' : 'day' }
         let png: Buffer
-        try { png = await this.bildgeber({ url: this.mitToken(url), breite: Number(flag('breite')) || 1280, hoehe: Number(flag('hoehe')) || 900 }) } finally { this.dunkelThema = vorher.dunkel; this.hellThema = vorher.hell }
+        try { png = await this.bildgeber({ url, vomDeck, breite: Number(flag('breite')) || 1280, hoehe: Number(flag('hoehe')) || 900 }) }
+        // Eine Meldung des Fensters kann die geladene Adresse nennen; an die Session geht sie ohne den Schlüssel.
+        catch (e) { throw new Error(ohneSchluessel(String((e as Error)?.message ?? e), this.seitenToken)) }
+        finally { this.dunkelThema = vorher.dunkel; this.hellThema = vorher.hell }
         const ziel = path.join(coopDir(p), 'ansichten', `${(a?.id ?? 'ansicht').replace(/[^a-z0-9-]/gi, '-')}-${Date.now()}.png`)
         writeFileAtomic(ziel, png)
         return ok(ziel)
@@ -2198,12 +2298,28 @@ export class Deck extends EventEmitter {
       }
       case 'uebergabe': {
         if (!rest[0]) throw new Error(t('befehl.uebergabeAufruf'))
-        const a = this.projekte.artefakte(p).find((x) => x.typ === 'uebergabe') ?? this.neuesArtefakt(p.id, { typ: 'uebergabe', titel: t('uebergabe.titel') })
-        const datei = this.projekte.datenPfad(p, a)!
+        const anFlag = flag('an')
+        if (anFlag !== undefined && !anFlag.trim()) throw new Error(t('befehl.uebergabeAufruf'))
+        // An ein anderes Projekt (V16, R-86): der Eintrag entsteht dort, in der Quelle nichts.
+        const ziel = anFlag ? this.uebergabeZiel(anFlag.trim()) : p
+        const fremd = ziel.id !== p.id
+        const a = this.projekte.artefakte(ziel).find((x) => x.typ === 'uebergabe') ?? this.neuesArtefakt(ziel.id, { typ: 'uebergabe', titel: t('uebergabe.titel') })
+        const datei = this.projekte.datenPfad(ziel, a)!
         const u = wt.uebergabenNormalisieren(readJsonStreng(datei, {}))
-        const e: wt.Uebergabe = { id: wt.naechsteUebergabeId(u), zeit: new Date().toISOString(), von: s?.titel ?? von, stand: rest[0], offen: alle('offen').filter(Boolean), naechster: flag('naechster') || undefined }
+        const e: wt.Uebergabe = {
+          id: wt.naechsteUebergabeId(u), zeit: new Date().toISOString(), von: s?.titel ?? von, stand: rest[0], offen: alle('offen').filter(Boolean), naechster: flag('naechster') || undefined,
+          ...(fremd ? { aus: { projekt: p.name, pfad: p.pfad, ...(s ? { sitzung: s.id } : {}) } } : {}),
+        }
         u.eintraege.unshift(e)
         writeJson(datei, u)
+        if (fremd) {
+          // Das Ziel meldet die neue Übergabe im Eingang; der Text nennt nur Kennung und Quellprojekt.
+          const h = pk.hinweisAnlegen(ziel.pfad, { von: `artefakt:${a.id}`, text: t('uebergabe.angekommen', { id: e.id, projekt: kurz(p.name.replace(/[\u0000-\u001f\u007f]+/g, ' '), 60) }), artefakt: a.id, ref: `uebergabe:${e.id}` })
+          this.emit('hinweis', ziel.id, h)
+          this.emit('dateien', ziel.id, 'artefakte')
+          this.emit('eingang')
+          return ok(t('befehl.uebergabeAn', { id: e.id, projekt: ziel.name, datei }))
+        }
         // Die Kurzfassung steht auch an der Session (QL-02).
         if (s) this.sitzungen.aendern(s.id, { ergebnis: kurz([e.stand, e.naechster ? t('uebergabe.naechster', { text: e.naechster }) : ''].filter(Boolean).join(' '), 400) })
         return ok(t('befehl.uebergabeFest', { id: e.id, artefakt: a.id }))
@@ -2228,6 +2344,43 @@ export class Deck extends EventEmitter {
     }
   }
 
+  /**
+   * Das Zielprojekt einer Übergabe an ein anderes Projekt (V16, R-86): Pfad, Kennung oder Name, auch eine Arbeit eines
+   * Werkzeugs (R-74). Ein Name, der auf mehrere passt, ist ein Fehler mit den Kandidaten. Geschrieben wird nur in ein
+   * Projekt, das hier seine Heimat hat (V14); Projekte anderer Rechner bekommen ihre Übergabe dort, weil die
+   * Fernverbindung bewusst keinen Weg kennt, der in ein fremdes `.coop/` schreibt.
+   */
+  private uebergabeZiel(an: string): Projekt {
+    const alle = this.projekte.liste()
+    const istPfad = path.isAbsolute(an) || an.startsWith('~') || an.startsWith('.') || an.includes('/')
+    let treffer: Projekt[]
+    if (istPfad) {
+      const abs = path.resolve(an.replace(/^~/, os.homedir()))
+      let echt = abs
+      try { echt = fs.realpathSync(abs) } catch { /* fehlt: unten gemeldet */ }
+      treffer = alle.filter((x) => x.pfad === abs || x.pfad === echt)
+      // Nur Projekte, die das Deck schon kennt: eine Session nimmt keinen fremden Ordner auf, um dort zu schreiben.
+    } else {
+      // Kennung und Name zusammen: passt der Wert auf mehr als ein Projekt, gleich in welchem Feld, ist er mehrdeutig.
+      const n = an.toLocaleLowerCase()
+      treffer = alle.filter((x) => x.id === an || x.kennung === an || x.name.toLocaleLowerCase() === n)
+    }
+    if (treffer.length > 1) {
+      throw new Error(t('uebergabe.zielMehrdeutig', { an, liste: treffer.map((x) => `„${x.name}“ (${x.kennung ?? x.id}, ${x.pfad})`).join('; ') }))
+    }
+    const ziel = treffer[0]
+    if (!ziel) {
+      // Ein Projekt eines anderen Rechners, das hier vermerkt ist (R-82): sagen, wo es hingehört.
+      const n = an.toLocaleLowerCase()
+      const fern = Object.values(this.projekte.fernMarken()).find((m) => m.id === an || m.kennung === an || m.name.toLocaleLowerCase() === n)
+      if (fern) throw new Error(t('uebergabe.zielFern', { an, rechner: fern.rechner }))
+      throw new Error(t('uebergabe.zielUnbekannt', { an }))
+    }
+    const sperre = this.heimatSperre(ziel)
+    if (sperre) throw new Error(t('uebergabe.zielAnderswo', { sperre }))
+    return ziel
+  }
+
   private zielAufloesen(p: Projekt, ziel: string): Zeigen {
     if (/^https?:\/\//i.test(ziel)) return { projektId: p.id, url: ziel }
     const a = this.projekte.artefakt(p, ziel)
@@ -2248,13 +2401,12 @@ export class Deck extends EventEmitter {
     this.sitzungen.aendern(sid, titel ? { titel, titelFest: true } : { titelFest: false })
   }
 
-  /** Eigene Seiten brauchen das Token; fremde Adressen bekommen es nie. */
+  /**
+   * Eigene Seiten brauchen den Schlüssel der Seiten (R-53); fremde Adressen bekommen ihn nie. Die Prüfung steht in
+   * `seitenadresse.ts`, dieselbe wie in der Oberfläche.
+   */
   mitToken(url: string): string {
-    // Fremder Inhalt unter /u/ bekommt das Token nie zu sehen, auch nicht in der Adresse.
-    if (!url.startsWith(this.basis()) || url.startsWith(`${this.basis()}/u/`)) return url
-    // Der Anker bleibt am Ende: er trägt, wohin eine Ansicht springen soll.
-    const [vorn, anker] = url.split(/#(.*)/s)
-    return vorn + (vorn.includes('?') ? '&' : '?') + `t=${this.token}` + (anker !== undefined ? `#${anker}` : '')
+    return mitSchluessel(url, this.basis(), this.seitenToken)
   }
 
   clis(): { id: CliId; name: string; da: boolean; fortsetzenGenau: boolean }[] {

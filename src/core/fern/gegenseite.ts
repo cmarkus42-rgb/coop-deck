@@ -21,6 +21,7 @@
 import { spawn } from 'child_process'
 import { FASSUNG_MUSTER, shWort } from './eingabe'
 import { PROTOKOLL_OHNE_NUMMER } from './protokoll'
+import { signaturWert } from '../signatur'
 
 export type Modus = 'pruefen' | 'zugang' | 'starten' | 'stoppen'
 
@@ -101,6 +102,8 @@ if lebt "$ZP"; then
   aus kernfassung "$(eine < "$Z/oberflaeche-zugang.json" | sed -n 's/.*"fassung":"\\([^"]*\\)".*/\\1/p')"
   aus kernort "$(eine < "$Z/oberflaeche-zugang.json" | sed -n 's/.*"ort":"\\([^"]*\\)".*/\\1/p')"
   aus kernprotokoll "$(eine < "$Z/oberflaeche-zugang.json" | sed -n 's/.*"protokoll":\\([0-9][0-9]*\\).*/\\1/p')"
+  # Art der Signatur (R-95); ein Kern davor schreibt sie nicht, die Zeile bleibt dann leer.
+  aus kernsignatur "$(eine < "$Z/oberflaeche-zugang.json" | sed -n 's/.*"signatur":"\\([a-z]*\\)".*/\\1/p')"
 else
   aus kern steht
 fi
@@ -250,6 +253,8 @@ export function lesen(a: Antwort) {
     /** Nummer des Fernprotokolls (R-75) des Decks dort und des laufenden Kerns; ohne Nummer mit Fassung: der Stand davor. */
     protokoll: protokoll(eins('protokoll'), eins('fassung')),
     kernProtokoll: protokoll(eins('kernprotokoll'), eins('kernfassung')),
+    /** Wie die App des laufenden Kerns dort signiert ist (R-95). Fremder Inhalt: nur bekannte Werte, sonst `unbekannt`. */
+    kernSignatur: signaturWert(eins('kernsignatur')),
     kennung: typeof rechner?.kennung === 'string' ? rechner.kennung : undefined,
     rechnerName: typeof rechner?.name === 'string' ? rechner.name : undefined,
     gestartet: zahl(Number(eins('gestartet'))),

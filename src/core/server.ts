@@ -1,6 +1,16 @@
 /**
  * Lokaler Server des Decks: liefert Artefakte und Typvorlagen aus, nimmt Daten
- * der Artefaktseiten und Befehle der Kommandozeile an. Nur 127.0.0.1, nur mit Token (SI-01).
+ * der Artefaktseiten und Befehle der Kommandozeile an. Nur 127.0.0.1, nur mit Schlüssel (SI-01).
+ *
+ * Zwei Schlüssel (R-53), beide neu bei jedem Start des Kerns:
+ * - `deck.token`, der Schlüssel der Sessions. Er steht in `verbindung.json`, weil der Befehl `coop` und der MCP-Server
+ *   ihn für `/api/cli` brauchen; jede Session kann ihn lesen. Er öffnet `/api/cli` und sonst nichts, keinen lesenden
+ *   und keinen schreibenden Weg der Seiten.
+ * - `deck.seitenToken`, der Schlüssel der Seiten des Decks. Er liegt nur im Speicher des Kerns und geht über den Kanal
+ *   der Oberfläche (`zustand`) ans Fenster, das ihn an Seitenadressen hängt (`?t=`, danach Cookie `coop_t`). Er öffnet
+ *   alle Wege der Seiten (Dateibrowser, Markdown, Daten der Artefakte, Aktionen), nicht aber `/api/cli`.
+ * Damit kann eine Session über den Server keine Projektdatei schreiben, auch nicht in einem Projekt, das sie selbst nicht
+ * öffnen darf. Ohne Sandbox schreibt sie mit ihren Shell-Rechten ohnehin direkt; das verhindert kein Schlüssel.
  */
 import http from 'http'
 import fs from 'fs'
@@ -50,9 +60,13 @@ function cspFremd(deck: Deck): string {
   return `sandbox allow-scripts; default-src ${b} data: blob:; script-src ${b} 'unsafe-inline'; style-src ${b} 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'`
 }
 
-/** Lesekennung je Projekt: gilt nur für `/u/` und nur für dieses Projekt, nie für `/api`. */
+/**
+ * Lesekennung je Projekt: gilt nur für `/u/` und nur für dieses Projekt, nie für `/api`. Abgeleitet aus dem Schlüssel der
+ * Seiten (R-53): Sessions brauchen sie nicht, `coop` gibt keine Adresse aus, und sonst läse eine Session in einer Sandbox
+ * über den Server die Dateien jedes anderen Projekts.
+ */
 export function leseKennung(deck: Deck, pid: string): string {
-  return crypto.createHmac('sha256', deck.token).update(`lesen:${pid}`).digest('hex').slice(0, 32)
+  return crypto.createHmac('sha256', deck.seitenToken).update(`lesen:${pid}`).digest('hex').slice(0, 32)
 }
 
 export function fremdBasis(deck: Deck, pid: string): string {
@@ -61,6 +75,7 @@ export function fremdBasis(deck: Deck, pid: string): string {
 
 export async function serverStarten(deck: Deck): Promise<http.Server> {
   deck.token = crypto.randomBytes(24).toString('hex')
+  deck.seitenToken = crypto.randomBytes(24).toString('hex')
   const sse = new Map<string, Set<http.ServerResponse>>()
   deck.on('dateien', (pid: string, was: string) => {
     for (const res of sse.get(pid) ?? []) res.write(`data: ${JSON.stringify({ art: 'dateien', was })}\n\n`)
@@ -108,17 +123,28 @@ export function cliZugangSchreiben(deck: Deck): void {
   fs.chmodSync(path.join(BIN, 'coop'), 0o755)
 }
 
-function erlaubt(deck: Deck, req: http.IncomingMessage, url: URL): { ok: boolean; setzen: boolean } {
+/**
+ * Wer anfragt (R-53): `seiten` mit dem Schlüssel der Seiten (`?t=`, Cookie, Kopf `x-coop-token`) oder als anderer
+ * Rechner, der die Seiten dieses Kerns durchreicht (`x-coop-seiten`, R-62); `session` mit dem Token aus
+ * `verbindung.json`, nur im Kopf. Nur `?t=` setzt das Cookie.
+ */
+type Rolle = 'seiten' | 'session' | null
+function anmeldung(deck: Deck, req: http.IncomingMessage, url: URL): { rolle: Rolle; setzen: boolean } {
   const tk = url.searchParams.get('t')
-  if (tk && sicherGleich(tk, deck.token)) return { ok: true, setzen: true }
-  if (sicherGleich(String(req.headers['x-coop-token'] ?? ''), deck.token)) return { ok: true, setzen: false }
+  if (tk && sicherGleich(tk, deck.seitenToken)) return { rolle: 'seiten', setzen: true }
+  const kopf = String(req.headers['x-coop-token'] ?? '')
+  if (sicherGleich(kopf, deck.seitenToken)) return { rolle: 'seiten', setzen: false }
   // Ein anderer Rechner reicht die Seiten dieses Kerns durch (R-62). `/api/cli` verlangt weiter das Token selbst.
-  if (deck.fernSeiten && sicherGleich(String(req.headers['x-coop-seiten'] ?? ''), deck.fernSeiten)) return { ok: true, setzen: false }
+  if (deck.fernSeiten && sicherGleich(String(req.headers['x-coop-seiten'] ?? ''), deck.fernSeiten)) return { rolle: 'seiten', setzen: false }
   const cookie = /(?:^|;\s*)coop_t=([a-f0-9]+)/.exec(String(req.headers.cookie ?? ''))?.[1] ?? ''
-  return { ok: sicherGleich(cookie, deck.token), setzen: false }
+  if (sicherGleich(cookie, deck.seitenToken)) return { rolle: 'seiten', setzen: false }
+  if (sicherGleich(kopf, deck.token)) return { rolle: 'session', setzen: false }
+  return { rolle: null, setzen: false }
 }
 
 function sicherGleich(a: string, b: string): boolean {
+  // Ein leerer Schlüssel (Kern noch nicht gestartet) passt auf nichts.
+  if (!b) return false
   const x = Buffer.from(a)
   const y = Buffer.from(b)
   return x.length === y.length && crypto.timingSafeEqual(x, y)
@@ -200,12 +226,21 @@ async function handle(deck: Deck, sse: Map<string, Set<http.ServerResponse>>, re
     return b ? json(res, 200, { beweis: b }) : senden(res, 403, t('server.keinZugriff'))
   }
 
-  const auth = erlaubt(deck, req, url)
-  if (!auth.ok) return senden(res, 403, t('server.keinZugriffDeck'))
-  if (auth.setzen) res.setHeader('set-cookie', `coop_t=${deck.token}; Path=/; HttpOnly; SameSite=Strict`)
+  const auth = anmeldung(deck, req, url)
+  if (!auth.rolle) return senden(res, 403, t('server.keinZugriffDeck'))
   // Schreibende Anfragen nur von eigenen Seiten oder ohne Browser (Kommandozeile).
   const origin = req.headers.origin
   if (methode !== 'GET' && origin && origin !== deck.basis()) return senden(res, 403, t('server.fremdeHerkunft'))
+
+  if (teile[0] === 'api' && teile[1] === 'cli' && methode === 'POST') {
+    // Nur mit dem Token der Sessions im Kopf: das kann die Kommandozeile, eine Seite im Browser nicht.
+    if (!sicherGleich(String(req.headers['x-coop-token'] ?? ''), deck.token)) return senden(res, 403, t('server.nurCli'))
+    const b = JSON.parse(await koerper(req)) as { argv: string[]; projektPfad?: string; sitzung?: string }
+    return json(res, 200, await deck.befehl(Array.isArray(b.argv) ? b.argv.map(String) : [], { projektPfad: b.projektPfad, sitzung: b.sitzung }))
+  }
+  // Mit dem Token der Sessions nichts weiter (R-53): weder Seiten noch ihre lesenden und schreibenden Wege.
+  if (auth.rolle !== 'seiten') return senden(res, 403, t('server.nurSeiten'))
+  if (auth.setzen) res.setHeader('set-cookie', `coop_t=${deck.seitenToken}; Path=/; HttpOnly; SameSite=Strict`)
 
   if (teile[0] === 'typ' && methode === 'GET') return datei(res, innerhalb(TYPEN, teile.slice(1).join('/')), cspDeck(deck))
 
@@ -219,13 +254,6 @@ async function handle(deck: Deck, sse: Map<string, Set<http.ServerResponse>>, re
 
   // Der Rechner des Kerns (R-60): nur nach der Anmeldung oben, wie jeder Weg unter /api. Mehr als das gibt es nicht preis.
   if (teile[0] === 'api' && teile[1] === 'rechner' && teile.length === 2 && methode === 'GET') return json(res, 200, { ...rechner(), fassung: FASSUNG })
-
-  if (teile[0] === 'api' && teile[1] === 'cli' && methode === 'POST') {
-    // Nur mit dem Token im Kopf: das kann die Kommandozeile, eine Seite im Browser nicht.
-    if (!sicherGleich(String(req.headers['x-coop-token'] ?? ''), deck.token)) return senden(res, 403, t('server.nurCli'))
-    const b = JSON.parse(await koerper(req)) as { argv: string[]; projektPfad?: string; sitzung?: string }
-    return json(res, 200, await deck.befehl(Array.isArray(b.argv) ? b.argv.map(String) : [], { projektPfad: b.projektPfad, sitzung: b.sitzung }))
-  }
 
   const api = teile[0] === 'api'
   const weg = api ? teile.slice(1) : teile
@@ -286,8 +314,8 @@ async function handle(deck: Deck, sse: Map<string, Set<http.ServerResponse>>, re
   if (art === 'aktion' && methode === 'POST') {
     // Seiten nennen nur, was geschehen soll, und Kennungen. Den Text für die Session
     // setzt der Kern selbst zusammen: nichts, was eine Seite schickt, wird wörtlich getippt.
-    const b = JSON.parse(await koerper(req)) as { art?: string; artefakt?: string; punkt?: string }
-    const aktion = deck.aktionAusSeite(p, { art: String(b.art ?? ''), artefakt: String(b.artefakt ?? ''), punkt: b.punkt === undefined ? undefined : String(b.punkt) })
+    const b = JSON.parse(await koerper(req)) as { art?: string; artefakt?: string; punkt?: string; sitzung?: string }
+    const aktion = deck.aktionAusSeite(p, { art: String(b.art ?? ''), artefakt: String(b.artefakt ?? ''), punkt: b.punkt === undefined ? undefined : String(b.punkt), sitzung: b.sitzung === undefined ? undefined : String(b.sitzung) })
     if (!aktion) return json(res, 400, { fehler: [t('server.aktionFehlt')] })
     deck.emit('aktion', p.id, aktion)
     return json(res, 200, { ok: true })
@@ -311,6 +339,8 @@ async function handle(deck: Deck, sse: Map<string, Set<http.ServerResponse>>, re
       }
       const sitzungen = deck.sitzungen.liste(p.id).filter((s) => s.roadmap?.artefakt === a.id)
         .map((s) => ({ id: s.id, titel: s.titel, zustand: s.zustand, punkt: s.roadmap!.punkt, ergebnis: s.ergebnis }))
+      // Die Übergabe bietet „An offene Session geben“ (R-86): Kennung, Name und Zustand der Sessions, denen das Deck tippen darf.
+      const offen = a.typ === 'uebergabe' ? deck.offeneSitzungen(p).map((s) => ({ id: s.id, titel: s.titel, zustand: s.zustand, freigabe: !!s.freigabe })) : undefined
       let design: unknown = undefined
       if (a.typ === 'designsystem') {
         const sy = deck.designZu(p, a)
@@ -326,7 +356,7 @@ async function handle(deck: Deck, sse: Map<string, Set<http.ServerResponse>>, re
           }
         }
       }
-      return json(res, 200, { artefakt: a, daten, design, datenPfad: pfad ? path.relative(p.pfad, pfad) : null, projekt: { id: p.id, name: p.name, ...(a.typ === 'projektblatt' ? { meta: p.meta, regeln: metaRegeln(p.meta), ordner: p.ordner.length } : {}) }, nutzer: nutzer(), fehler, sitzungen, ungemeldet: a.typ === 'roadmap' ? deck.aenderungenOffen(p.id, a.id) : null, fremdBasis: `${fremdBasis(deck, p.id)}/a/${a.id}/` })
+      return json(res, 200, { artefakt: a, daten, design, datenPfad: pfad ? path.relative(p.pfad, pfad) : null, projekt: { id: p.id, name: p.name, ...(a.typ === 'projektblatt' ? { meta: p.meta, regeln: metaRegeln(p.meta), ordner: p.ordner.length } : {}) }, nutzer: nutzer(), fehler, sitzungen, offen, ungemeldet: a.typ === 'roadmap' ? deck.aenderungenOffen(p.id, a.id) : null, fremdBasis: `${fremdBasis(deck, p.id)}/a/${a.id}/` })
     }
     if (methode === 'PUT' && rest[1] === 'daten') {
       const fehler = deck.datenSchreiben(p, a, await koerper(req))

@@ -7,7 +7,7 @@ Eine Session, die lange arbeitet, kann dir ihr Ergebnis melden, statt es still i
 1. Lege in Telegram bei `@BotFather` einen Bot an. Du bekommst ein Token.
 2. Schreib deinem Bot einmal eine Nachricht. Sonst darf er dich nicht anschreiben.
 3. Frage zum Beispiel `@userinfobot` nach deiner Kennung. Gemeint ist die Zahl, nicht der Name des Bots.
-4. Öffne **{{ui.einstellungen}}**, Abschnitt **{{ui.einst.telegram}}**, trage Token und Chat-Kennung ein und speichere.
+4. Öffne **{{ui.einstellungen}}**, Bereich **{{ui.einst.b.telegram}}**, trage Token und Chat-Kennung ein und wähle **{{ui.einst.uebernehmen}}**.
 5. **{{ui.einst.telegramProbe}}** schickt eine Nachricht zur Probe. Kommt sie nicht an, nennt das Deck den Grund.
 
 ## Benutzen

@@ -81,7 +81,7 @@ Set up the service from a terminal in which `tmux` and your CLIs are found: it t
 
 ### Project folders and names
 
-Under **{{ui.einstellungen}}** you list the folders your projects live in; the deck looks there for directories with code or an instruction file and copies nothing. **{{ui.verzeichnisHinzufuegen}}** at the bottom left takes in a single project. The same dialog holds your name, as the agents call you, and the name of this computer, as other computers show it.
+Under **{{ui.einstellungen}}** → **{{ui.einst.b.ordner}}** you list the folders your projects live in; the deck looks there for directories with code or an instruction file and copies nothing. **{{ui.verzeichnisHinzufuegen}}** at the bottom left takes in a single project. The same dialog holds your name, as the agents call you, and the name of this computer, as other computers show it.
 
 Mind **{{ui.einst.frei}}**: it is on by default, so sessions do not ask before every step. If you want to keep the CLI's confirmation prompts, switch it off; it can also be turned off per start in the **{{ui.neueSitzung}}** dialog.
 
@@ -91,19 +91,19 @@ Each part stands on its own; you can add it later as well.
 
 | Part | What it needs | Where it is described |
 |---|---|---|
-| **{{ui.diktat}}** | `whisper-cli` and `ffmpeg` on the path, a Whisper model (`ggml-….bin`), its path under **{{ui.einst.voice}}**. At the first dictation the system asks for the microphone. | [Dictation and reading aloud](08-diktat-und-vorlesen.md) |
+| **{{ui.diktat}}** | `whisper-cli` and `ffmpeg` on the path, a Whisper model (`ggml-….bin`), its path under **{{ui.einst.b.stimme}}**. At the first dictation the system asks for the microphone. | [Dictation and reading aloud](08-diktat-und-vorlesen.md) |
 | Reading aloud | `say` (macOS, built in) or `espeak-ng` (Linux); a Piper voice if you prefer. **{{ui.einst.sprechProbe}}** plays a sentence. | [Dictation and reading aloud](08-diktat-und-vorlesen.md) |
-| **{{ui.einst.telegram}}** | A bot of your own from `@BotFather`, its token and your chat ID. **{{ui.einst.telegramProbe}}** checks it. | [Messages via Telegram](07-telegram.md) |
-| **{{ui.einst.mobil}}** | A forwarder with HTTPS in your own network, such as `tailscale serve`. You get the address for the phone with **{{ui.einst.mobilKopieren}}**. | [Phone and tablet](06-handy-und-tablet.md) |
+| **{{ui.einst.b.telegram}}** | A bot of your own from `@BotFather`, its token and your chat ID. **{{ui.einst.telegramProbe}}** checks it. | [Messages via Telegram](07-telegram.md) |
+| **{{ui.einst.b.handy}}** | A forwarder with HTTPS in your own network, such as `tailscale serve`. You get the address for the phone with **{{ui.einst.mobilKopieren}}**. | [Phone and tablet](06-handy-und-tablet.md) |
 | Design systems | A collection folder holding one folder with `tokens.json` per system. | [Artifacts](03-artefakte.md) |
-| **{{ui.einst.helfer}}** | A model behind an OpenAI-compatible address, ideally a local one. | [Sessions](02-sessions.md) |
+| **{{ui.einst.b.helfer}}** | A model behind an OpenAI-compatible address, ideally a local one. | [Sessions](02-sessions.md) |
 
 ## A second computer
 
 The deck gets onto the other computer the same way: the same steps there, by hand or with a CLI on that machine. For the deck here to reach it, you need:
 
 1. **SSH without a password prompt.** A key, set up for instance with `ssh-copy-id`; that is the last time you type the other computer's password. Confirm its host key once with `ssh <target>`. On a Mac, switch on “Remote Login” under System Settings → General → Sharing.
-2. **The computer listed in the deck:** under **{{ui.einstellungen}}** → **{{einst.rechner}}**, the SSH target and **{{einst.rechner.hinzufuegen}}**, or `coop rechner neu <target>`. The deck tests right away and says what is missing.
+2. **The computer listed in the deck:** under **{{ui.einstellungen}}** → **{{ui.einst.b.rechner}}**, the SSH target and **{{einst.rechner.hinzufuegen}}**, or `coop rechner neu <target>`. The deck tests right away and says what is missing.
 3. **If you also sit at the other one:** list this computer in the deck there in the same way. The connection always starts from the deck you are sitting at.
 4. **A home per project.** If a project lies on both computers, decide which one runs it: right-click in the sidebar → **{{ui.pm.heimat}}**. It takes effect only once someone has agreed in the window on both computers (**{{ui.heimat.ja}}** in the inbox there). No session can do that for you.
 

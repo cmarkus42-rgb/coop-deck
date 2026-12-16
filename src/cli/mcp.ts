@@ -29,6 +29,10 @@ export const TOOLS: Tool[] = [
   { name: 'coop_artefakt_neu', description: 'mcp.artefaktNeu',
     inputSchema: obj({ typ: s('mcp.p.typ'), titel: s('mcp.p.titel'), quelle: s('mcp.p.quelle'), url: s('mcp.p.url') }, ['typ', 'titel']),
     argv: (a) => ['artefakt', 'neu', String(a.typ), String(a.titel), ...flag('quelle', a.quelle), ...flag('url', a.url)] },
+  // Ein Tool für die Hygiene (R-88): Liste, Mechanisches wegräumen, ein Artefakt entfernen.
+  { name: 'coop_aufraeumen', description: 'mcp.aufraeumen',
+    inputSchema: obj({ erledigen: { type: 'boolean', description: 'mcp.p.erledigen' }, entfernen: s('mcp.p.entfernen') }),
+    argv: (a) => (a.entfernen ? ['artefakt', 'entfernen', String(a.entfernen)] : a.erledigen === true ? ['aufraeumen', 'erledigen'] : ['aufraeumen']) },
   { name: 'coop_artefakt_import', description: 'mcp.artefaktImport',
     inputSchema: obj({ datei: s('mcp.p.datei'), titel: s('mcp.p.titel'), herkunft: s('mcp.p.herkunft') }, ['datei', 'titel']),
     argv: (a) => ['artefakt', 'import', String(a.datei), String(a.titel), ...flag('herkunft', a.herkunft)] },
@@ -69,8 +73,8 @@ export const TOOLS: Tool[] = [
       return ['einstellung', 'setze', ...(a.schluessel ? [String(a.schluessel), String(a.wert ?? '')] : []), ...paare]
     } },
   { name: 'coop_uebergabe', description: 'mcp.uebergabe',
-    inputSchema: obj({ stand: s('mcp.p.stand'), offen: { type: 'array', items: { type: 'string' }, description: 'mcp.p.offen' }, naechster: s('mcp.p.naechster') }, ['stand']),
-    argv: (a) => ['uebergabe', String(a.stand), ...(Array.isArray(a.offen) ? a.offen : []).flatMap((x) => ['--offen', String(x)]), ...flag('naechster', a.naechster)] },
+    inputSchema: obj({ stand: s('mcp.p.stand'), offen: { type: 'array', items: { type: 'string' }, description: 'mcp.p.offen' }, naechster: s('mcp.p.naechster'), an: s('mcp.p.an') }, ['stand']),
+    argv: (a) => ['uebergabe', String(a.stand), ...(Array.isArray(a.offen) ? a.offen : []).flatMap((x) => ['--offen', String(x)]), ...flag('naechster', a.naechster), ...flag('an', a.an)] },
 ]
 
 /** Setzt in einem Schema an die Stelle jedes Schlüssels unter `description` den Text in der gewählten Sprache. */

@@ -34,7 +34,8 @@ function OrtFelder(p: { orte: Orte; setze: (o: Orte) => void; offen?: boolean })
 
 const bereinigt = (o: Orte) => ({ deck: (o.deck ?? '').trim(), zustand: (o.zustand ?? '').trim(), socket: (o.socket ?? '').trim() })
 
-export function RechnerAbschnitt() {
+/** `ohneTitel`: im eigenen Bereich der Einstellungen (R-87); `liste`: meldet jede neu geholte Liste (Lampe in der Seitenleiste). */
+export function RechnerAbschnitt(p: { ohneTitel?: boolean; liste?: (l: Lage[]) => void } = {}) {
   const [liste, setListe] = useState<Lage[]>([])
   const [ziel, setZiel] = useState('')
   const [neu, setNeu] = useState<Orte>({})
@@ -43,7 +44,15 @@ export function RechnerAbschnitt() {
   const [arbeitet, setArbeitet] = useState('')
   /** Welcher Eintrag gerade geändert wird, mit den Werten im Feld. */
   const [aendert, setAendert] = useState<{ name: string; orte: Orte } | null>(null)
-  const holen = async () => { try { setListe(await ruf<Lage[]>('rechnerListe')) } catch { /* Kern ohne Rechner */ } }
+  /**
+   * Nur ad hoc signiert (R-95)? Der Kern bestimmt es kurz nach seinem Start, deshalb wird mit der Liste nachgesehen. Ohne
+   * macOS-App (anderes System, Entwicklungsstart) sagt er `unbekannt`, ein Kern davor kennt die Frage nicht: kein Hinweis.
+   */
+  const [adhoc, setAdhoc] = useState(false)
+  const holen = async () => {
+    void ruf<string>('signatur').then((s) => setAdhoc(s === 'adhoc')).catch(() => setAdhoc(false))
+    try { const l = await ruf<Lage[]>('rechnerListe'); setListe(l); p.liste?.(l) } catch { /* Kern ohne Rechner */ }
+  }
   // Der Zustand wechselt von selbst (Abriss, Wiederverbinden); solange der Dialog offen ist, wird nachgesehen.
   useEffect(() => { void holen(); const u = setInterval(() => void holen(), 2000); return () => clearInterval(u) }, [])
   const tun = async (name: string, f: () => Promise<unknown>) => {
@@ -71,8 +80,9 @@ export function RechnerAbschnitt() {
   })
   return (
     <>
-      <h3 style={{ margin: '8px 0 0' }}>{t('einst.rechner')}</h3>
+      {!p.ohneTitel && <h3 style={{ margin: '8px 0 0' }}>{t('einst.rechner')}</h3>}
       <span class="leise">{t('einst.rechner.erklaerung')}</span>
+      {adhoc && <div class="sprachlage fehlt" role="note">{t('einst.rechner.adhoc', { anleitung: t('ui.hilfe') })}</div>}
       {!liste.length && <span class="leise">{t('einst.rechner.keine')}</span>}
       {liste.map((l) => (
         <div key={l.name} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>

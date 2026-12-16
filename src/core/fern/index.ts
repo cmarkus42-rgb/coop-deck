@@ -14,7 +14,7 @@ import { t, type Schluessel } from '../../texte'
 
 export type { Lage, Rechner }
 
-export interface Schritt { was: 'ssh' | 'pfad' | 'deck' | 'fassung' | 'tmux' | 'clis' | 'kern' | 'kennung'; ok: boolean | null; text: string }
+export interface Schritt { was: 'ssh' | 'pfad' | 'deck' | 'fassung' | 'tmux' | 'clis' | 'kern' | 'signatur' | 'kennung'; ok: boolean | null; text: string }
 export interface Testbericht { name: string; ziel: string; ok: boolean; schritte: Schritt[] }
 
 function eingabeFehler(feld: string, p: Pruefung): Error {
@@ -54,6 +54,9 @@ export function bericht(r: Rechner, a: Parameters<typeof sshFehler>[0], u: Pick<
     const mitApp = g.deck.art === 'zustand' || /\.app\/Contents\/Resources\/app$/.test(g.deck.ort)
     schritte.push({ was: 'kern', ok: mitApp || !!g.programme.node, text: mitApp || g.programme.node ? t('fern.test.kernStartbar') : t('fern.test.ohneNode') })
   }
+  // Signatur der App des Kerns dort (R-95), nur bei macOS dort. Ad hoc ist kein Fehler, aber ein Hinweis: dort gehen mit
+  // jedem Neubau die Freigaben verloren. Ein Kern davor sagt nichts dazu: dann „unbekannt“, der Test geht weiter.
+  if (g.kernLaeuft && g.system === 'Darwin') schritte.push({ was: 'signatur', ok: g.kernSignatur === 'fest' ? true : null, text: t(`fern.test.signatur.${g.kernSignatur}` as Schluessel) })
   const h = hindernis(g, r, u)
   if (g.kennung && g.kennung === u.eigeneKennung()) schritte.push({ was: 'kennung', ok: false, text: grundText('selbst', { name: r.name }) })
   else if (h?.grund === 'andererRechner') schritte.push({ was: 'kennung', ok: false, text: grundText('andererRechner', { name: r.name }) })

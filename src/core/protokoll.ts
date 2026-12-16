@@ -209,6 +209,11 @@ export function fragen(projektPfad: string): Frage[] {
   return lies<Frage>(dir(projektPfad, 'fragen'))
 }
 
+/** Eigener Text vom Handy zu einer Frage (R-89): liegt neben der Frage, die Session bekommt nur den Pfad. */
+export function frageAntwortDatei(projektPfad: string, fid: string): string {
+  return path.join(dir(projektPfad, 'fragen'), `${path.basename(fid)}.antwort.md`)
+}
+
 export function frageDatei(projektPfad: string, fid: string): string {
   return path.join(dir(projektPfad, 'fragen'), `${path.basename(fid)}.json`)
 }

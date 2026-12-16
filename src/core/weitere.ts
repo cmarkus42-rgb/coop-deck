@@ -61,6 +61,8 @@ export interface Uebergabe {
   stand: string
   offen: string[]
   naechster?: string
+  /** Herkunft einer Übergabe aus einem anderen Projekt (V16, R-86): Name und Pfad der Quelle, Kennung der Session. */
+  aus?: { projekt: string; pfad: string; sitzung?: string }
   /** Zeitpunkt, an dem der Mensch sie im Artefakt als erledigt weggeklickt hat. Erledigte stehen nicht mehr im Briefing. */
   erledigt?: string
 }
@@ -76,8 +78,19 @@ export function uebergabenNormalisieren(raw: unknown): Uebergaben {
   return {
     format: 1,
     titel: typeof r.titel === 'string' ? r.titel : t('uebergabe.titel'),
-    eintraege: (Array.isArray(r.eintraege) ? r.eintraege : []).filter((e) => e && e.id && typeof e.stand === 'string').map((e) => ({ ...e, offen: Array.isArray(e.offen) ? e.offen.map(String) : [], erledigt: typeof e.erledigt === 'string' && e.erledigt ? e.erledigt : undefined })),
+    eintraege: (Array.isArray(r.eintraege) ? r.eintraege : []).filter((e) => e && e.id && typeof e.stand === 'string').map((e) => ({ ...e, offen: Array.isArray(e.offen) ? e.offen.map(String) : [], erledigt: typeof e.erledigt === 'string' && e.erledigt ? e.erledigt : undefined, aus: ausNormalisieren(e.aus) })),
   }
+}
+
+function ausNormalisieren(x: unknown): Uebergabe['aus'] {
+  if (!x || typeof x !== 'object') return undefined
+  const a = x as Record<string, unknown>
+  if (typeof a.projekt !== 'string' || !a.projekt) return undefined
+  // Die Felder stehen im Briefing des Ziels: ohne Steuerzeichen und Zeilenumbrüche, kurz.
+  const rein = (s: string, max: number) => s.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ').slice(0, max)
+  const projekt = rein(a.projekt, 120).trim()
+  if (!projekt) return undefined
+  return { projekt, pfad: typeof a.pfad === 'string' ? rein(a.pfad, 300) : '', ...(typeof a.sitzung === 'string' && a.sitzung ? { sitzung: rein(a.sitzung, 80) } : {}) }
 }
 
 export function naechsteUebergabeId(u: Uebergaben): string {
@@ -85,7 +98,8 @@ export function naechsteUebergabeId(u: Uebergaben): string {
 }
 
 export function uebergabeAlsText(e: Uebergabe): string {
-  const z = [t('uebergabe.kopf', { id: e.id, datum: e.zeit.slice(0, 10), von: e.von }), '', t('uebergabe.stand', { stand: e.stand })]
+  const kopf = e.aus ? t('uebergabe.kopfAus', { id: e.id, datum: e.zeit.slice(0, 10), von: e.von, projekt: e.aus.projekt, pfad: e.aus.pfad }) : t('uebergabe.kopf', { id: e.id, datum: e.zeit.slice(0, 10), von: e.von })
+  const z = [kopf, '', t('uebergabe.stand', { stand: e.stand })]
   if (e.offen.length) z.push('', t('uebergabe.offen'), ...e.offen.map((o) => `- ${o}`))
   if (e.naechster) z.push('', t('uebergabe.naechster', { text: e.naechster }))
   return z.join('\n')

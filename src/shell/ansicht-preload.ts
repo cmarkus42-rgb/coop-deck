@@ -10,6 +10,7 @@
  * Seiten mit strenger Content-Security-Policy erscheint.
  */
 import { contextBridge, ipcRenderer } from 'electron'
+import { ansichtTaste, feldArt, feldSichtbar, feldVomMenschen, mitLeer, type AnsichtSchrift } from '../core/diktat-feld'
 
 type Werkzeug = 'zeigen' | 'rahmen' | 'pfeil' | 'freihand' | 'text'
 interface Rechteck { x: number; y: number; w: number; h: number }
@@ -363,4 +364,163 @@ window.addEventListener('keydown', (e) => {
     setzeWerkzeug(null)
     ipcRenderer.sendToHost('coop-abbruch')
   }
+}, true)
+
+// --- Diktat in Felder der Seite (R-94) --------------------------------------
+// Das Deck sieht nur das webview-Element, nicht das Feld darin. Hier steht fest, ob ein beschreibbares Feld den Fokus
+// hat, das der Mensch gesetzt hat; dem Deck geht nur ja oder nein. Erkannter Text kommt zurück und wird hier wie
+// getippt eingefügt. Die Seite erreicht diese Kanäle nicht (kein ipcRenderer im Hauptkontext, nur isTrusted zählt).
+
+/** Das Feld mit Fokus, auch in offenen Shadow-Roots, wenn es eines ist, in das diktiert wird. */
+function schreibbar(): HTMLElement | null {
+  let el: Element | null = document.activeElement
+  while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement
+  if (!(el instanceof HTMLElement)) return null
+  const art = feldArt({
+    tag: el.tagName,
+    type: el instanceof HTMLInputElement ? el.type : undefined,
+    readOnly: el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el.readOnly : undefined,
+    disabled: el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el.disabled : undefined,
+    editierbar: el.isContentEditable,
+  })
+  return art ? el : null
+}
+
+/** Letzte echte Geste: Zeit, Tab oder Klick, und bei einem Klick sein Pfad bis zum Dokument. */
+let geste: { zeit: number; tab: boolean; pfad: EventTarget[]; ereignis: Event } | null = null
+let feldEl: HTMLElement | null = null
+let feldGemeldet = false
+function feldMelden(): void {
+  const an = !!feldEl && feldEl.isConnected && schreibbar() === feldEl
+  if (an === feldGemeldet) return
+  feldGemeldet = an
+  try { ipcRenderer.sendToHost('coop-feld', an) } catch { /* Ansicht geht gerade */ }
+}
+/** Lag der Klick auf dem Feld: das Feld selbst oder ein Element darin, oder eine Beschriftung, die zu ihm gehört. */
+const klickAuf = (el: HTMLElement): boolean => !!geste && (geste.pfad.includes(el) || geste.pfad.some((n) => n instanceof HTMLLabelElement && n.control === el))
+/** Ist das Feld zu sehen? Unsichtbare Felder (versteckt, winzig, außerhalb, durchsichtig) wählt niemand. */
+function sichtbar(el: HTMLElement): boolean {
+  const r = el.getBoundingClientRect()
+  const pruefen = (el as HTMLElement & { checkVisibility?: (o: object) => boolean }).checkVisibility
+  return feldSichtbar({
+    breite: r.width, hoehe: r.height, links: r.left, oben: r.top, rechts: r.right, unten: r.bottom,
+    fensterBreite: innerWidth, fensterHoehe: innerHeight,
+    sichtbar: pruefen ? pruefen.call(el, { opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true }) : true,
+    deckkraft: deckkraft(el),
+    getroffen: getroffen(el, r),
+  })
+}
+/** Deckkraft des Feldes mit allen Vorfahren, auch über Shadow-Roots hinweg. */
+function deckkraft(el: Element): number {
+  let d = 1
+  for (let n: Element | null = el; n; n = n.parentElement ?? ((n.getRootNode() as ShadowRoot).host ?? null)) {
+    const o = Number(getComputedStyle(n).opacity)
+    if (Number.isFinite(o)) d *= o
+  }
+  return d
+}
+/** Trifft ein Klick in der Mitte des sichtbaren Teils das Feld selbst? Verdeckte oder weggeschnittene Felder nicht. */
+function getroffen(el: HTMLElement, r: DOMRect): boolean {
+  const x = (Math.max(r.left, 0) + Math.min(r.right, innerWidth)) / 2
+  const y = (Math.max(r.top, 0) + Math.min(r.bottom, innerHeight)) / 2
+  const wurzel = el.getRootNode() as Document | ShadowRoot
+  const t = wurzel.elementFromPoint ? wurzel.elementFromPoint(x, y) : document.elementFromPoint(x, y)
+  return !!t && (t === el || el.contains(t))
+}
+function feldBewerten(): void {
+  const el = schreibbar()
+  // Fokus noch während der Tab-Taste: die Seite setzt ihn selbst und kann die Taste danach noch abfangen. Entschieden
+  // wird nach der Taste (setTimeout in ihrem Hörer), wenn `defaultPrevented` feststeht; bis dahin gilt kein Feld.
+  if (geste?.tab && geste.ereignis.eventPhase !== Event.NONE && el !== feldEl) { feldEl = null; return feldMelden() }
+  // `defaultPrevented` gilt erst, wenn die Seite ihre Ereignisse behandelt hat: hier, nach setTimeout oder bei focusin danach.
+  const g = geste && el ? { zeit: geste.zeit, tab: geste.tab, aufFeld: klickAuf(el), abgefangen: geste.ereignis.defaultPrevented } : null
+  feldEl = el && feldVomMenschen({ jetzt: Date.now(), geste: g, blieb: el === feldEl, sichtbar: el === feldEl || sichtbar(el) }) ? el : null
+  feldMelden()
+}
+// Nach Klick oder Tab hat sich der Fokus gesetzt, sobald die Seite ihr Ereignis behandelt hat. Andere Tasten wählen
+// kein Feld: wer in ein Feld tippt, hat es schon gewählt.
+window.addEventListener('pointerdown', (e) => {
+  if (!e.isTrusted) return
+  geste = { zeit: Date.now(), tab: false, pfad: e.composedPath(), ereignis: e }
+  setTimeout(feldBewerten, 0)
+}, true)
+window.addEventListener('keydown', (e) => {
+  if (!e.isTrusted || e.key !== 'Tab') return
+  const g = { zeit: Date.now(), tab: true, pfad: [], ereignis: e }
+  geste = g
+  // Tab wirkt einmal: auf den Fokuswechsel, den die Taste selbst bewirkt (gleich nach ihrem Ereignis, vor diesem
+  // setTimeout). Danach ist die Geste verbraucht; was die Seite später fokussiert, zählt nicht.
+  setTimeout(() => { feldBewerten(); if (geste === g) geste = null }, 0)
+}, true)
+window.addEventListener('focusin', () => feldBewerten(), true)
+// Verlässt der Fokus das gewählte Feld innerhalb der Seite, ist es nicht mehr gewählt: holt die Seite ihn per Skript
+// zurück, zählt das nicht. Beim Wechsel in ein anderes Fenster bleibt das Element aktiv und das Feld gewählt.
+window.addEventListener('focusout', () => setTimeout(() => {
+  if (feldEl && schreibbar() !== feldEl) feldEl = null
+  feldMelden()
+}, 0), true)
+
+/** Text vor der Einfügemarke, damit ein Diktat nicht am vorigen Wort klebt. */
+function vorDerMarke(el: HTMLElement): string {
+  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return el.value.slice(0, el.selectionStart ?? el.value.length)
+  const sel = getSelection()
+  if (!sel?.rangeCount) return ''
+  const r = document.createRange()
+  r.selectNodeContents(el)
+  r.setEnd(sel.getRangeAt(0).startContainer, sel.getRangeAt(0).startOffset)
+  return r.toString()
+}
+
+/** Fügt ein wie getippt: über den Editierbefehl (mit Rückgängig), sonst direkt mit input-Ereignis. */
+function einfuegen(el: HTMLElement, text: string): void {
+  if (document.execCommand('insertText', false, text)) return
+  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+    el.setRangeText(text, el.selectionStart ?? el.value.length, el.selectionEnd ?? el.value.length, 'end')
+    el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }))
+  }
+}
+
+function schreiben(el: HTMLElement, a: AnsichtSchrift): boolean {
+  if (a.art === 'text') {
+    if (typeof a.text !== 'string' || !a.text) return false
+    einfuegen(el, mitLeer(vorDerMarke(el), a.text))
+    return true
+  }
+  if (a.art === 'zeile') {
+    if (el instanceof HTMLInputElement) return false
+    if (el instanceof HTMLTextAreaElement) einfuegen(el, '\n')
+    else if (!document.execCommand('insertLineBreak')) einfuegen(el, '\n')
+    return true
+  }
+  if (a.art === 'leeren') {
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+      el.select()
+      if (!document.execCommand('delete')) {
+        el.setRangeText('', 0, el.value.length, 'end')
+        el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' }))
+      }
+    } else {
+      getSelection()?.selectAllChildren(el)
+      document.execCommand('delete')
+    }
+    return true
+  }
+  return false
+}
+
+ipcRenderer.on('coop-diktat', (_e, a: AnsichtSchrift) => {
+  // Geschrieben wird nur in das Feld, das der Mensch gesetzt hat und das noch den Fokus hat.
+  const el = feldEl && feldEl.isConnected && schreibbar() === feldEl ? feldEl : null
+  let ok = false
+  try { ok = !!el && !!a && schreiben(el, a) } catch { ok = false }
+  try { ipcRenderer.sendToHost('coop-diktat-ergebnis', ok) } catch { /* Ansicht geht gerade */ }
+})
+
+// Diktat und Zuhören per Taste auch mit dem Fokus in der Seite: die Tasten gehen sonst an die Seite, nicht ans Deck.
+window.addEventListener('keydown', (e) => {
+  const taste = ansichtTaste(e, process.platform === 'darwin')
+  if (!taste) return
+  e.preventDefault()
+  e.stopPropagation()
+  try { ipcRenderer.sendToHost('coop-taste', taste) } catch { /* Ansicht geht gerade */ }
 }, true)

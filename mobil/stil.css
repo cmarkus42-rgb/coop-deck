@@ -60,3 +60,43 @@ form label span { display: block; font-size: 14px; color: var(--leise); margin-b
 .knopf.option small { display: block; font-size: 14px; color: var(--leise); margin-top: 2px; }
 .leise { color: var(--leise); }
 .klein { font-size: 14px; margin: 10px 0 0; }
+
+/* Zwei Ansichten: Eingang und Artefakte lesen (R-90). Auf dem Tablet darf die Lesefläche breiter sein. */
+.ansichten { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; max-width: 640px; margin: 0 auto var(--space-4); }
+.ansichten .knopf { text-decoration: none; }
+.ansichten .knopf.an { --nc-fill: var(--akzent); --nc-text: var(--on-neon); }
+body.liest main, body.liest .ansichten { max-width: 960px; }
+a.knopf.option { text-decoration: none; color: inherit; }
+.lesekopf { display: flex; gap: 12px; align-items: center; margin: 0 0 var(--space-4); }
+.lesekopf .knopf { flex: none; text-decoration: none; }
+.lesekopf h2 { margin: 0; }
+.md { overflow-wrap: anywhere; }
+.md h2, .md h3, .md h4, .md h5, .md h6 { font: 600 20px/1.25 var(--font-text); margin: 22px 0 8px; color: var(--title-ink); }
+.md h3, .md h4, .md h5, .md h6 { font-size: 18px; }
+.md p, .md ul, .md ol, .md blockquote { margin: 0 0 12px; }
+.md ul, .md ol, .karte ul { padding-left: 22px; }
+.md li { margin: 3px 0; }
+.md li.tief { margin-left: 18px; }
+.md blockquote { padding-left: 10px; border-left: 3px solid var(--mint); color: var(--leise); }
+.md hr { border: 0; border-top: var(--stroke-md) solid var(--line-strong); margin: 18px 0; }
+code { font: 0.9em/1.4 var(--font-mono); background: var(--well); padding: 0 3px; }
+pre { background: var(--well); border: var(--stroke-md) solid var(--line-strong); padding: 10px; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+.tabelle { overflow-x: auto; margin: 0 0 12px; }
+table { border-collapse: collapse; font-size: 15px; }
+th, td { border: var(--stroke-sm, 1px) solid var(--line-strong); padding: 6px 8px; text-align: left; vertical-align: top; min-width: 80px; }
+th { background: var(--well); }
+.link { text-decoration: underline; }
+details.punkt { padding: var(--space-3) var(--space-4); }
+details.punkt summary { cursor: pointer; overflow-wrap: anywhere; }
+details.punkt h3 { font: 600 13px/16px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-muted); margin: 12px 0 4px; }
+.karte h3 { font: 600 13px/16px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-muted); margin: 12px 0 4px; }
+.karte.punkt.erledigt { border-left-color: var(--success); }
+.karte.punkt.pruefen { border-left-color: var(--warning); }
+.karte.punkt.in-arbeit { border-left-color: var(--cyan); }
+.karte.punkt.verworfen { opacity: 0.7; }
+.marke { font: 600 12px/16px var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-muted); white-space: nowrap; }
+
+/* Mitlesen (R-91): der Bildschirm der Session, so breit wie er ist; quer wischen statt umbrechen. */
+.bildschirm { font: 12px/1.35 var(--font-mono); white-space: pre; overflow-x: auto; margin: 0; min-height: 50vh; }
+body.liest .ansichten .knopf { font-size: 14px; padding-left: 6px; padding-right: 6px; }

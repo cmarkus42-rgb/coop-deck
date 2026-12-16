@@ -3,7 +3,8 @@
  * Schlüssel aus `oberflaeche-zugang.json`, wie das Fenster, und nicht über `/api/cli`: das Token dort kennt jede
  * Session, und eine Verbindung zu einem anderen Rechner kann dort in Sessions tippen.
  */
-import { kernLage } from '../core/kernlauf'
+import fs from 'fs'
+import { ZUGANG, kernLage } from '../core/kernlauf'
 import { KernVerbindung } from '../ui/kern'
 import type { Lage, Testbericht } from '../core/fern'
 import { t, type Schluessel } from '../texte'
@@ -37,12 +38,23 @@ export function lageZeile(l: Lage): string {
   return `${l.name}${bei}\t${l.ziel}\t${zustand}${mehr ? `\t${mehr}` : ''}`
 }
 
+function gesperrt(datei: string): boolean {
+  try { fs.accessSync(datei, fs.constants.R_OK); fs.closeSync(fs.openSync(datei, 'r')); return false } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code
+    return code === 'EPERM' || code === 'EACCES'
+  }
+}
+
 export async function rechnerBefehl(argv: string[]): Promise<number> {
   const { pos, flag } = flaggen(argv)
   const [was, name] = pos
   if (!was || was === 'hilfe' || was === 'help') { console.log(t('cli.rechner.hilfe')); return 0 }
   const l = kernLage()
-  if (!l.bereit || !l.zugang) { console.error(t('cli.rechner.ohneKern')); return 2 }
+  if (!l.bereit || !l.zugang) {
+    // Läuft der Kern, ist aber sein Zugang nicht lesbar, steht eine Sperre davor: die Sandbox einer Session (R-53).
+    console.error(t(l.laeuft && gesperrt(ZUGANG) ? 'cli.rechner.zugangGesperrt' : 'cli.rechner.ohneKern'))
+    return 2
+  }
   const z = l.zugang
   const v = new KernVerbindung(async () => ({ adresse: `ws://127.0.0.1:${z.port}/kern`, schluessel: z.schluessel }), { warteMs: 10000 })
   v.start()

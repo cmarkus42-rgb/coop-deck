@@ -13,12 +13,12 @@ An artifact is something you talk about with the session and that stays: a roadm
 
 For two screens or a MacBook you can detach the artifact area from the window. The button with the outward arrow in the tab bar on the right turns it into a window of its own. At first nothing changes on screen: the main window becomes as narrow as the space left of the area, and the artifact window stands exactly where the area was. From then on you move and resize both separately, also onto another screen.
 
-- **Docking:** Drag one of the windows with an edge against the matching edge of the other (to within about 20 px) and it snaps on flush when you let go. This works on all four sides. Docked, the main window takes the artifact window along when you move or resize it; the artifact window takes over height and top edge (above and below: width and left edge). Dragging the shared edge of the artifact window resizes the main window like a divider. The header of the artifact window says whether it is **{{ui.ausklinken.angedockt}}** or **{{ui.ausklinken.geloest}}**.
+- **Docking:** Drag one of the windows with an edge against the matching edge of the other (to within about 20 px) and it snaps on flush when you let go. This works on all four sides. Docked, the main window takes the artifact window along when you move or resize it; the artifact window takes over height and top edge (above and below: width and left edge). Dragging the shared edge of the artifact window resizes the main window like a divider. A symbol in the header of the artifact window shows whether it is **{{ui.ausklinken.angedockt}}** (chain link) or **{{ui.ausklinken.geloest}}** (arrow pointing out). Both windows show the same three view buttons in the header as the shared window; the one of the window you are in is lit.
 - **Detaching again:** Drag the docked artifact window a little away.
-- **Bringing it back:** **{{ui.ausklinken.zurueck}}** in the header of either window, or close the artifact window. The tabs come back with it. If it stood against the main window, the main window takes the space of both.
-- **Bring to the front:** When both windows lie on top of each other, say each in full screen on a laptop, **{{ui.ausklinken.zuArtefakten}}** in the main window brings the artifact window to the front and **{{ui.ausklinken.zumHaupt}}** in the artifact window brings the main window. Docked, both are visible anyway and the artifact window shows no such button. On the Mac, ⌘` also switches between the windows.
+- **Bringing it back:** **{{ui.sicht.beide}}** in the header of either window, or close the artifact window. The tabs come back with it. If it stood against the main window, the main window takes the space of both.
+- **Bring to the front:** When both windows lie on top of each other, say each in full screen on a laptop, **{{ui.sicht.rechts}}** in the main window brings the artifact window to the front and **{{ui.sicht.links}}** in the artifact window brings the main window. On the Mac, ⌘` also switches between the windows.
 
-In the artifact window everything works as on the right of the main window: tabs, `coop zeigen`, links from the terminal, notes from the session, marking and feedback. When you switch projects in the main window, the tabs switch along; so do theme and language. Sessions, terminal, inbox, dictation and reading aloud stay in the main window and never run twice. Position, size and whether the area is embedded, detached or docked survive a restart; if the screen from back then is gone, the window appears on the main screen.
+In the artifact window everything works as on the right of the main window: tabs, `coop zeigen`, links from the terminal, notes from the session, marking and feedback. When you switch projects in the main window, the tabs switch along; so do theme and language. Sessions, terminal, inbox, dictation and reading aloud stay in the main window and never run twice; dictation started with ⌘⇧D in the artifact window is recorded by the main window and written into the field there. Position, size and whether the area is embedded, detached or docked survive a restart; if the screen from back then is gone, the window appears on the main screen.
 
 Marks that are open when you detach or bring back the area are lost, because the views reload in the other window. A tab showing a file by its address does not return after a restart; that applies to the embedded area too.
 
@@ -34,12 +34,22 @@ Typed artifacts separate data from presentation. The session changes the data fi
 | **{{typ.fragebogen}}** | Several questions from the session at once, each with a proposal. The answers go back together. |
 | **{{typ.variantenwahl}}** | Two or three drafts side by side: choose and give a reason. |
 | **{{typ.review}}** | Findings with severity, location and state. A session starts from every finding. |
-| **{{typ.uebergabe}}** | State, open points and next step at the end of a session. The next session reads the newest open one in the briefing; click away what is done with **{{typ.uebergabe.erledigt}}**. |
+| **{{typ.uebergabe}}** | State, open points and next step at the end of a session. The next session reads the newest open one in the briefing; click away what is done with **{{typ.uebergabe.erledigt}}**. Handovers from other projects land here with their origin. Each open entry starts a session or goes to one already running. |
 | **{{typ.web}}** | A running page, such as a dev server, as a tab for marking and showing. |
 | **{{typ.frei}}** | Your own HTML in the artifact folder when no type fits. |
 | **{{typ.designsystem}}** | Assigns a design system to the project and shows its colours, type, measures and components. |
 
 Once you have sent from the questionnaire or the variant choice, the button is locked and next to it you read when it was sent. The session reads it as soon as its current step ends; until then nothing visible happens. If you change an answer or the choice, you can send again. The same request never waits twice in one session.
+
+## Tidying up
+
+Artifacts show the current state and should not pile up. `coop aufraeumen` names what is due; in the artifact menu it stands next to the type, for example “answered, tidy up”.
+
+- **Questionnaire:** It lives for one round. Once the answers are worked in, the session enters each as a decision in the project sheet, with date and occasion (“Questionnaire <title>, F3”), and removes the questionnaire itself. A questionnaire without answers older than 14 days is settled with you.
+- **Reports** under `.coop/berichte/`: When all roadmap items a report names are done or dropped, its essentials go into the project sheet or the docs. It is removed only after you have confirmed the list.
+- **Handled items:** Handled feedback and handovers older than 14 days are cleared by `coop aufraeumen erledigen`; the newest handover stays.
+
+`coop artefakt entfernen <id>` removes an artifact with its files; a report under `.coop/berichte/` goes with its file. Project sheet, roadmap and handover always stay. The old state is in Git. Before a push the session works through the list; the briefing of every session says so.
 
 ## Files
 
@@ -73,7 +83,7 @@ You change the state of an item in the view, the session with `coop roadmap stat
 
 A design system is a folder of its own outside the projects: `tokens.json`, `tokens.css`, a `README.md` as the brand book and components under `components/<Name>/`, each with `README.md` and `preview.html`, plus fonts and icons. Several projects can use the same system.
 
-- Under **{{ui.einstellungen}}**, **{{ui.einst.design}}** names the folders that hold the systems. Every subfolder with `tokens.json` is a system.
+- Under **{{ui.einstellungen}}** → **{{ui.einst.b.ordner}}**, **{{ui.einst.design}}** names the folders that hold the systems. Every subfolder with `tokens.json` is a system.
 - Assign: choose the type **{{typ.designsystem}}** under **{{ui.menue.neuesArtefakt}}** and pick the system. A session does it with `coop artefakt neu designsystem "<Name>" --system <id>`; `coop design liste` lists the systems.
 - The tab shows the colours per theme, the type styles with a sample, the measures and every component with its preview and guide.
 - **{{typ.design.loesen}}** in the tab (or `coop artefakt loesen <id>`) removes the assignment from the project. The folder of the system stays untouched.
@@ -82,7 +92,7 @@ A design system is a folder of its own outside the projects: `tokens.json`, `tok
 
 The deck itself follows the design system NeonCipher: the interface, the views of the types and the page for the phone take their colours and fonts from its tokens. **{{ui.thema.nacht}}**, **{{ui.thema.daemmer}}**, **{{ui.thema.glut}}**, **{{ui.thema.tauchgang}}** and **{{ui.thema.tag}}** in the settings are the system's themes night, dusk, ember, scuba-day with scuba, and day; dusk is a muted second night in grey, blue and green, ember a warm third one in umber and sand, with cyan as its counter-colour. Scuba is split like diving gear: the window is light in signal yellow (scuba-day) with text and edges in neoprene black, the selection in deep petrol, the wordmark in black and dark yellow; the terminal and the views of the artefacts stay in dark petrol (scuba). With scuba, the page for the phone follows the phone: yellow when it is light, petrol when it is dark. The switch in the header shows the current theme and cycles through all five.
 
-If you prefer it plainer, choose **BlueCollar** instead of NeonCipher under **{{ui.einst.gestaltung}}** in the settings: neutral surfaces, thin lines, one accent colour, no capitals and no slanted edges, with the themes **{{ui.thema.dunkel}}** and **{{ui.thema.hell}}** (ids `bc-night` and `bc-day`). Text keeps a contrast of 7:1 on every surface there. The interface, the views of the types, the terminal and the page for the phone change together. **{{ui.einst.terminalFarben}}** switches the terminal palette to **{{ui.einst.terminalFarben.farbsicher}}**: red moves towards orange, green towards teal, the two differ in lightness and stay distinguishable with a red-green deficiency. This applies in every design and theme.
+If you prefer it plainer, choose **BlueCollar** instead of NeonCipher under **{{ui.einst.b.darstellung}}** → **{{ui.einst.gestaltung}}** in the settings: neutral surfaces, thin lines, one accent colour, no capitals and no slanted edges, with the themes **{{ui.thema.dunkel}}** and **{{ui.thema.hell}}** (ids `bc-night` and `bc-day`). Text keeps a contrast of 7:1 on every surface there. The interface, the views of the types, the terminal and the page for the phone change together. **{{ui.einst.terminalFarben}}** switches the terminal palette to **{{ui.einst.terminalFarben.farbsicher}}**: red moves towards orange, green towards teal, the two differ in lightness and stay distinguishable with a red-green deficiency. This applies in every design and theme.
 
 ## Connecting your own services (connector)
 

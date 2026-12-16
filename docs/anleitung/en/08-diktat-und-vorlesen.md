@@ -6,10 +6,15 @@ Both run locally: no audio leaves the machine.
 
 ## Dictation
 
-It needs `whisper-cli` and `ffmpeg` on your path and a Whisper model (a file `ggml-….bin`). Enter the path to the model under **Settings**, section **Voice and remote control**.
+It needs `whisper-cli` and `ffmpeg` on your path and a Whisper model (a file `ggml-….bin`). Enter the path to the model under **Settings**, section **Voice**.
 
 - **Dictation** in the header or ⌘⇧D starts and ends the recording.
 - The text goes into the text field the cursor is in, otherwise into the active session. The button names the target.
+- This includes fields in an artifact or web page on the right, such as an answer in a questionnaire: click into it, then dictate. The button then says “the field in …” with the tab's title, and the text appears at the cursor as if you had typed it. ⌘⇧D and ⌘⇧H work while the cursor is there, too.
+- A field counts only if you chose it yourself: by clicking the field or its label, or with Tab. A click elsewhere in the page is not enough, and a field you cannot see never counts. If a page puts the cursor into a field on its own, even after you clicked one of its buttons, dictation keeps going to the session. Password and number fields never receive dictation.
+- The deck does not paste the clipboard into a page by itself, not even with the voice command. Paste there with ⌘V.
+- If the cursor has left the field by the time the text is ready, it does not go to the session but appears as a message.
+- With the artifact area detached, the main window records and the text goes into the field over there. The window that was in front last counts: ⌘⇧D in the artifact window dictates into its field, a click on **Dictation** in the main window into that window's target.
 - The first time, the system asks for permission to use the microphone.
 
 ## Listening
@@ -20,7 +25,7 @@ It needs `whisper-cli` and `ffmpeg` on your path and a Whisper model (a file `gg
 - Switch it off: click again, ⌘⇧H, ⌘⇧D, or say “microphone off”.
 - While the session waits for an approval, listening types nothing into it, not even “send”. The sentence appears as a message. To approve on purpose, say “Deck, send” or use the keyboard. This applies as soon as the CLI has reported its question, usually at the same moment. With pi and in terminals without a CLI there is no such lock.
 - While the deck is reading aloud, only a word that ends it counts, such as “stop” or “enough”. With speakers the microphone hears the voice as well; interrupting works better with headphones.
-- Under **Voice and remote control** you can have every sentence submitted right away.
+- Under **Voice** you can have every sentence submitted right away.
 
 ## Pinning a session
 
@@ -43,11 +48,11 @@ Short commands apply to dictation and listening when you say them on their own. 
 | “pin session”, “unpin session” | hold or release the target |
 | “microphone off” | stop listening |
 
-All of these also work with “Deck, …” in front, as do “Deck, switch to session …” and “Deck, project …” with a name and “Deck, open the inbox”. If you only want that form, switch the short commands off under **Voice and remote control**. The German words (“senden”, “löschen”, “neue Zeile” …) apply alongside.
+All of these also work with “Deck, …” in front, as do “Deck, switch to session …” and “Deck, project …” with a name and “Deck, open the inbox”. If you only want that form, switch the short commands off under **Voice**. The German words (“senden”, “löschen”, “neue Zeile” …) apply alongside.
 
 ## Reading aloud
 
-Under **Voice and remote control** you turn reading aloud on and off; the checkbox takes effect at once, and turning it off stops what is being read. Read aloud are notes and questions of the session you have in front of you, everything a session reports with `coop melden`, and what it says with `coop sagen` (see below).
+Under **Voice** you turn reading aloud on and off; the checkbox takes effect at once, and turning it off stops what is being read. Read aloud are notes and questions of the session you have in front of you, everything a session reports with `coop melden`, and what it says with `coop sagen` (see below).
 
 - Without further settings the voice of the system speaks (`say` on macOS, `espeak-ng` on Linux).
 - For a Piper voice, enter the path of an `.onnx` file. If a pronunciation table lies next to the model, it is used.
@@ -65,4 +70,4 @@ With listening and reading aloud you can work without looking at the screen: you
 
 ## Remote control
 
-A Bluetooth remote can trigger dictation, sending and paging through sessions and tabs. For this you enter a program that reports the keys under **Voice and remote control** and assign the keys.
+A Bluetooth remote can trigger dictation, sending and paging through sessions and tabs. For this you enter a program that reports the keys under **Voice** and assign the keys.

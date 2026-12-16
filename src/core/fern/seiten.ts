@@ -98,14 +98,18 @@ function sicherGleich(a: string, b: string): boolean {
   return x.length === y.length && crypto.timingSafeEqual(x, y)
 }
 
-/** Schlüssel der Seiten eines Rechners hier, abgeleitet aus dem Token des Decks. */
-export function seitenToken(deckToken: string, name: string): string {
-  return crypto.createHmac('sha256', deckToken).update(`fern-seiten:${name}`).digest('hex').slice(0, 48)
+/**
+ * Schlüssel der Seiten eines Rechners hier, abgeleitet aus dem Schlüssel der Seiten dieses Kerns (R-53), nie aus dem
+ * Token der Sessions: sonst schriebe eine Session über die durchgereichten Seiten in Projekte des anderen Rechners.
+ */
+export function seitenToken(schluessel: string, name: string): string {
+  return crypto.createHmac('sha256', schluessel).update(`fern-seiten:${name}`).digest('hex').slice(0, 48)
 }
 
 export interface SeitenKontext {
   ferne: Fernrechner
   port: () => number
+  /** Schlüssel der Seiten dieses Kerns (`deck.seitenToken`). */
   token: () => string
 }
 

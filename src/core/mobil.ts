@@ -16,9 +16,12 @@ import http from 'http'
 import fs from 'fs'
 import path from 'path'
 import crypto from 'crypto'
-import { APP_ROOT, TYPEN, ensureDir, nutzer, innerhalb } from './basis'
+import { APP_ROOT, HOME, TYPEN, ensureDir, nutzer, innerhalb, kurz, readJson, writeFileAtomic, writeJson } from './basis'
 import type { Deck } from './deck'
 import * as pk from './protokoll'
+import { erkennenDatei } from './sprache'
+import * as rm from './roadmap'
+import { tmux } from './tmux/manager'
 import { t, sprache, mobilTexte } from '../texte'
 
 const SEITE = path.join(APP_ROOT, 'mobil')
@@ -31,6 +34,31 @@ const CSP = "default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; s
 export const GRENZE = 300 * 1024 * 1024
 /** So lange bleibt Abgeschicktes auf dem Handy sichtbar, um etwas nachzureichen. */
 const SICHTBAR_MS = 12 * 60 * 60 * 1000
+/** Größte Diktataufnahme: einige Minuten Sprache in jedem Format, das ein Handy aufnimmt. */
+export const DIKTAT_GRENZE = 25 * 1024 * 1024
+/** Längster eigener Text zu einer Frage. */
+const TEXT_GRENZE = 8000
+/**
+ * Was auf dem Gerät lesbar ist (R-90, Tablet Stufe B): typisierte Artefakte, deren Inhalt das Deck selbst kennt.
+ * Freie Artefakte, Web-Seiten und Projektdateien bleiben draußen: sie sind fremder Inhalt (V10).
+ */
+export const LESBAR = ['roadmap', 'projektblatt', 'dokument', 'uebergabe', 'review'] as const
+/** Größte Markdown-Datei, die das Gerät bekommt. */
+const LESEN_GRENZE = 1024 * 1024
+const DIKTAT_ENDUNG: Record<string, string> = { 'audio/mp4': '.m4a', 'audio/x-m4a': '.m4a', 'audio/aac': '.aac', 'audio/webm': '.webm', 'audio/ogg': '.ogg', 'audio/mpeg': '.mp3', 'audio/wav': '.wav', 'audio/x-wav': '.wav' }
+
+/** Wann und von welchem Gerät der Zugang zuletzt benutzt wurde (R-92): ein verlorenes Gerät soll auffallen. */
+export interface Benutzung { zeit: string; geraet: string }
+const BENUTZUNG = path.join(HOME, 'handy-zugang.json')
+/** Häufiger als so schreibt der Server die Benutzung nicht fort: die Seite fragt alle paar Sekunden nach. */
+const BENUTZUNG_TAKT_MS = 60 * 1000
+
+/** Gerät und Browser in zwei Wörtern aus dem User-Agent, ohne Versionsnummern. */
+export function geraetAus(ua: string): string {
+  const g = /iPad/.test(ua) ? 'iPad' : /iPhone/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android' : /Macintosh|Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : ''
+  const b = /EdgA?\//.test(ua) ? 'Edge' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : ''
+  return [g, b].filter(Boolean).join(' · ') || '?'
+}
 
 function gleich(a: string, b: string): boolean {
   const x = Buffer.from(a)
@@ -44,7 +72,26 @@ export class Mobil {
   port = 0
   fehler: string | null = null
 
+  private benutzt: Benutzung | null = readJson<Benutzung | null>(BENUTZUNG, null)
+  private geschrieben = 0
+
   constructor(private deck: Deck) {}
+
+  /** Die letzte Benutzung mit gültigem Schlüssel, oder null, wenn es noch keine gab. */
+  letzteBenutzung(): Benutzung | null {
+    return this.benutzt
+  }
+
+  private vermerke(req: http.IncomingMessage): void {
+    const jetzt = Date.now()
+    const geraet = geraetAus(String(req.headers['user-agent'] ?? ''))
+    const neu = { zeit: new Date(jetzt).toISOString(), geraet }
+    const schreiben = !this.benutzt || this.benutzt.geraet !== geraet || jetzt - this.geschrieben >= BENUTZUNG_TAKT_MS
+    this.benutzt = neu
+    if (!schreiben) return
+    this.geschrieben = jetzt
+    try { writeJson(BENUTZUNG, neu) } catch { /* nur eine Anzeige */ }
+  }
 
   /** Bringt den Server auf den Stand der Einstellungen: starten, anhalten oder auf einen anderen Port umziehen. */
   async anwenden(): Promise<void> {
@@ -100,6 +147,7 @@ export class Mobil {
 
     const auth = this.erlaubt(req, url)
     if (!auth.ok) return verwerfen(403, t('mobil.keinZutritt'))
+    this.vermerke(req)
     if (auth.setzen) res.setHeader('set-cookie', `coop_handy=${this.deck.mobilEinstellung().schluessel}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000`)
 
     if (methode === 'GET') {
@@ -115,6 +163,15 @@ export class Mobil {
       if (url.pathname === '/deck-farben.css' || url.pathname === '/deck-bausteine.css') return datei(path.join(TYPEN, '_lib', url.pathname.slice(1)))
       if (url.pathname.startsWith('/neoncipher/')) return datei(innerhalb(path.join(TYPEN, '_lib', 'neoncipher'), url.pathname.slice('/neoncipher/'.length)))
       if (url.pathname === '/api/lage') return json(200, this.lage())
+      if (url.pathname === '/api/artefakte') return json(200, this.lesbare())
+      if (url.pathname === '/api/bildschirm') {
+        const bild = await this.bildschirm(url.searchParams.get('p') ?? '', url.searchParams.get('s') ?? '')
+        return bild ? json(200, bild) : senden(404, t('server.nichtGefunden'))
+      }
+      if (url.pathname === '/api/artefakt') {
+        const inhalt = this.lesen(url.searchParams.get('p') ?? '', url.searchParams.get('id') ?? '')
+        return inhalt ? json(200, inhalt) : senden(404, t('server.nichtGefunden'))
+      }
       if (url.pathname === '/api/datei') {
         const ziel = this.ziel(url)
         const d = ziel?.a.dateien.find((x) => x.name === url.searchParams.get('name') && x.art === 'bild')
@@ -145,9 +202,36 @@ export class Mobil {
       return json(200, { id: a.id, projekt: p.id })
     }
 
-    // --- Eingang des Decks (UI-10): antworten nur durch Wahl einer Option, die die Session selbst vorgegeben hat.
+    // --- Diktat (R-89): eine Aufnahme wird Text und geht an die Seite zurück, die ihn vor dem Absenden zeigt.
+    // Nichts davon bleibt liegen, und nichts erreicht eine Session, bevor der Mensch es abschickt.
+    if (url.pathname === '/api/diktat') {
+      if (Number(req.headers['content-length'] ?? 0) > DIKTAT_GRENZE) return verwerfen(413, t('server.zuGross'))
+      const typ = String(req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase()
+      const ordner = fs.mkdtempSync(path.join((ensureDir(path.join(HOME, 'diktat')), path.join(HOME, 'diktat')), 'd-'))
+      const datei = path.join(ordner, `aufnahme${DIKTAT_ENDUNG[typ] ?? '.m4a'}`)
+      try {
+        let n = 0
+        const teile: Buffer[] = []
+        for await (const c of req) {
+          n += (c as Buffer).length
+          if (n > DIKTAT_GRENZE) return verwerfen(413, t('server.zuGross'))
+          teile.push(c as Buffer)
+        }
+        if (!n) return json(400, { fehler: t('mobil.leer') })
+        fs.writeFileSync(datei, Buffer.concat(teile))
+        const text = await erkennenDatei(datei, this.deck.einstellungen.get().sprache ?? {})
+        return json(200, { text })
+      } catch (err) {
+        return json(422, { fehler: kurz((err as Error).message, 200) })
+      } finally {
+        fs.rmSync(ordner, { recursive: true, force: true })
+      }
+    }
+
+    // --- Eingang des Decks (UI-10): eine Option wählen, die die Session selbst vorgegeben hat, und/oder eigenen Text geben.
+    // Eigener Text wird nie in eine Session getippt (V10, R-89): er liegt als Datei neben der Frage, die Session bekommt den Pfad.
     if (url.pathname === '/api/antwort' || url.pathname === '/api/gesehen') {
-      const b = JSON.parse((await text(req)) || '{}') as { option?: string; art?: string }
+      const b = JSON.parse((await text(req, TEXT_GRENZE * 4 + 1024)) || '{}') as { option?: string; text?: string; art?: string }
       const p = this.deck.projektFrei(url.searchParams.get('p') ?? '')
       const kennung = url.searchParams.get('id') ?? ''
       if (!p) return json(404, { fehler: t('fehler.projektUnbekannt') })
@@ -156,8 +240,16 @@ export class Mobil {
         if (!f || f.antwort || f.erledigt) return json(404, { fehler: t('frage.fehlt', { id: kennung }) })
         // Heikle Einstellungen bestätigt nur das Fenster des Decks (R-71); der Kern lehnt es von hier ohnehin ab.
         if (this.deck.einstellungsFrage(p, f).einstellung) return json(403, { fehler: t('einst.nurAmDeck') })
-        if (!f.optionen.some((o) => o.id === b.option)) return json(400, { fehler: t('mobil.optionFehlt') })
-        this.deck.frageBeantworten(p.id, f.id, { option: String(b.option) }, 'handy')
+        const eigen = typeof b.text === 'string' ? b.text.trim().slice(0, TEXT_GRENZE) : ''
+        if (b.option !== undefined && !f.optionen.some((o) => o.id === b.option)) return json(400, { fehler: t('mobil.optionFehlt') })
+        if (b.option === undefined && !eigen) return json(400, { fehler: t('mobil.optionFehlt') })
+        let zeile: string | undefined
+        if (eigen) {
+          const datei = pk.frageAntwortDatei(p.pfad, f.id)
+          writeFileAtomic(datei, `${t('mobil.antwortKopf', { titel: f.titel.replace(/\s+/g, ' '), name: nutzer() })}\n\n${eigen}\n`)
+          zeile = t('mobil.antwortDatei', { datei })
+        }
+        this.deck.frageBeantworten(p.id, f.id, { option: b.option === undefined ? undefined : String(b.option), text: zeile }, 'handy')
         return json(200, { ok: true })
       }
       if (b.art === 'hinweis') {
@@ -216,6 +308,77 @@ export class Mobil {
     return p && a && a.status !== 'erledigt' ? { p, a } : null
   }
 
+  /**
+   * Der sichtbare Bildschirm einer laufenden Session als reiner Text (R-91): nur lesen, nur auf Abruf je Session.
+   * Ohne Farben und Steuerzeichen; es gibt von hier keinen Weg zurück in die Session.
+   */
+  async bildschirm(pid: string, sid: string): Promise<{ projekt: string; titel: string; zustand: string; text: string; zeit: string } | null> {
+    const p = this.deck.projektFrei(pid)
+    const s = p ? this.deck.sitzungen.get(sid) : undefined
+    if (!p || !s || s.projektId !== p.id || s.zustand === 'beendet' || !s.tmux) return null
+    let text: string
+    try { text = await tmux(['capture-pane', '-p', '-J', '-t', `=${s.tmux}:`]) } catch { return null }
+    // Leere Zeilen am Ende sind Bildschirmrest, kein Inhalt.
+    text = text.replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '').replace(/\s+$/, '')
+    return { projekt: p.name, titel: s.titel, zustand: s.zustand, text: text.length > 200000 ? text.slice(-200000) : text, zeit: new Date().toISOString() }
+  }
+
+  /** Projekte mit ihren lesbaren Artefakten (R-90), zuletzt benutzte zuerst. */
+  lesbare(): { projekte: { id: string; name: string; artefakte: { id: string; titel: string; typ: string }[] }[] } {
+    const liste = this.deck.projekte.liste()
+      .filter((p) => p.hatCoop && !p.ausgeblendet && !this.deck.heimatSperre(p))
+      .sort((x, y) => (y.zuletzt || 0) - (x.zuletzt || 0) || x.name.localeCompare(y.name))
+      .map((p) => ({
+        id: p.id, name: p.name,
+        artefakte: this.deck.projekte.artefakteMitEingebauten(p).filter((a) => (LESBAR as readonly string[]).includes(a.typ)).map((a) => ({ id: a.id, titel: a.titel, typ: a.typ })),
+      }))
+      .filter((p) => p.artefakte.length)
+    return { projekte: liste.slice(0, 40) }
+  }
+
+  /**
+   * Inhalt eines lesbaren Artefakts als Daten, nie als Seite: das Gerät setzt ihn selbst als Text, ohne HTML.
+   * Markdown kommt nur aus dem Projekt (über `innerhalb`, also ohne gesperrte Dateien und ohne Symlinks hinaus).
+   */
+  lesen(pid: string, aid: string): object | null {
+    const p = this.deck.projektFrei(pid)
+    if (!p || !p.hatCoop) return null
+    const a = this.deck.projekte.artefakt(p, aid)
+    if (!a || !(LESBAR as readonly string[]).includes(a.typ)) return null
+    const kopf = { projekt: p.name, id: a.id, titel: a.titel, typ: a.typ }
+    if (a.typ === 'dokument' || a.typ === 'projektblatt') {
+      const datei = a.quelle && /\.(md|markdown|txt)$/i.test(a.quelle) ? innerhalb(p.pfad, a.quelle) : null
+      if (!datei) return null
+      try {
+        const st = fs.statSync(datei)
+        if (!st.isFile()) return null
+        const roh = fs.readFileSync(datei, 'utf-8')
+        return { ...kopf, markdown: st.size > LESEN_GRENZE ? roh.slice(0, LESEN_GRENZE) : roh, gekuerzt: st.size > LESEN_GRENZE }
+      } catch { return null }
+    }
+    const daten = this.deck.projekte.datenPfad(p, a)
+    const roh = daten ? readJson<Record<string, unknown>>(daten, {}) : {}
+    const text = (x: unknown) => (typeof x === 'string' ? x : '')
+    const texte = (x: unknown) => (Array.isArray(x) ? x.filter((y) => typeof y === 'string') : [])
+    if (a.typ === 'roadmap') {
+      const r = rm.normalisieren(roh)
+      return {
+        ...kopf,
+        meilensteine: r.meilensteine.map((m) => ({ id: m.id, titel: m.titel, ziel: text(m.ziel) })),
+        punkte: r.punkte.map((x) => ({
+          id: x.id, titel: x.titel, status: x.status, meilenstein: x.meilenstein ?? '', beschreibung: text(x.beschreibung), abnahme: texte(x.abnahme),
+          vorschlag: x.vorschlag ? x.vorschlag.status : '', notiz: x.notizen?.length ? text(x.notizen[x.notizen.length - 1].text) : '',
+        })),
+      }
+    }
+    if (a.typ === 'uebergabe') {
+      const eintraege = Array.isArray(roh.eintraege) ? (roh.eintraege as Record<string, unknown>[]) : []
+      return { ...kopf, eintraege: eintraege.filter((e) => e && typeof e === 'object').slice(0, 30).map((e) => ({ id: text(e.id), zeit: text(e.zeit), von: text(e.von), stand: text(e.stand), offen: texte(e.offen), naechster: text(e.naechster), erledigt: !!e.erledigt })) }
+    }
+    const befunde = Array.isArray(roh.befunde) ? (roh.befunde as Record<string, unknown>[]) : []
+    return { ...kopf, gegenstand: text(roh.gegenstand), befunde: befunde.filter((b) => b && typeof b === 'object').map((b) => ({ id: text(b.id), titel: text(b.titel), schwere: text(b.schwere), status: text(b.status), fundstelle: text(b.fundstelle), beschreibung: text(b.beschreibung), vorschlag: text(b.vorschlag) })) }
+  }
+
   /** Was die Seite zeigt: offene und frisch abgeschickte Anfragen aller Projekte, dazu die Projekte, an die man von sich aus etwas schicken kann. */
   lage(): object {
     const jetzt = Date.now()
@@ -244,6 +407,8 @@ export class Mobil {
         art: e.art, projektId: e.projektId, projekt: e.projekt, kennung: e.kennung, titel: e.titel, text: e.art === 'hinweis' ? '' : e.text ?? '', zeit: e.zeit,
         sitzung: s?.titel ?? null, ergebnis: e.art === 'sitzung' ? s?.ergebnis ?? '' : '',
         optionen: e.frage && !e.frage.einstellung ? e.frage.optionen.map((o) => ({ id: o.id, titel: o.titel, beschreibung: o.beschreibung ?? '' })) : [],
+        // Heikle Einstellungen bestätigt nur das Fenster des Decks (R-71): dafür gibt es hier weder Optionen noch Text.
+        amDeck: !!e.frage?.einstellung,
       }
     })
     return { nutzer: nutzer(), eingang, anfragen, projekte: projekte.slice(0, 30).map(({ zuletzt: _z, ...rest }) => rest) }
