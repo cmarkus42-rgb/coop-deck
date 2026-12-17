@@ -238,7 +238,8 @@ export async function pruefen(neben: string, m: Manifest): Promise<{ fehler: str
     const a = abs(neben, e.p)
     // Rechte wie an der Quelle, nie weiter: was dort nur dem Eigentümer gehörte (etwa .env mit 0600), bleibt so.
     await fs.promises.chmod(a, zielRechte(e.r, 'datei', e.x === true))
-    const t = new Date(e.m)
+    // Sekunden mit Bruchteil statt Date: ein Date schneidet unter der Millisekunde ab, die Kopie läge sonst bis zu 1 ms daneben.
+    const t = e.m / 1000
     await fs.promises.utimes(a, t, t)
   }
   // Ordner von unten nach oben, zuletzt der Nebenordner selbst: er wird beim Tausch der Projektordner.
