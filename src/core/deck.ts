@@ -29,9 +29,10 @@ import * as tg from './telegram'
 import * as ds from './design'
 import { Heimaten, type HeimatFrage } from './heimat'
 import * as hr from './heimat-regeln'
+import { Wechselwerk, type WechselUmfeld } from './wechsel'
 import { NAME_MUSTER } from './fern/eingabe'
 import { t, setzeSprache, sprache, istSprache, type Sprache } from '../texte'
-import { THEMA_IDS, DUNKLE_IDS, type DunkelId, type HellId } from './thema'
+import { THEMA_IDS, DUNKLE_IDS, type DunkelId, type HellId, type Dichte } from './thema'
 
 export interface Zeigen {
   projektId: string
@@ -93,6 +94,8 @@ export interface KernEinstellungen {
   telegram?: tg.TelegramEinstellung
   designOrdner?: string[]
   helfer?: helfer.HelferEinstellung
+  /** Ordner für hergeholte Projekte (R-72): Vorgabe für den Zielordner, wenn ein Projekt hierher wechselt. */
+  heimatOrdner?: string
 }
 
 export interface DienstZustand {
@@ -130,6 +133,13 @@ export interface HeimatWeg {
   name(kennung: string): string | undefined
 }
 
+/** Der Weg zum Wechsel der Heimat über andere Rechner (R-72, `fern/wechsel.ts`). */
+export interface WechselWeg {
+  antworten(fid: string, ja: boolean): Promise<string>
+  /** `coop projekt heimat wechseln|stand …`: `rest` beginnt mit `wechseln` oder `stand`. */
+  befehl(o: { rest: string[]; flag: (n: string) => string | undefined; kontext?: Projekt; sitzung?: string; von: string }): Promise<{ code: number; aus: string; wechselFrage?: string }>
+}
+
 export interface BildAuftrag {
   url: string
   breite: number
@@ -148,6 +158,32 @@ export class Deck extends EventEmitter {
   /** Heimat der Projekte (R-63): Zuordnung im Zustand dieses Rechners. */
   heimat = new Heimaten()
   heimatWeg: HeimatWeg | null = null
+  /** Heimat wechseln (R-72). `anstossen` setzt der Weg zu den anderen Rechnern (`fern/wechsel.ts`). */
+  readonly wechselUmfeld: WechselUmfeld = {
+    ich: () => rechner(),
+    projektMitKennung: (k) => this.projektMitKennung(k),
+    laufend: (k) => this.laufendMitKennung(k),
+    heimatEintrag: (k) => this.heimat.eintrag(k),
+    heimatSetzen: (k, x) => {
+      const e = this.heimat.eintraege()
+      if (x) e[k] = x
+      else delete e[k]
+      this.heimat.setzen(e)
+      this.heimatGeaendert()
+    },
+    aufnehmen: (pfad) => { this.projekte.hinzufuegen(pfad); this.emit('projekte') },
+    hinweis: (pfad, text) => {
+      const p = this.projekte.liste().find((x) => x.pfad === pfad)
+      if (!p?.hatCoop) return
+      const h = pk.hinweisAnlegen(p.pfad, { von: 'deck', text })
+      this.emit('hinweis', p.id, h)
+    },
+    ordnerVorgabe: () => this.einstellungen.get().heimatOrdner,
+    geaendert: () => this.heimatGeaendert(),
+  }
+  wechsel = new Wechselwerk(this.wechselUmfeld)
+  /** Fragen und Befehle zum Wechsel brauchen die anderen Rechner; den Weg setzt `fern/wechsel.ts`. */
+  wechselWeg: WechselWeg | null = null
   /** Einstellungen des Kerns. Vorgabe wie im Mux: Sessions starten ohne Rückfragen. */
   einstellungen = new Ablage<KernEinstellungen>(path.join(HOME, 'einstellungen.json'), 1, () => ({ ohneRueckfragen: true }))
   port = 0
@@ -160,7 +196,7 @@ export class Deck extends EventEmitter {
   /** Von der Oberfläche gesetzt: rendert eine Adresse zu einem PNG (CP-06). */
   bildgeber: ((a: BildAuftrag) => Promise<Buffer>) | null = null
   /** Von der Oberfläche gesetzt: nimmt das Fenster des Decks selbst auf (`coop bild --fenster`). */
-  fensterbild: ((o: { zeige?: string; thema?: string }) => Promise<Buffer>) | null = null
+  fensterbild: ((o: { zeige?: string; thema?: string; dichte?: Dichte }) => Promise<Buffer>) | null = null
   /** Mitteilung am Rechner (CP-05): über das Fenster, sonst das System. Liefert, ob sie gezeigt wurde (R-59). */
   mitteiler: ((titel: string, text: string) => Promise<boolean>) | null = null
   /** Vom Kernprozess gesetzt: zeigt einen Ordner im Dateimanager des Systems, über das Fenster (R-82). */
@@ -175,6 +211,8 @@ export class Deck extends EventEmitter {
   seitenWeiche: ((req: import('http').IncomingMessage, res: import('http').ServerResponse) => boolean) | null = null
   /** Dunkles Thema der Oberfläche (NeonCipher night, dusk, ember oder scuba, BlueCollar bc-night); die Seiten des Decks folgen ihm. */
   dunkelThema: DunkelId = 'night'
+  /** Dichte, die die Seiten des Decks aus /lib/texte.js lesen: normal oder kompakt. */
+  dichte: Dichte = 'normal'
   /** Helles Thema (day, im Tauchgang scuba-day, oder bc-day); gilt für die Seiten, wenn das System hell meldet. */
   hellThema: HellId = 'day'
   private waechter = new Map<string, fs.FSWatcher[]>()
@@ -204,6 +242,8 @@ export class Deck extends EventEmitter {
     if (this.einstellungen.get().mobil?.an && !this.einstellungen.get().mobil?.schluessel) this.mobilEinstellen({})
     ensureDir(RUNS)
     this.projekte.suchen()
+    // Was ein Ende des Kerns mitten in einem Wechsel hinterlassen hat (R-72).
+    await this.wechsel.aufraeumen()
     // Dienste, die ein früherer Kern gestartet hat, laufen weiter; dieser übernimmt sie (R-84).
     this.dienstUebernehmen()
     await this.sitzungen.aufnehmen()
@@ -262,8 +302,9 @@ export class Deck extends EventEmitter {
     return { ...rest, name: nutzer(), anzeigesprache: sprache() }
   }
 
-  kernEinstellen(patch: { ohneRueckfragen?: boolean; name?: string; anzeigesprache?: string }): ReturnType<Deck['kernSicht']> {
+  kernEinstellen(patch: { ohneRueckfragen?: boolean; name?: string; anzeigesprache?: string; heimatOrdner?: string }): ReturnType<Deck['kernSicht']> {
     if (typeof patch.ohneRueckfragen === 'boolean') this.einstellungen.get().ohneRueckfragen = patch.ohneRueckfragen
+    if (typeof patch.heimatOrdner === 'string') this.einstellungen.get().heimatOrdner = patch.heimatOrdner.trim() || undefined
     if (typeof patch.name === 'string') { this.einstellungen.get().name = patch.name.trim() || undefined; setzeNutzer(patch.name) }
     this.einstellungen.save()
     if (patch.anzeigesprache) this.spracheSetzen(patch.anzeigesprache)
@@ -348,7 +389,7 @@ export class Deck extends EventEmitter {
   }
 
   startfehler(): string[] {
-    return [this.projekte.fehler, this.sitzungen.fehler, this.heimat.fehler].filter((x): x is string => !!x)
+    return [this.projekte.fehler, this.sitzungen.fehler, this.heimat.fehler, this.wechsel.fehler].filter((x): x is string => !!x)
   }
 
   basis(): string {
@@ -396,12 +437,13 @@ export class Deck extends EventEmitter {
   private rechnerName(kennung: string | undefined): string {
     if (!kennung) return ''
     if (kennung === this.ich()) return rechner().name
-    return this.heimatWeg?.name(kennung) ?? kennung.slice(0, 8)
+    return this.heimatWeg?.name(kennung) ?? this.wechsel.rechnerName(kennung) ?? kennung.slice(0, 8)
   }
 
   /** Was die Oberfläche über die Heimat eines Projekts hier weiß. */
-  heimatSicht(p: Pick<Projekt, 'kennung'>): hr.HeimatSicht {
+  heimatSicht(p: Pick<Projekt, 'kennung'> & { name?: string }): hr.HeimatSicht {
     const e = this.heimat.eintrag(p.kennung)
+    const wechsel = this.wechsel.sperre(p.kennung, p.name ?? '')
     const l = hr.lageAus(e, this.ich())
     const w = e?.wirksam
     const v = e?.erwartet
@@ -409,6 +451,7 @@ export class Deck extends EventEmitter {
       lage: l.lage, festgelegt: !!w,
       ...(w ? { heimat: w.heimat, heimatName: this.rechnerName(w.heimat), gegenstelle: w.gegenstelle, gegenstelleName: this.rechnerName(w.gegenstelle), seit: w.seit } : {}),
       ...(v ? { wartet: { heimat: v.heimat, heimatName: this.rechnerName(v.heimat), gegenstelleName: this.rechnerName(v.gegenstelle), seit: v.seit } } : {}),
+      ...(wechsel ? { wechsel } : {}),
     }
   }
 
@@ -418,6 +461,9 @@ export class Deck extends EventEmitter {
    * alles, was in sein `.coop/` schreibt, nicht das Benutzen (`nutzSperre`).
    */
   heimatSperre(p: Pick<Projekt, 'kennung' | 'name'> & { art?: Projekt['art'] }): string | null {
+    // Im Wechsel (R-72): Quelle, alter Stand am Ziel und verwaiste Kopie sind gesperrt.
+    const w = this.wechsel.sperre(p.kennung, p.name)
+    if (w) return w
     const e = this.heimat.eintrag(p.kennung)
     const l = hr.lageAus(e, this.ich())
     if (l.lage === 'anderswo') return t(p.art === 'werkzeug' ? 'heimat.entwicklungAnderswo' : 'heimat.anderswo', { projekt: p.name, name: this.rechnerName(l.heimat) })
@@ -456,6 +502,7 @@ export class Deck extends EventEmitter {
     const r = hr.annehmen(this.heimat.eintraege(), Array.isArray(meldungen) ? meldungen.slice(0, 500) : [], {
       ich, absender: absender.kennung, jetzt: new Date().toISOString(),
       liegtHier: (k) => !!this.projektMitKennung(k), laufendHier: (k) => this.laufendMitKennung(k), abgelehnt: (nr) => this.heimat.istAbgelehnt(nr),
+      imWechsel: ((im) => (k: string) => im.has(k))(this.wechsel.imWechsel(absender.kennung)),
     })
     const geaendert = this.heimat.setzen(r.eintraege)
     // Der Name, den der Absender sich gibt: ist er hier nicht eingetragen, steht er (gekürzt, als seine Angabe) in der Frage.
@@ -480,7 +527,7 @@ export class Deck extends EventEmitter {
 
   /** Antworten der Gegenstelle auf den eigenen Abgleich (Seite des Absenders). */
   heimatVerarbeiten(gegenstelle: string, antworten: hr.Antwort[], angefragt: ReadonlySet<string>): void {
-    const r = hr.verarbeiten(this.heimat.eintraege(), antworten, gegenstelle, this.ich(), new Date().toISOString(), angefragt)
+    const r = hr.verarbeiten(this.heimat.eintraege(), antworten, gegenstelle, this.ich(), new Date().toISOString(), angefragt, this.wechsel.imWechsel(gegenstelle))
     const geaendert = this.heimat.setzen(r.eintraege)
     if (this.heimatFragen(gegenstelle, r.anfragen) || geaendert) this.heimatGeaendert()
   }
@@ -497,6 +544,11 @@ export class Deck extends EventEmitter {
    */
   async heimatAntworten(fid: string, ja: boolean, woher: 'deck' | 'handy' | 'fern'): Promise<string> {
     if (woher !== 'deck') throw new Error(t('heimat.nurAmDeck'))
+    // Fragen zum Wechsel (R-72) stehen im selben Eingang; beantwortet werden sie dort, wo die anderen Rechner erreichbar sind.
+    if (String(fid).startsWith('wechsel')) {
+      if (!this.wechselWeg) throw new Error(t('heimat.ohneRechner'))
+      return this.wechselWeg.antworten(String(fid), ja)
+    }
     const f = this.heimat.fragen.get(String(fid))
     if (!f) return t('heimat.frageWeg')
     this.heimat.fragen.delete(f.id)
@@ -1585,6 +1637,15 @@ export class Deck extends EventEmitter {
         : t('heimat.frage.befehl', { von: f.befehl?.sitzung ? this.sitzungen.get(f.befehl.sitzung)?.titel ?? f.befehl.von : f.befehl?.von === 'extern' ? t('heimat.vonTerminal') : f.befehl?.von ?? '', ziel: f.befehl?.ziel === 'hier' ? t('heimat.dieserRechner', { name: rechner().name }) : f.befehl?.ziel ?? '' })
       out.push({ art: 'heimat', projektId: f.befehl?.pid ?? this.projektMitKennung(f.projekt)?.id ?? '', projekt: f.name, kennung: f.id, titel: t('heimat.frage.titel', { projekt: f.name }), text, zeit: f.zeit })
     }
+    // Fragen zum Wechsel der Heimat (R-72): ebenso nur im Speicher und nur hier im Fenster zu beantworten.
+    for (const f of this.wechsel.fragen.values()) {
+      const m = f.meldung
+      const name = m ? m.name : f.befehl?.namen.join(', ') ?? ''
+      const text = m
+        ? t(m.quelle === this.ich() ? 'wechsel.frage.quelle' : 'wechsel.frage.ziel', { von: this.rechnerName(m.ausloeser) || f.vonName || '', projekt: m.name, ziel: this.rechnerName(m.ziel) || f.vonName || '', quelle: this.rechnerName(m.quelle) || f.vonName || '', pfad: this.wechsel.zielVorgabe(m.projekt, m.name) ?? t('wechsel.frage.ohneOrdner') })
+        : t('wechsel.frage.befehl', { von: f.befehl?.sitzung ? this.sitzungen.get(f.befehl.sitzung)?.titel ?? f.befehl.wer : t('heimat.vonTerminal'), projekte: name, nach: f.befehl?.nach === 'hier' ? t('heimat.dieserRechner', { name: rechner().name }) : f.befehl?.nach ?? '' })
+      out.push({ art: 'heimat', projektId: m ? this.projektMitKennung(m.projekt)?.id ?? '' : '', projekt: name, kennung: f.id, titel: t('wechsel.frage.titel', { projekt: name }), text, zeit: f.zeit })
+    }
     for (const p of this.projekte.liste()) {
       // Ein Projekt, dessen Heimat anderswo ist, meldet seine Heimat; die Kopie hier zeigt nichts davon (R-63).
       // Ein Werkzeug (R-74) meldet hier nur, dass ein Dienst auf Bestätigung wartet: benutzt wird es an jedem Rechner.
@@ -1991,7 +2052,7 @@ export class Deck extends EventEmitter {
 
   // --- Befehle der Kommandozeile (CP-09, AG-03) --------------------------
 
-  async befehl(argv: string[], kontext: { projektPfad?: string; sitzung?: string }): Promise<{ code: number; aus: string; warteAuf?: string }> {
+  async befehl(argv: string[], kontext: { projektPfad?: string; sitzung?: string }): Promise<{ code: number; aus: string; warteAuf?: string; wechselFrage?: string }> {
     try {
       return await this.befehlAusfuehren(argv, kontext)
     } catch (err) {
@@ -1999,7 +2060,7 @@ export class Deck extends EventEmitter {
     }
   }
 
-  private async befehlAusfuehren(argv: string[], kontext: { projektPfad?: string; sitzung?: string }): Promise<{ code: number; aus: string; warteAuf?: string }> {
+  private async befehlAusfuehren(argv: string[], kontext: { projektPfad?: string; sitzung?: string }): Promise<{ code: number; aus: string; warteAuf?: string; wechselFrage?: string }> {
     const { pos, flag, alle } = argumente(argv)
     const [was, ...rest] = pos
     const ok = (aus: string) => ({ code: 0, aus })
@@ -2028,6 +2089,13 @@ export class Deck extends EventEmitter {
     // Ohne Session gilt nur ein Projekt, das das Deck schon kennt, oder ein Ordner darin: `coop` nimmt keinen Ordner
     // von selbst auf, sonst machte eine Session ohne `sitzung` jeden Ordner zum Projekt (R-97). Aufnehmen tut der Mensch.
     if (kontext.sitzung && !s) throw new Error(t('befehl.sitzungUnbekannt'))
+    // Heimat wechseln (R-72): auch für Projekte, die hier nicht liegen, und für mehrere in einem Zug; das Projekt der
+    // Session oder des Ordners ist nur die Vorgabe. Ein unbekannter Ordner wird dafür nicht als Projekt aufgenommen.
+    if (was === 'projekt' && rest[0] === 'heimat' && (rest[1] === 'wechseln' || rest[1] === 'stand')) {
+      if (!this.wechselWeg) throw new Error(t('heimat.ohneRechner'))
+      const kp = s ? this.projekte.get(s.projektId) ?? undefined : kontext.projektPfad ? this.projekte.beiPfad(String(kontext.projektPfad)) ?? undefined : undefined
+      return this.wechselWeg.befehl({ rest: rest.slice(1), flag, kontext: kp, sitzung: s?.id, von: s?.id ?? 'extern' })
+    }
     const p = s ? this.projekte.get(s.projektId) : kontext.projektPfad ? this.projekte.beiPfad(kontext.projektPfad) : null
     if (!p && !s && kontext.projektPfad && this.projekte.vergessenIst(kontext.projektPfad)) throw new Error(t('befehl.projektVergessen'))
     if (!p && !s && kontext.projektPfad) throw new Error(t('befehl.keinProjektOrdner', { ordner: kontext.projektPfad }))
@@ -2211,6 +2279,12 @@ export class Deck extends EventEmitter {
       }
       case 'bild': {
         if (!this.bildgeber) throw new Error(t('befehl.bildOhneFenster'))
+        // Dichte nur für dieses Bild (--dichte normal|kompakt); ohne die Angabe gilt die eingestellte.
+        const bildDichte = (): Dichte | undefined => {
+          const d = flag('dichte')
+          if (d !== undefined && d !== 'normal' && d !== 'kompakt') throw new Error(t('befehl.bildDichte'))
+          return d as Dichte | undefined
+        }
         // Das Deck selbst: wer an der Oberfläche arbeitet, sieht so, was der Mensch sieht.
         if (flag('fenster') !== undefined) {
           if (!this.fensterbild) throw new Error(t('befehl.bildOhneFenster'))
@@ -2219,7 +2293,7 @@ export class Deck extends EventEmitter {
           const thema = flag('thema')
           if (zeige && !FENSTER_ZEIGE.includes(zeige)) throw new Error(t('befehl.bildZeige', { liste: FENSTER_ZEIGE.join(', ') }))
           if (thema && !(THEMA_IDS as readonly string[]).includes(thema)) throw new Error(t('befehl.bildThema'))
-          writeFileAtomic(ziel, await this.fensterbild({ zeige, thema }))
+          writeFileAtomic(ziel, await this.fensterbild({ zeige, thema, dichte: bildDichte() }))
           return ok(ziel)
         }
         if (!rest[0]) throw new Error(t('befehl.bildWovon'))
@@ -2238,14 +2312,16 @@ export class Deck extends EventEmitter {
         // Ein dunkles Thema für dieses eine Bild: die Seite liest es beim Laden aus /lib/texte.js. Hell oder dunkel meldet das System.
         const dunkel = flag('thema')
         if (dunkel && !(DUNKLE_IDS as readonly string[]).includes(dunkel)) throw new Error(t('befehl.bildThemaSeite'))
-        const vorher = { dunkel: this.dunkelThema, hell: this.hellThema }
+        const vorher = { dunkel: this.dunkelThema, hell: this.hellThema, dichte: this.dichte }
+        const dichte = bildDichte()
+        if (dichte) this.dichte = dichte
         // Mit dem dunklen Thema wechselt auch das helle der Gestaltung, falls das System gerade hell meldet.
         if (dunkel) { this.dunkelThema = dunkel as typeof vorher.dunkel; this.hellThema = dunkel === 'bc-night' ? 'bc-day' : dunkel === 'scuba' ? 'scuba-day' : 'day' }
         let png: Buffer
         try { png = await this.bildgeber({ url, vomDeck, breite: Number(flag('breite')) || 1280, hoehe: Number(flag('hoehe')) || 900 }) }
         // Eine Meldung des Fensters kann die geladene Adresse nennen; an die Session geht sie ohne den Schlüssel.
         catch (e) { throw new Error(ohneSchluessel(String((e as Error)?.message ?? e), this.seitenToken)) }
-        finally { this.dunkelThema = vorher.dunkel; this.hellThema = vorher.hell }
+        finally { this.dunkelThema = vorher.dunkel; this.hellThema = vorher.hell; this.dichte = vorher.dichte }
         const ziel = path.join(coopDir(p), 'ansichten', `${(a?.id ?? 'ansicht').replace(/[^a-z0-9-]/gi, '-')}-${Date.now()}.png`)
         writeFileAtomic(ziel, png)
         return ok(ziel)

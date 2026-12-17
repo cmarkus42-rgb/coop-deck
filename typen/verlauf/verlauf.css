@@ -22,3 +22,13 @@
 .bild.leer div { border: 2px dashed var(--kante); padding: 24px; text-align: center; }
 .gross { position: fixed; inset: 0; z-index: 10; background: color-mix(in srgb, var(--wanne) 88%, transparent); display: flex; align-items: center; justify-content: center; padding: 20px; cursor: zoom-out; }
 .gross img { max-width: 100%; max-height: 100%; border: 2px solid var(--kante-stark); }
+
+/* Kompakt: Rückmeldungen als Abschnitte mit Linie. */
+html[data-dichte='kompakt'] .wahl { gap: 4px; margin: 6px 0 2px; }
+html[data-dichte='kompakt'] .rm { margin-top: 0; padding: 6px 8px 8px 10px; border-top: 0; border-right: 0; border-bottom: 1px solid var(--line); }
+html[data-dichte='kompakt'] .rm header { gap: 8px; }
+html[data-dichte='kompakt'] .rm .stand { padding: 0 4px; border-width: 1px; font-size: 11px; }
+html[data-dichte='kompakt'] :is(.rm .notiz, .rm .marken) { margin-top: 4px; }
+html[data-dichte='kompakt'] .rm .erledigt { margin-top: 6px; padding: 4px 8px; border-top-width: 1px; }
+html[data-dichte='kompakt'] .bilder { gap: 8px; margin-top: 6px; }
+html[data-dichte='kompakt'] .bild img { border-width: 1px; }

@@ -25,8 +25,8 @@ coop — Verbindung einer Session zum Coop Deck
   coop inhalt [neu]                            Inhaltsverzeichnisse der Projektordner: Pfade, oder frisch erzeugen
   coop anfordern "<titel>" [--text "…"] [--art foto|ton|beides] [--warten]     Fotos oder Ton vom Handy
   coop anfrage liste | zeige <kennung> | erledigt <kennung>
-  coop bild <artefakt|datei|adresse> [--breite 1280] [--hoehe 900] [--thema night|dusk|ember|scuba|bc-night]
-  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|ember|scuba|scuba-day|day|bc-night|bc-day]   das Deck selbst
+  coop bild <artefakt|datei|adresse> [--breite 1280] [--hoehe 900] [--thema night|dusk|ember|scuba|bc-night] [--dichte normal|kompakt]
+  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|ember|scuba|scuba-day|day|bc-night|bc-day] [--dichte normal|kompakt]   das Deck selbst
   coop roadmap liste | zeige <R-n> | status <R-n> <offen|in-arbeit|pruefen|erledigt|verworfen> [--notiz "…"]
   coop roadmap neu "<titel>" [--meilenstein <id>] [--beschreibung "…"] [--abnahme "…"]…
   coop roadmap notiz <R-n> "<text>"            (alle roadmap-Befehle: [--artefakt <id>])
@@ -40,6 +40,8 @@ coop — Verbindung einer Session zum Coop Deck
   coop einstellung setze <schlüssel> <wert> [<schlüssel> <wert> …] [--warten]   heikle erst nach Bestätigung im Deck
   coop einstellung probe helfer                Antwortet das Hilfsmodell?
   coop projekt heimat [hier|<rechner>] [--mit <rechner>]   Heimat des Projekts: ansehen, festlegen erst nach Bestätigung im Deck
+  coop projekt heimat wechseln <hier|rechner> [<projekt> …] [--von <rechner>] [--ziel <ordner>] [--warten]   Heimat wechseln, mit Kopie; erst nach Bestätigung an beiden Rechnern
+  coop projekt heimat stand   laufende Wechsel der Heimat mit Fortschritt
 
 Bezüge (--ref) sind die Kennungen, die ein Artefakt vergibt, z. B. roadmap:R-3 oder datei:PROJEKT.md:14.
 Alles liegt als Datei im Projekt unter .coop/ und lässt sich auch direkt lesen und schreiben.

@@ -16,3 +16,12 @@
 .befund .knopf { flex: none; white-space: nowrap; }
 .befund p { margin: 6px 0 0; white-space: pre-wrap; }
 .befund .vorschlag b { font-family: var(--font-display); font-weight: 600; color: var(--mint); }
+
+/* Kompakt: Befunde als Zeilen mit Linie. */
+html[data-dichte='kompakt'] .befund { margin-top: 0; padding: 4px 8px 6px 10px; border-top: 0; border-right: 0; border-bottom: 1px solid var(--line); }
+html[data-dichte='kompakt'] .befund header { gap: 8px; }
+html[data-dichte='kompakt'] .befund .schwere { padding: 0 4px; border-width: 1px; font-size: 11px; }
+html[data-dichte='kompakt'] .befund select.feld { min-height: 20px; padding: 0 2px; font-family: var(--font-text); font-size: 12px; }
+html[data-dichte='kompakt'] .befund p { margin-top: 2px; }
+html[data-dichte='kompakt'] .befund .vorschlag b { font-family: var(--font-text); }
+html[data-dichte='kompakt'] .kopfzahlen { gap: 10px; margin: 4px 0 2px; }

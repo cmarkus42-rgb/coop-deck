@@ -24,3 +24,14 @@
 .ds .md { margin-top: 8px; }
 .ds .md h1 { font-size: 22px; }
 .ds td > code { white-space: nowrap; }
+
+/* Kompakt: Proben und Bausteine enger, Linien 1 px. */
+html[data-dichte='kompakt'] .ds .sprung { margin: 8px 0 2px; padding: 4px 0; gap: 2px 12px; border-width: 1px; font-family: var(--font-text); }
+html[data-dichte='kompakt'] .ds .probe { width: 28px; height: 16px; border-width: 1px; }
+html[data-dichte='kompakt'] .ds .gruppe { margin-bottom: 10px; }
+html[data-dichte='kompakt'] :is(.ds .stil, .ds .baustein) { margin: 4px 0; border: 1px solid var(--line); border-left: var(--stroke-xl) solid var(--kachel-balken); }
+html[data-dichte='kompakt'] .ds .stil { padding: 4px 8px; }
+html[data-dichte='kompakt'] .ds .baustein header { padding: 2px 8px; }
+html[data-dichte='kompakt'] .ds .vorschau { border-width: 1px 0; }
+html[data-dichte='kompakt'] .ds summary { font-family: var(--font-text); }
+html[data-dichte='kompakt'] .ds .md h1 { font-size: 16px; }

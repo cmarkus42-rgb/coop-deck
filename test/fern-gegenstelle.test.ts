@@ -8,6 +8,7 @@
 // In beide Richtungen: dieser Stand hier, der andere dort (bedienbar: Projekt, Session, Eingabe, Ausgabe), und der
 // andere hier, dieser dort. Ein Stand vor R-75 vergleicht selbst noch genau die Fassung und lehnt dann ab; das wird
 // festgehalten, nicht als Fehler gewertet.
+// Dazu: kennt der Stand dort den Wechsel der Heimat nicht (vor R-72), wird mit ihm nichts ausgelöst und nichts abgeglichen.
 process.env.COOP_DECK_SPRACHE = 'de'
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
@@ -138,4 +139,47 @@ test('Der andere Stand hier, dieser dort: verbunden, oder (vor R-75) abgelehnt w
     assert.ok(Array.isArray(await ferne.ruf('dieser', 'projekte')))
   }
   await ferne.trennen('dieser', { stoppen: true })
+})
+
+test('Dieser Stand hier, der andere dort: kennt er den Wechsel der Heimat nicht (vor R-72), bleibt alles ruhig', { skip, timeout: 120000 }, async () => {
+  const { Deck } = await import('../src/core/deck')
+  const { Fernrechner } = await import('../src/core/fern')
+  const { Wechselfahrer, WECHSEL_FERN } = await import('../src/core/fern/wechsel')
+  const { rechner } = await import('../src/core/rechner')
+  const deck = new Deck()
+  const ferne = new Fernrechner({ eigeneKennung: () => rechner().kennung, fassung: FASSUNG_DIESER, zeiten: { ersteMs: 200, maxMs: 2000, pulsMs: 500, stilleMs: 5000, schrittMs: 20000 } })
+  offen.push(ferne as unknown as FernrechnerArt)
+  const w = new Wechselfahrer(deck, ferne, 1e9)
+  ferne.neu('probe@anderer', { deck: path.join(tmp, 'deck-anderer'), name: 'vorher' })
+  const l = await ferne.verbinden('vorher')
+  assert.equal(l.zustand, 'verbunden', String(l.meldung))
+  const kenntWechsel = !WECHSEL_FERN.some((m) => l.fehlt?.methoden.includes(m))
+  console.log(`# dort ${FASSUNG_ANDERER}: ${kenntWechsel ? 'kennt den Wechsel' : `fehlt ${l.fehlt?.methoden.join(', ')}`}`)
+  if (kenntWechsel) return
+  assert.equal(w.kann('vorher'), false)
+  // Ein Projekt hier und eins dort, beide mit Kennung.
+  const hier = path.join(tmp, 'hier-projekt')
+  fs.mkdirSync(path.join(hier, '.coop'), { recursive: true })
+  fs.writeFileSync(path.join(hier, '.coop', 'project.json'), JSON.stringify({ format: 1, id: 'hier-1234', name: 'Hier' }))
+  const p = deck.projekte.hinzufuegen(hier)!
+  const dort = path.join(tmp, 'a', 'wechsel-dort')
+  fs.mkdirSync(path.join(dort, '.coop'), { recursive: true })
+  fs.writeFileSync(path.join(dort, '.coop', 'project.json'), JSON.stringify({ format: 1, id: 'dort-1234', name: 'Dort' }))
+  await ferne.ruf('vorher', 'projektHinzufuegen', [dort])
+  const eingangDort = (await ferne.ruf('vorher', 'eingang') as unknown[]).length
+
+  await w.abgleichen('vorher')
+  await assert.rejects(w.starten({ projekte: [p.kennung!], nach: 'vorher' }), /vorher kann das noch nicht/)
+  assert.match(await w.starten({ projekte: ['dort-1234'], nach: 'hier', ziel: path.join(tmp, 'geholt') }), /vorher kann das noch nicht/)
+  assert.deepEqual(deck.wechsel.liste(), [])
+  assert.equal(deck.heimatSperre(p), null)
+  assert.ok(!fs.existsSync(path.join(tmp, 'geholt')))
+  assert.equal((await w.optionen({ pid: p.id })).rechner[0].kann, false)
+  // Die Verbindung steht weiter und ist bedienbar; dort und hier steht nichts Neues im Eingang.
+  await warte(1500)
+  assert.equal(ferne.lage().find((x) => x.name === 'vorher')!.zustand, 'verbunden')
+  assert.ok(Array.isArray(await ferne.ruf('vorher', 'projekte')))
+  assert.equal((await ferne.ruf('vorher', 'eingang') as unknown[]).length, eingangDort)
+  assert.deepEqual(deck.eingang(), [])
+  await ferne.trennen('vorher', { stoppen: true })
 })

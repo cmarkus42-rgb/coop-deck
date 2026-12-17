@@ -1,0 +1,109 @@
+/*
+ * Kompakt: die Dichte für kleine Schirme (FHD und kleiner), quer zu Gestaltung und Thema. Am Wurzelelement steht
+ * `data-dichte="kompakt"`; das Deck setzt es im Fenster, die Seiten lesen es aus /lib/texte.js (coop.js).
+ *
+ * Kompakt trägt die Formen von BlueCollar (R-54) in den Farben des gewählten Themas: Textschrift statt Pixeltitel,
+ * kein Fehldruck, keine Schnitte, kein Glühen, keine Versalien, flache Flächen statt Platten und harter Schatten.
+ * Dazu kleinere Maße: Grundschrift 13 px, Titel 13 bis 18 px, Steuerelemente 24 px hoch, Zeilen statt Kacheln.
+ * Tasten sind Text in der Akzentfarbe; nur die eine Hauptaktion (.haupt) behält ihre Füllung.
+ *
+ * Werte nur aus Tokens. basis.css (Seiten) und src/ui/stil.css (Fenster) binden die Datei nach den Bausteinen ein. Jede
+ * Regel trägt `html[data-dichte='kompakt']`, damit sie die Regeln der Themen (auch day mit Tintenschatten) überschreibt.
+ * Was nur ein Typ braucht, steht in seiner eigenen CSS-Datei, was nur das Fenster braucht, in src/ui/stil.css.
+ */
+
+/* ---------- Tokens: Zierde auf null, Maße kleiner ---------- */
+html[data-dichte='kompakt'], html[data-dichte='kompakt'] [data-theme] {
+  --shine: transparent;
+  --cyan-glow: transparent;
+  --magenta-glow: transparent;
+  --misprint: transparent;
+  --signal: 0 0 0 0 transparent;
+  --signal-accent: 0 0 0 0 transparent;
+  --sunk: 0 0 0 0 transparent;
+  --cut-sm: 0px;
+  --cut-md: 0px;
+  --cut-lg: 0px;
+  --depth: 0px;
+  --stroke-md: 1px;
+  --stroke-lg: 1px;
+  --stroke-xl: 3px;
+  --font-display: var(--font-text);
+  --space-3: 8px;
+  --space-4: 12px;
+  --space-6: 16px;
+  --space-8: 20px;
+  --space-12: 32px;
+  --control-sm: 24px;
+  --control-md: 28px;
+  --control-lg: 32px;
+  --kachel-flaeche: transparent;
+  --kachel-kante: transparent;
+  --kachel-balken: var(--line-strong);
+  --kachel-schatten: 0 0 0 0 transparent;
+}
+
+/* ---------- Formen von BlueCollar ---------- */
+html[data-dichte='kompakt'] *, html[data-dichte='kompakt'] *::before, html[data-dichte='kompakt'] *::after {
+  text-transform: none !important; letter-spacing: 0 !important; clip-path: none !important; text-shadow: none !important;
+}
+html[data-dichte='kompakt'] :focus-visible { outline-width: 2px !important; }
+
+/* ---------- Seiten: Schrift und Titel ---------- */
+html[data-dichte='kompakt'] body { font-size: 13px; line-height: 1.45; }
+html[data-dichte='kompakt'] :is(h1, h2, h3, .fehldruck) { font-family: var(--font-text); letter-spacing: 0; }
+html[data-dichte='kompakt'] h1 { font-size: 18px; line-height: 24px; margin: 0 0 var(--space-1); color: var(--ink); }
+html[data-dichte='kompakt'] h2 { font-size: 15px; line-height: 20px; margin: var(--space-4) 0 var(--space-1); }
+html[data-dichte='kompakt'] h3 { font-size: 13px; line-height: 18px; margin: var(--space-3) 0 var(--space-1); }
+html[data-dichte='kompakt'] .pixel { font-family: var(--font-text); font-weight: 600; letter-spacing: 0; }
+html[data-dichte='kompakt'] p { margin: 0 0 var(--space-2); }
+html[data-dichte='kompakt'] :is(code, pre, .mono) { font-size: 12px; }
+html[data-dichte='kompakt'] .blatt { max-width: 1100px; padding: var(--space-3) var(--space-4) var(--space-8); }
+html[data-dichte='kompakt'] .blatt.weit { max-width: none; }
+html[data-dichte='kompakt'] :is(th, td) { padding: 3px var(--space-2); }
+html[data-dichte='kompakt'] th { background: var(--surface-overlay); color: var(--ink); font-size: 11px; line-height: 14px; border-bottom-width: 1px; }
+html[data-dichte='kompakt'] tbody tr:hover { background: var(--surface-overlay); }
+html[data-dichte='kompakt'] pre { padding: var(--space-2); border-width: 1px; }
+html[data-dichte='kompakt'] hr { margin: var(--space-4) 0; }
+html[data-dichte='kompakt'] .fehlerkasten { box-shadow: none; }
+html[data-dichte='kompakt'] .fehlerkasten b { font-family: var(--font-text); }
+
+/* ---------- Taste: Text in der Akzentfarbe, Fläche erst unter dem Zeiger ---------- */
+html[data-dichte='kompakt'] .knopf {
+  --nc-fill: transparent; --nc-side: transparent; --nc-inset: 0px; --nc-press: 0px; --nc-text: var(--cyan-ink);
+  min-height: 22px; padding: 0 var(--space-2); gap: var(--space-1);
+  font-family: var(--font-text); font-size: 12px; line-height: 16px; font-weight: 600;
+  filter: none; transform: none;
+}
+html[data-dichte='kompakt'] .knopf::before, html[data-dichte='kompakt'] .knopf::after { border-radius: var(--radius-sm); }
+html[data-dichte='kompakt'] .knopf::after { background: var(--nc-fill); }
+html[data-dichte='kompakt'] .knopf:hover { --nc-fill: var(--surface-overlay); --nc-side: transparent; filter: none; transform: none; }
+html[data-dichte='kompakt'] .knopf:active { filter: none; transform: none; }
+/* Die eine Hauptaktion bleibt gefüllt, damit sie zu finden ist. */
+html[data-dichte='kompakt'] .knopf.haupt { --nc-fill: var(--wahl-voll); --nc-text: var(--auf-wahl-voll); }
+html[data-dichte='kompakt'] .knopf.haupt:hover { --nc-fill: var(--wahl-voll); }
+html[data-dichte='kompakt'] .knopf.an, html[data-dichte='kompakt'] .knopf.an:hover { --nc-fill: var(--cyan-wash); --nc-side: transparent; --nc-text: var(--ink); }
+html[data-dichte='kompakt'] .knopf.gefahr { --nc-fill: transparent; --nc-text: var(--danger-ink); }
+html[data-dichte='kompakt'] .knopf.gefahr:hover { --nc-fill: var(--danger-wash); }
+html[data-dichte='kompakt'] .knopf.mikro.nimmt { --nc-fill: var(--danger); --nc-text: var(--on-neon); }
+html[data-dichte='kompakt'] .knopf.mikro.erkennt { --nc-fill: var(--warning); --nc-text: var(--on-neon); }
+html[data-dichte='kompakt'] .knopf.flach { --nc-text: var(--ink); }
+html[data-dichte='kompakt'] .knopf:disabled, html[data-dichte='kompakt'] .knopf[aria-disabled="true"] { --nc-fill: transparent; --nc-text: var(--ink-faint); }
+html[data-dichte='kompakt'] .knopf.satz { font-size: 13px; font-weight: 500; }
+html[data-dichte='kompakt'] .knopf .nc-icon { width: 16px; height: 16px; }
+html[data-dichte='kompakt'] .knopf.icon { width: var(--control-sm); }
+
+/* ---------- Feld, Lampe, Zähler, Etikett, Platte ---------- */
+html[data-dichte='kompakt'] .feld { min-height: var(--control-sm); padding: 0 var(--space-2); font-size: 13px; line-height: 18px; border-width: 1px; border-color: var(--line); border-radius: var(--radius-sm); box-shadow: none; }
+html[data-dichte='kompakt'] .feld:hover { border-color: var(--line-strong); }
+html[data-dichte='kompakt'] textarea.feld { padding: var(--space-1) var(--space-2); }
+html[data-dichte='kompakt'] select.feld { padding: 0 var(--space-1); }
+html[data-dichte='kompakt'] .led { width: 8px; height: 8px; filter: none; }
+html[data-dichte='kompakt'] .led.wartet { width: 0; height: 0; border-left-width: 5px; border-right-width: 5px; border-bottom-width: 8px; }
+html[data-dichte='kompakt'] .zaehler { border-radius: var(--radius-pill); font-size: 11px; line-height: 14px; }
+html[data-dichte='kompakt'] .etikett { transform: none !important; border-radius: var(--radius-sm); padding: 1px var(--space-2); font-size: 11px; line-height: 14px; }
+html[data-dichte='kompakt'] .platte { --nc-edge: var(--line); --nc-face: var(--surface); filter: none; }
+html[data-dichte='kompakt'] .platte::before, html[data-dichte='kompakt'] .platte::after { border-radius: var(--radius-sm); }
+html[data-dichte='kompakt'] ::-webkit-scrollbar { width: 8px; height: 8px; }
+html[data-dichte='kompakt'] ::-webkit-scrollbar-thumb { border-radius: var(--radius-pill); }
+html[data-dichte='kompakt'] .nc-icon--lg { width: 18px; height: 18px; }

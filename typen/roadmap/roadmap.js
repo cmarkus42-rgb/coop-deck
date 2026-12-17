@@ -36,7 +36,9 @@
       meine.map((s) => el('span', { class: 'sitzung', title: t('typ.roadmap.sitzung', { titel: s.titel, zustand: wort('typ.sitzung.', s.zustand) }) + (s.ergebnis ? ' — ' + s.ergebnis : '') }, el('span', { class: `led ${s.zustand}` }))),
       el('select', { class: `feld status s-${p.status}`, onchange: (e) => schreibe((d) => { const x = d.punkte.find((y) => y.id === p.id); x.status = e.target.value; delete x.vorschlag }) },
         STATUS.map((v) => el('option', { value: v, selected: v === p.status, text: t('typ.status.' + v) }))),
-      el('button', { class: 'knopf', text: t('typ.allg.sitzungStarten'), title: t('typ.roadmap.startenTitel'), onclick: () => aktion({ art: 'sitzung-starten', artefakt: window.coop.aid, punkt: p.id, titel: p.titel }) }))
+      // Kompakt zeigt nur das Symbol (roadmap.css); Name und Erklärung stehen in der Quickinfo und für Screenreader im Label.
+      el('button', { class: 'knopf starten', title: `${t('typ.allg.sitzungStarten')} — ${t('typ.roadmap.startenTitel')}`, 'aria-label': t('typ.allg.sitzungStarten'), onclick: () => aktion({ art: 'sitzung-starten', artefakt: window.coop.aid, punkt: p.id, titel: p.titel }) },
+        el('span', { class: 'nc-icon ic-play', 'aria-hidden': 'true' }), el('span', { class: 'wort', text: t('typ.allg.sitzungStarten') })))
 
     const vorschlag = p.vorschlag ? el('div', { class: 'vorschlag' },
       el('span', {}, el('b', { class: 'pixel', text: t('typ.roadmap.schlaegtVor', { von: p.vorschlag.von, status: wort('typ.statuswert.', p.vorschlag.status) }) }), p.vorschlag.notiz ? ` — ${p.vorschlag.notiz}` : ''),

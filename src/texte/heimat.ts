@@ -36,7 +36,7 @@ export const de = {
   'heimat.frage.befehl': '{von} möchte die Heimat auf {ziel} legen.',
 
   'ui.heimat.titel': 'Heimat',
-  'ui.heimat.text': 'Nur der Heimatrechner schreibt in .coop/ und führt die Sessions des Projekts. An anderen Rechnern öffnet das Deck es über die Verbindung. Festlegen braucht beide Rechner und deine Bestätigung an beiden.',
+  'ui.heimat.text': 'Nur die Heimat eines Projekts führt seine Sessions und schreibt in .coop/; an anderen Rechnern ist es lesbar. Zu einem anderen Rechner wandert es mit „Projekt hierher holen“ oder „Projekt an … geben“.',
   'ui.heimat.frei': 'Keine Heimat festgelegt: das Projekt gilt, wo es liegt.',
   'ui.heimat.hier': 'Heimat: dieser Rechner ({name}), mit {mit} seit {seit}.',
   'ui.heimat.dort': 'Heimat: {name}, mit {mit} seit {seit}.',
@@ -105,7 +105,7 @@ export const en: Record<keyof typeof de, string> = {
   'heimat.frage.befehl': '{von} wants to move the home to {ziel}.',
 
   'ui.heimat.titel': 'Home',
-  'ui.heimat.text': 'Only the home computer writes into .coop/ and runs the project’s sessions. On other computers the deck opens it through the connection. Setting it needs both computers and your confirmation on both.',
+  'ui.heimat.text': 'Only the home of a project runs its sessions and writes into .coop/; on other computers it is readable. It moves to another computer with “Bring project here” or “Give project to …”.',
   'ui.heimat.frei': 'No home set: the project is at home where it lies.',
   'ui.heimat.hier': 'Home: this computer ({name}), with {mit} since {seit}.',
   'ui.heimat.dort': 'Home: {name}, with {mit} since {seit}.',

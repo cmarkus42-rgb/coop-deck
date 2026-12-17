@@ -17,13 +17,14 @@ import * as typen from './typen'
 import * as mobil from './mobil'
 import * as fern from './fern'
 import * as heimat from './heimat'
+import * as wechsel from './wechsel'
 
 export type Sprache = 'de' | 'en'
 export const SPRACHEN: Record<Sprache, string> = { de: 'Deutsch', en: 'English' }
 
 const TEXTE = {
-  de: { ...kern.de, ...ui.de, ...typen.de, ...mobil.de, ...fern.de, ...heimat.de },
-  en: { ...kern.en, ...ui.en, ...typen.en, ...mobil.en, ...fern.en, ...heimat.en },
+  de: { ...kern.de, ...ui.de, ...typen.de, ...mobil.de, ...fern.de, ...heimat.de, ...wechsel.de },
+  en: { ...kern.en, ...ui.en, ...typen.en, ...mobil.en, ...fern.en, ...heimat.en, ...wechsel.en },
 }
 
 export type Schluessel = keyof typeof TEXTE.de

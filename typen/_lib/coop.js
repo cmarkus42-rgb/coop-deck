@@ -30,6 +30,15 @@
   // eingestellt hat. Im Tauchgang meldet das Fenster dunkel: im Deck stehen die Seiten im dunklen scuba.
   const themaSetzen = () => { document.documentElement.dataset.theme = thema && thema.matches ? (['scuba-day', 'bc-day'].includes(TEXTE.hell) ? TEXTE.hell : 'day') : ['dusk', 'ember', 'scuba', 'bc-night'].includes(TEXTE.dunkel) ? TEXTE.dunkel : 'night' }
   themaSetzen()
+  // Dichte (normal oder kompakt für kleine Schirme), wie das Deck sie eingestellt hat; ändert sie sich, lädt das Deck neu.
+  // `auto`: kompakt, solange der Bildschirm höchstens Full HD hat (wie KOMPAKT_BIS in src/core/thema.ts).
+  const dichteSetzen = () => {
+    const klein = window.screen.width <= 1920 && window.screen.height <= 1080
+    if (TEXTE.dichte === 'kompakt' || (TEXTE.dichte === 'auto' && klein)) document.documentElement.dataset.dichte = 'kompakt'
+    else delete document.documentElement.dataset.dichte
+  }
+  dichteSetzen()
+  if (TEXTE.dichte === 'auto') window.addEventListener('resize', dichteSetzen)
   if (thema && thema.addEventListener) thema.addEventListener('change', themaSetzen)
 
   // Freie Artefakte laufen abgeschottet (/u/…): Sie können sich zeigen lassen, aber die Schnittstelle des Decks nicht benutzen.

@@ -77,7 +77,8 @@ export class Heimatabgleich implements HeimatWeg {
     if (!l?.kennung || !this.ferne.verbunden().includes(name)) return
     const r = rechner()
     try {
-      const meldungen = meldungenFuer(this.deck.heimat.eintraege(), l.kennung)
+      // Projekte im Wechsel mit diesem Rechner (R-72) gehen nur als solche hinaus; ihre Einträge führt der Wechsel.
+      const meldungen = meldungenFuer(this.deck.heimat.eintraege(), l.kennung, this.deck.wechsel.imWechsel(l.kennung))
       const antworten = await this.ferne.ruf(name, 'heimatAbgleich', [{ kennung: r.kennung, name: r.name }, meldungen], ABGLEICH_MS)
       this.deck.heimatVerarbeiten(l.kennung, Array.isArray(antworten) ? (antworten as Antwort[]) : [], new Set(meldungen.map((m) => m.projekt)))
     } catch { /* nicht erreichbar oder älteres Deck dort: nichts ändert sich */ }

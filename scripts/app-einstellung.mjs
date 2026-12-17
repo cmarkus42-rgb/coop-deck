@@ -88,3 +88,31 @@ export function meldungFehlt(name, quelle) {
     'Ohne feste Signatur bauen: COOP_DECK_SIGNATUR nicht setzen und signatur.lokal entfernen.',
   ].join('\n')
 }
+
+/**
+ * Prüft nach dem Bau, ob die App wirklich mit der eingestellten Identität signiert ist (Ausgabe von
+ * `codesign -d -v -r- <App>`, die auf stderr kommt). Gibt den Grund zurück, wenn nicht, sonst undefined.
+ * Anlass: Über SSH fand der Bau die Identität im Schlüsselbund, durfte den privaten Schlüssel aber nicht benutzen;
+ * electron-builder meldete „signing“ und hinterließ eine App mit Signatur „adhoc, linker-signed“, die
+ * `codesign --verify` ablehnt (MacBook, 15.12.2026).
+ */
+export function signaturPruefen(ausgabe, hash, verifiziert) {
+  if (/^Signature=adhoc$/m.test(ausgabe) || /flags=0x[0-9a-f]*\([^)]*adhoc/.test(ausgabe)) return 'die App ist nur ad hoc signiert'
+  const leaf = /certificate leaf = H"([0-9a-f]{40})"/i.exec(ausgabe)?.[1]
+  if (!leaf) return 'die App trägt keine Signatur mit Zertifikat'
+  if (leaf.toUpperCase() !== hash.toUpperCase()) return `die App ist mit einem anderen Zertifikat signiert (${leaf.toUpperCase()})`
+  if (!verifiziert) return '`codesign --verify --deep --strict` lehnt die App ab'
+  return undefined
+}
+
+/** Meldung, wenn die gebaute App die Prüfung nicht besteht. */
+export function meldungUnsigniert(app, grund, ablage) {
+  return [
+    `Die gebaute App ist nicht richtig signiert: ${grund}.`,
+    `  ${app}`,
+    `Sie liegt jetzt unter ${ablage}, damit sie niemand an Stelle der laufenden App tauscht.`,
+    'Häufige Ursache: Bau über SSH. Dort ist der Schlüssel im Schlüsselbund zwar zu finden, aber ohne Rückfrage nicht',
+    'zu benutzen. Am Rechner selbst im Terminal bauen und die Frage nach dem Schlüssel mit „Immer erlauben“ beantworten;',
+    'danach geht es auch über SSH, solange der Schlüsselbund entsperrt ist.',
+  ].join('\n')
+}

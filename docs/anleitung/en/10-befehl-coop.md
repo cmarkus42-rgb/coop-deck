@@ -25,8 +25,8 @@ coop — connects a session to the Coop Deck
   coop inhalt [neu]                            Tables of contents of the project folders: paths, or regenerate
   coop anfordern "<title>" [--text "…"] [--art foto|ton|beides] [--warten]     photos or audio from the phone
   coop anfrage liste | zeige <id> | erledigt <id>
-  coop bild <artifact|file|url> [--breite 1280] [--hoehe 900] [--thema night|dusk|ember|scuba|bc-night]
-  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|ember|scuba|scuba-day|day|bc-night|bc-day]   the deck itself
+  coop bild <artifact|file|url> [--breite 1280] [--hoehe 900] [--thema night|dusk|ember|scuba|bc-night] [--dichte normal|kompakt]
+  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|ember|scuba|scuba-day|day|bc-night|bc-day] [--dichte normal|kompakt]   the deck itself
   coop roadmap liste | zeige <R-n> | status <R-n> <offen|in-arbeit|pruefen|erledigt|verworfen> [--notiz "…"]
   coop roadmap neu "<title>" [--meilenstein <id>] [--beschreibung "…"] [--abnahme "…"]…
   coop roadmap notiz <R-n> "<text>"            (all roadmap commands: [--artefakt <id>])
@@ -40,6 +40,8 @@ coop — connects a session to the Coop Deck
   coop einstellung setze <key> <value> [<key> <value> …] [--warten]   sensitive ones only after confirmation in the deck
   coop einstellung probe helfer                does the helper model answer?
   coop projekt heimat [hier|<computer>] [--mit <computer>]   the project's home: show it; setting it needs confirmation in the deck
+  coop projekt heimat wechseln <hier|computer> [<project> …] [--von <computer>] [--ziel <folder>] [--warten]   move the home, with a copy; only after confirmation on both computers
+  coop projekt heimat stand   running moves of the home with progress
 
 Commands and flags are German words in every language of the deck: artefakt = artifact, zeigen = show,
 hinweis = note, frage = question, antwort = answer, bild = image, rueckmeldung = feedback, sitzung = session,

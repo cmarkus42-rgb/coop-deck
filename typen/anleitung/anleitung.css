@@ -21,3 +21,14 @@
   .hilfe nav a { border-left: 0; border-bottom: 3px solid transparent; }
   .hilfe nav a.aktiv { border-bottom-color: var(--mint); }
 }
+
+/* Kompakt: schmalere Navigation, Textschrift, engere Abstände. */
+html[data-dichte='kompakt'] .hilfe { gap: 16px; padding: 10px 14px 32px; max-width: none; }
+html[data-dichte='kompakt'] .hilfe nav { width: 170px; top: 10px; gap: 0; }
+html[data-dichte='kompakt'] .hilfe nav a { padding: 2px 8px; font-family: var(--font-text); font-size: 13px; }
+html[data-dichte='kompakt'] .hilfe main h2 { margin-top: 18px; }
+html[data-dichte='kompakt'] .hilfe main li { margin: 1px 0; }
+html[data-dichte='kompakt'] .hilfe main code { font-size: 12px; }
+html[data-dichte='kompakt'] .hilfe main table { font-size: 12px; }
+html[data-dichte='kompakt'] :is(.hilfe main th, .hilfe main td) { padding: 2px 6px; }
+html[data-dichte='kompakt'] .hilfe .weiter { margin-top: 20px; border-top-width: 1px; }

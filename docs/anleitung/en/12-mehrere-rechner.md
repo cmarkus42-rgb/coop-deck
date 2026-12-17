@@ -103,11 +103,11 @@ Pages from there are foreign content. Each computer gets its own storage for its
 
 When the same project lies on two computers (a copy, a synced folder), both cores could write into its `.coop/` and run sessions there. That is what the home is for: only the core of the home computer writes the project's `.coop/`, and only there do its sessions run. On the other computer the deck opens the project through the connection, like a project that only lies there.
 
-Without a setting every project is at home where it lies, and everything stays as before, also without network. When the same project lies here and on a connected computer and no home is set, its row in the project bar carries a quiet note; a click on it leads to setting one. The deck recognises the same project by the identifier in `.coop/project.json`, not by its path.
+Without a setting every project is at home where it lies, and everything stays as before, also without network. When the same project lies here and on a connected computer and no home is set, its row in the project bar carries a quiet note; a click on it opens the dialog **Home**. The deck recognises the same project by the identifier in `.coop/project.json`, not by its path.
 
 ### Setting it
 
-Once other computers are listed, the footer of an open project shows **Home** or **Home: this computer**. The dialog shows the situation here and on each connected computer and offers what is possible: **Home: this computer**, or the home on a computer where the project also lies. In the terminal:
+Once other computers are listed, the footer of an open project shows **Home** or **Home: this computer**. The dialog shows the situation here and on each connected computer. At the top, under **Bring or give the project**, are the ways to move the project together with its state (see below). Set apart below, only when the project lies on both computers, is **Already on both computers**: there you set the home without copying anything, with **Home: this computer** or the home on the other computer. In the terminal:
 
 ```
 coop projekt heimat              # shows the home
@@ -119,7 +119,58 @@ A setting only applies once someone has agreed in the window on both computers: 
 
 When `coop projekt heimat` comes from a session, it sets nothing but puts the question into this deck's inbox; only your click there counts. The session gets the result as a line the deck writes. Moving the home elsewhere only works while no session of the project runs here.
 
-The assignment lives in the state folder of both computers (`heimat.json`), with time and counterpart; the project itself does not change. Switching means setting it again, again with agreement on both. The files do not move along: if the copy on the new home computer is older, its state applies.
+The assignment lives in the state folder of both computers (`heimat.json`), with time and counterpart; the project itself does not change. Setting it carries no files: if the copy on the new home computer is older, its state applies. To move the project together with its state, bring it or give it.
+
+### Bring a project here, give a project to another computer
+
+For projects you work on sometimes on one computer and sometimes on the other, for instance travelling without network: the project is copied once in full through the existing connection, and afterwards only the target computer works on it. From then on it is the home and needs no connection for that. The previous computer is locked: the files stay there readable, but no sessions run for it and the deck writes nothing into it. Going back is the same action in the other direction; lending and returning are the same action twice. There is still only one computer that writes; nothing is merged.
+
+Both directions are in the menu of the project bar (right-click on the project), with the other computer's name:
+
+- **Give project to … …** on a project whose home is this computer, one entry for each connected computer.
+- **Bring project here from … …** on a project whose home is another connected computer.
+
+The same ways are in the dialog **Home** under **Bring or give the project**. The dialog that opens says in one sentence what happens, and names:
+
+- what travels along: the whole project including `.coop/`, also `.env` and other files with credentials; it is copied only through the SSH connection;
+- what is not copied: the patterns from `.coop/heimat-ausschluss.txt` (see below);
+- what stays behind: the CLI conversation histories;
+- that both computers have to agree.
+
+If sessions of the project are still running, here or there, the dialog names them; only once they have ended does it allow the action. When bringing a project here you choose the **Target folder here**. If the project already lies on both computers, **Set home only** is set apart below, for the case that both states are already the same: then no file changes.
+
+After the click the action waits for agreement on the other computer. If no deck window is open there, the dialog says so: the confirmation waits there in the inbox until you open it. If the other computer does not know this action yet because an older version of the deck runs there, the dialog says that it cannot do this yet and does not allow the action. The connection is not affected, and no item appears in the inbox; update the deck there and try again.
+
+In the terminal:
+
+```
+coop projekt heimat wechseln <computer> [<project> …]   # from here to that computer
+coop projekt heimat wechseln hier [<project> …] [--von <computer>] [--ziel <folder>]   # bring it here
+coop projekt heimat wechseln … --warten                  # shows progress and the final state
+coop projekt heimat stand                                # running moves
+```
+
+Without project names the project in whose folder the command runs applies. As with setting the home, the command only counts after your click in this deck's inbox, and on the other computer you also agree in the window (**Agree** or **Decline**). Both computers must be connected for this.
+
+Where the project goes on the target: if it already lies there, to the same place; otherwise into the **Folder for fetched projects** under its name. You set it under **Settings** → **Folders** (setting `heimatOrdner`). You can change the folder before agreeing. The deck puts nothing into a folder that holds something else.
+
+The project's sessions must be ended first, on both computers, otherwise the deck refuses the action. CLI conversation histories do not move along; a session on the new computer starts without them, and resuming across the move is not promised.
+
+What is not copied is listed in the project in `.coop/heimat-ausschluss.txt`, one pattern per line; the file is created at the first move with `node_modules`, `.venv*`, `dist` and `release`. The `.gitignore` does not count for this. On the target a note in the inbox says what is missing and has to be recreated (for instance with `npm ci`), and which links pointing outside the project did not come along.
+
+This is how the action runs, and where it stands if it breaks off at some point (connection lost, a core ends, disk full):
+
+1. Agreement on both computers. From now on the project is locked at the home. Break-off: the lock goes away, nothing else has happened.
+2. Copy into a hidden side folder next to the target folder, file by file. Break-off: the side folder is discarded (at the latest at the next contact), the home stays where it was, with its state unchanged.
+3. Check on the target: every file, size and checksum, nothing extra. Break-off as in 2.
+4. Handover at the previous home, only if nothing has changed there since the copy. If something changed, the move is cancelled; try again later.
+5. Acceptance on the target: an existing old state becomes a backup next to it (`<name>.coop-sicherung-<time>`), the copy takes its place, the computer is home. If it breaks between 4 and 5, for a while neither is home, never both; it continues at the next contact.
+
+During the move the project carries the mark **in transit** in the project bar; the dialog shows the progress and **Cancel transfer** while cancelling is still possible. Running actions, questions from the other computer and taking back are in the dialog **Home** under **Bring and give**.
+
+#### When the other computer stays away
+
+If the project moved to a computer that does not come back (forgotten, broken, without network), you can **Take back** at the previous home without a connection, with explicit confirmation. Then the state from before the move applies there again, usable at once. What was changed on the other computer in the meantime does not come along. At the next contact the other computer shows its copy as orphaned: locked, nothing discarded, nothing copied back. There you save it with **Save orphaned copy as a folder** as a folder (`<name>.coop-verwaist-<time>`); take over what you need from it by hand. If the other computer is connected, taking back is not possible: then move back the regular way, and its state comes along.
 
 ### On the computer that is not home
 

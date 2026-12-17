@@ -29,6 +29,7 @@ Dazu, seit Kurzem:
 - **Unterwegs am Handy.** Fragen einer Session mit einer Option, eigenem Text oder Diktat beantworten, Artefakte eines Projekts lesen, eine laufende Session mitlesen.
 - **Zwei Fenster, wenn du willst.** Den Artefaktbereich als eigenes Fenster lösen, auf einen zweiten Bildschirm ziehen und wieder magnetisch andocken. Am Notebook holt ein Knopf das andere Fenster nach vorn.
 - **Fünf Farbschemen** aus dem Designsystem NeonCipher: Nacht, Dämmer, Glut, Tag und Tauchgang, ein gelbes Fenster um dunkle Terminals. Werkzeugprojekte tragen in jedem eine eigene Farbe.
+- **Kompakte Darstellung für kleine Schirme**, in jedem Farbschema: kleine Titel, Zeilen statt Kacheln, Tasten als Text. Auf Wunsch eingeschaltet oder automatisch, solange das Fenster auf einem Bildschirm bis Full HD steht.
 - **Dienste und Projekte per Rechtsklick verwalten.** Einen Dienst starten, stoppen, neu starten, ausschalten oder entfernen und seine letzte Ausgabe lesen; ein Projekt umbenennen, als Favorit markieren, ausblenden oder aus der Liste nehmen, ohne seine Dateien anzufassen.
 
 ## Coop Deck und cipher-mux

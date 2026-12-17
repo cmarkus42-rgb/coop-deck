@@ -92,7 +92,7 @@ async function main(): Promise<number> {
     console.error(t('cli.laeuftNichtDatei'))
     return 2
   }
-  let antwort: { code: number; aus: string; warteAuf?: string }
+  let antwort: { code: number; aus: string; warteAuf?: string; wechselFrage?: string }
   try {
     const res = await fetch(`http://127.0.0.1:${v.port}/api/cli`, {
       method: 'POST',
@@ -133,7 +133,31 @@ async function main(): Promise<number> {
       await new Promise((r) => setTimeout(r, 1000))
     }
   }
+  if (antwort.code === 0 && antwort.wechselFrage) return wechselVerfolgen(antwort.wechselFrage)
   return antwort.code
+}
+
+/**
+ * `coop projekt heimat wechseln … --warten` (R-72): zeigt Fortschritt und Endstand der Wechsel aus dieser Frage, bis
+ * jeder zu Ende ist (fertig, abgebrochen) oder die Frage abgelehnt wurde. Endcode 0 nur, wenn jeder fertig ist.
+ */
+async function wechselVerfolgen(frage: string): Promise<number> {
+  let zuletzt = ''
+  let fehlschlaege = 0
+  for (;;) {
+    await new Promise((r) => setTimeout(r, 2000))
+    const a = await anKern(['projekt', 'heimat', 'stand', '--frage', frage, '--json'])
+    let s: { offen?: boolean; text?: string; wechsel?: { zeile: string; ende: boolean; fertig?: boolean }[] } | null = null
+    try { s = a.code === 0 ? JSON.parse(a.aus) : null } catch { s = null }
+    if (!s) { if (++fehlschlaege > 30) { console.error(a.aus || t('cli.antwortetNicht')); return 2 } continue }
+    fehlschlaege = 0
+    const liste = s.wechsel ?? []
+    const text = liste.map((w) => w.zeile).join('\n')
+    if (text && text !== zuletzt) { console.log(text); zuletzt = text }
+    if (s.offen) continue
+    if (!liste.length) { console.log(s.text ?? t('wechsel.cli.keiner')); return 1 }
+    if (liste.every((w) => w.ende)) return liste.every((w) => w.fertig) ? 0 : 1
+  }
 }
 
 main().then((code) => process.exit(code))

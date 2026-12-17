@@ -44,6 +44,7 @@ The screenshots show a demo project, with a plain terminal standing in for a CLI
 - **Tools on every computer**: mark a project as a tool, and each of its works gets its own home while the tool and its services run on every machine.
 - **Two windows if you like**: detach the artifact area into a window of its own, move it to a second screen, and snap it back on. On a laptop, one button brings the other window to the front.
 - **Five colour schemes** from the NeonCipher design system: Night, Dusk, Ember, Day and Scuba, a yellow window around dark terminals. Tool projects carry a colour of their own in each.
+- **Compact display for small screens**, in every scheme: small headings, rows instead of cards, buttons as text. On by choice, or automatically while the window sits on a screen up to full HD.
 - **Services and projects managed by right-click**: start, stop, restart, switch off or remove a service and read its last output; rename, favour, hide or remove a project without touching its files.
 - **Search and command palette**, project templates, import of a finished HTML page as an artifact.
 

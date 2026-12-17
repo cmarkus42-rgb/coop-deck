@@ -103,11 +103,11 @@ Seiten von dort sind fremder Inhalt. Jeder Rechner bekommt einen eigenen Speiche
 
 Liegt dasselbe Projekt auf zwei Rechnern (eine Kopie, ein abgeglichener Ordner), könnten beide Kerne in sein `.coop/` schreiben und dort Sessions führen. Dafür gibt es die Heimat: Nur der Kern des Heimatrechners schreibt `.coop/` des Projekts, und nur dort laufen seine Sessions. Am anderen Rechner öffnet das Deck das Projekt über die Verbindung, wie ein Projekt, das nur dort liegt.
 
-Ohne Festlegung ist jedes Projekt dort beheimatet, wo es liegt, und alles bleibt wie bisher, auch ohne Netz. Liegt dasselbe Projekt hier und auf einem verbundenen Rechner, ohne dass eine Heimat festgelegt ist, trägt seine Zeile in der Projektleiste einen ruhigen Hinweis; ein Klick darauf führt zum Festlegen. Dasselbe Projekt erkennt das Deck an der Kennung in `.coop/project.json`, nicht am Pfad.
+Ohne Festlegung ist jedes Projekt dort beheimatet, wo es liegt, und alles bleibt wie bisher, auch ohne Netz. Liegt dasselbe Projekt hier und auf einem verbundenen Rechner, ohne dass eine Heimat festgelegt ist, trägt seine Zeile in der Projektleiste einen ruhigen Hinweis; ein Klick darauf führt zum Dialog **Heimat**. Dasselbe Projekt erkennt das Deck an der Kennung in `.coop/project.json`, nicht am Pfad.
 
 ### Festlegen
 
-Im Fuß eines offenen Projekts steht, sobald andere Rechner eingetragen sind, **Heimat** oder **Heimat: dieser Rechner**. Der Dialog nennt die Lage hier und auf jedem verbundenen Rechner und bietet an, was geht: **Heimat: dieser Rechner** oder die Heimat auf einem Rechner, auf dem das Projekt auch liegt. Im Terminal:
+Im Fuß eines offenen Projekts steht, sobald andere Rechner eingetragen sind, **Heimat** oder **Heimat: dieser Rechner**. Der Dialog nennt die Lage hier und auf jedem verbundenen Rechner. Oben unter **Projekt holen oder geben** stehen die Wege, das Projekt mit seinem Stand umziehen zu lassen (siehe unten). Abgesetzt darunter, nur wenn das Projekt auf beiden Rechnern liegt, steht **Liegt schon auf beiden Rechnern**: dort legst du die Heimat fest, ohne etwas zu kopieren, mit **Heimat: dieser Rechner** oder der Heimat auf dem anderen Rechner. Im Terminal:
 
 ```
 coop projekt heimat              # zeigt die Heimat
@@ -119,7 +119,58 @@ Wirksam wird eine Festlegung erst, wenn an beiden Rechnern jemand im Fenster zug
 
 Kommt der Befehl `coop projekt heimat` aus einer Session, legt er nichts fest, sondern stellt die Frage im Eingang dieses Decks; erst dein Klick dort gilt. Das Ergebnis bekommt die Session als Zeile, die das Deck schreibt. Die Heimat woandershin legen geht nur, solange hier keine Session des Projekts läuft.
 
-Die Zuordnung steht im Zustandsordner beider Rechner (`heimat.json`), mit Zeitpunkt und Gegenstelle; das Projekt selbst ändert sich dabei nicht. Wechseln heißt neu festlegen, wieder mit Zustimmung an beiden. Die Dateien wandern dabei nicht mit: Ist die Kopie am neuen Heimatrechner älter, gilt ihr Stand.
+Die Zuordnung steht im Zustandsordner beider Rechner (`heimat.json`), mit Zeitpunkt und Gegenstelle; das Projekt selbst ändert sich dabei nicht. Festlegen trägt keine Dateien: Ist die Kopie am neuen Heimatrechner älter, gilt ihr Stand. Soll das Projekt mit seinem Stand umziehen, hol es oder gib es ab.
+
+### Projekt hierher holen, Projekt an einen anderen Rechner geben
+
+Für Projekte, die du mal am einen, mal am anderen Rechner bearbeitest, etwa auf Reisen ohne Netz: Das Projekt wird einmal vollständig über die bestehende Verbindung kopiert, und danach arbeitet nur noch der Zielrechner daran. Er ist ab dann die Heimat und braucht dafür keine Verbindung mehr. Der bisherige Rechner ist gesperrt: Die Dateien bleiben dort lesbar liegen, aber es laufen keine Sessions dafür, und das Deck schreibt nichts hinein. Zurück geht es auf demselben Weg in die andere Richtung; Ausleihen und Zurückgeben sind zweimal derselbe Vorgang. Es bleibt bei einem schreibenden Rechner, nichts wird zusammengeführt.
+
+Beide Richtungen stehen im Menü der Projektleiste (Rechtsklick auf das Projekt), mit dem Namen des anderen Rechners:
+
+- **Projekt an … geben …** an einem Projekt, dessen Heimat dieser Rechner ist, für jeden verbundenen Rechner ein Punkt.
+- **Projekt von … hierher holen …** an einem Projekt, dessen Heimat ein verbundener anderer Rechner ist.
+
+Dieselben Wege stehen im Dialog **Heimat** unter **Projekt holen oder geben**. Der Dialog, der sich öffnet, sagt in einem Satz, was geschieht, und nennt:
+
+- was mitreist: das ganze Projekt samt `.coop/`, auch `.env` und andere Dateien mit Zugangsdaten; kopiert wird nur durch die SSH-Verbindung;
+- was nicht kopiert wird: die Muster aus `.coop/heimat-ausschluss.txt` (siehe unten);
+- was zurückbleibt: die Gesprächsverläufe der CLIs;
+- dass beide Rechner zustimmen müssen.
+
+Laufen noch Sessions des Projekts, hier oder dort, nennt der Dialog sie; erst wenn sie beendet sind, lässt er den Vorgang zu. Beim Holen wählst du den **Zielordner hier**. Liegt das Projekt schon auf beiden Rechnern, steht abgesetzt darunter **Nur Heimat festlegen**, für den Fall, dass beide Stände schon gleich sind: Dann ändert sich keine Datei.
+
+Nach dem Klick wartet der Vorgang auf die Zustimmung am anderen Rechner. Ist dort kein Fenster des Decks offen, sagt der Dialog das: Die Bestätigung wartet dort im Eingang, bis du es öffnest. Kennt der andere Rechner diesen Vorgang noch nicht, weil dort eine ältere Fassung des Decks läuft, sagt der Dialog, dass er das noch nicht kann, und lässt den Vorgang nicht zu. Die Verbindung bleibt davon unberührt, es entsteht kein Posten im Eingang; aktualisiere das Deck dort und versuche es dann.
+
+Im Terminal:
+
+```
+coop projekt heimat wechseln <rechner> [<projekt> …]   # von hier zu diesem Rechner
+coop projekt heimat wechseln hier [<projekt> …] [--von <rechner>] [--ziel <ordner>]   # hierher holen
+coop projekt heimat wechseln … --warten                 # zeigt Fortschritt und Endstand
+coop projekt heimat stand                               # laufende Wechsel
+```
+
+Ohne Projektnamen gilt das Projekt, in dessen Ordner der Befehl läuft. Wie beim Festlegen gilt der Befehl erst nach deinem Klick im Eingang dieses Decks, und am anderen Rechner stimmst du ebenfalls im Fenster zu (**Zustimmen** oder **Ablehnen**). Beide Rechner müssen dafür verbunden sein.
+
+Wohin das Projekt am Ziel kommt: Liegt es dort schon, an dieselbe Stelle; sonst in den **Ordner für hergeholte Projekte** unter seinem Namen. Den stellst du unter **Einstellungen** → **Ordner** ein (Einstellung `heimatOrdner`). Den Ordner kannst du vor der Zustimmung ändern. An einem Ordner, in dem etwas anderes liegt, legt das Deck nichts ab.
+
+Vorher müssen die Sessions des Projekts beendet sein, an beiden Rechnern, sonst verweigert das Deck den Vorgang. Gesprächsverläufe der CLIs wandern nicht mit; eine Session am neuen Rechner beginnt ohne sie, und Fortsetzen über den Wechsel hinweg ist nicht zugesagt.
+
+Was nicht mitkopiert wird, steht im Projekt in `.coop/heimat-ausschluss.txt`, einem Muster je Zeile; die Datei entsteht beim ersten Wechsel mit `node_modules`, `.venv*`, `dist` und `release`. Die `.gitignore` zählt dafür nicht. Am Ziel nennt ein Hinweis im Eingang, was fehlt und neu entstehen muss (etwa mit `npm ci`), dazu Verweise, die aus dem Projekt hinausführen; die kommen nicht mit.
+
+So läuft der Vorgang, und so steht es, wenn er an einer Stelle abbricht (Verbindung reißt, ein Kern endet, Platte voll):
+
+1. Zustimmung an beiden Rechnern. Ab jetzt ist das Projekt an der Heimat gesperrt. Abbruch: Die Sperre fällt, sonst ist nichts geschehen.
+2. Kopie in einen versteckten Nebenordner neben dem Zielordner, Datei für Datei. Abbruch: Der Nebenordner wird verworfen (spätestens beim nächsten Kontakt), die Heimat bleibt, wo sie war, mit unverändertem Stand.
+3. Prüfung am Ziel: jede Datei, Größe und Prüfsumme, nichts Zusätzliches. Abbruch wie 2.
+4. Abgabe an der bisherigen Heimat, nur wenn sich dort seit der Kopie nichts geändert hat. Hat sich etwas geändert, bricht der Wechsel ab; versuche es später noch einmal.
+5. Annahme am Ziel: Ein vorhandener alter Stand wird Sicherung daneben (`<name>.coop-sicherung-<zeit>`), die Kopie tritt an seine Stelle, der Rechner ist Heimat. Reißt es zwischen 4 und 5, ist für eine Weile keiner Heimat, nie beide; beim nächsten Kontakt geht es weiter.
+
+Während des Wechsels trägt das Projekt in der Projektleiste die Marke **unterwegs**; der Dialog zeigt den Fortschritt und **Vorgang abbrechen**, solange abbrechen noch geht. Laufende Vorgänge, Fragen vom anderen Rechner und das Zurücknehmen stehen im Dialog **Heimat** unter **Holen und Geben**.
+
+#### Wenn der andere Rechner wegbleibt
+
+Ist das Projekt auf einen Rechner gewechselt, der nicht wiederkommt (vergessen, kaputt, ohne Netz), kannst du an der bisherigen Heimat ohne Verbindung **Zurücknehmen**, mit ausdrücklicher Bestätigung. Dann gilt dort wieder der Stand von vor dem Wechsel, sofort bedienbar. Was am anderen Rechner inzwischen geändert wurde, kommt nicht mit. Beim nächsten Kontakt zeigt der andere Rechner seine Kopie als verwaist: gesperrt, nichts verworfen, nichts zurückgespielt. Dort sicherst du sie mit **Verwaiste Kopie als Ordner sichern** als Ordner (`<name>.coop-verwaist-<zeit>`); was du davon brauchst, übernimmst du von Hand. Ist der andere Rechner verbunden, geht Zurücknehmen nicht: Dann wechselst du regulär zurück, und sein Stand kommt mit.
 
 ### Am Rechner, der nicht Heimat ist
 

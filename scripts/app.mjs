@@ -10,7 +10,8 @@
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { ausgabeOrdner, bautMac, builderArgumente, identitaetFinden, meldungFehlt, signatur } from './app-einstellung.mjs'
+import fs from 'node:fs'
+import { ausgabeOrdner, bautMac, builderArgumente, identitaetFinden, meldungFehlt, meldungUnsigniert, signatur, signaturPruefen } from './app-einstellung.mjs'
 
 const wurzel = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const argumente = process.argv.slice(2)
@@ -34,4 +35,40 @@ if (sig && bautMac(argumente)) {
 
 const cli = path.join(wurzel, 'node_modules', 'electron-builder', 'cli.js')
 const r = spawnSync(process.execPath, [cli, ...builderArgumente(argumente, ort, identitaet)], { cwd: wurzel, stdio: 'inherit' })
-process.exit(r.status ?? 1)
+// Ein abgebrochener Bau hinterlässt einen Ordner `mac-arm64`, der fertig aussieht (über SSH etwa nach gescheitertem
+// codesign mitten im Bündel). Er wird beiseitegelegt, damit ihn kein Tausch für die neue App hält.
+if (r.status !== 0) {
+  for (const ordner of fs.existsSync(ort) ? fs.readdirSync(ort) : []) {
+    if (!/^(mac|linux|win)/.test(ordner) || /\.(unsigniert|abgebrochen)$/.test(ordner)) continue
+    const voll = path.join(ort, ordner)
+    if (!fs.statSync(voll).isDirectory()) continue
+    fs.rmSync(`${voll}.abgebrochen`, { recursive: true, force: true })
+    fs.renameSync(voll, `${voll}.abgebrochen`)
+    console.error(`Bau abgebrochen: ${voll} liegt jetzt unter ${voll}.abgebrochen und ist keine brauchbare App.`)
+  }
+  if (identitaet) console.error('Scheiterte das Signieren über SSH: Dort ist der Schlüssel zwar zu finden, aber ohne Rückfrage nicht zu benutzen. Einmal am Rechner selbst bauen und „Immer erlauben“ wählen.')
+  process.exit(r.status ?? 1)
+}
+if (!identitaet) process.exit(0)
+
+// Nach dem Bau prüfen, was wirklich herauskam: electron-builder meldet „signing“ auch dann, wenn codesign den Schlüssel
+// nicht benutzen durfte. Eine falsch signierte App wird beiseitegelegt, damit sie kein Tausch erwischt.
+let fehler = 0
+for (const ordner of fs.readdirSync(ort).filter((n) => /^mac/.test(n) && !n.endsWith('.unsigniert'))) {
+  const voll = path.join(ort, ordner)
+  if (!fs.statSync(voll).isDirectory()) continue
+  for (const app of fs.readdirSync(voll).filter((n) => n.endsWith('.app'))) {
+    const pfad = path.join(voll, app)
+    const d = spawnSync('/usr/bin/codesign', ['-d', '-v', '-r-', pfad], { encoding: 'utf8' })
+    const v = spawnSync('/usr/bin/codesign', ['--verify', '--deep', '--strict', pfad], { encoding: 'utf8' })
+    const grund = signaturPruefen(`${d.stdout}\n${d.stderr}`, identitaet, v.status === 0)
+    if (!grund) { console.error(`Signatur geprüft: ${app} (${ordner})`); continue }
+    const ablage = `${voll}.unsigniert`
+    fs.rmSync(ablage, { recursive: true, force: true })
+    fs.renameSync(voll, ablage)
+    console.error(meldungUnsigniert(pfad, grund, ablage))
+    fehler++
+    break
+  }
+}
+process.exit(fehler ? 3 : 0)

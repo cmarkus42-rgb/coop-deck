@@ -1,4 +1,4 @@
-/** Bereich „Ordner“: wo das Deck Projekte und Designsysteme sucht. */
+/** Bereich „Ordner“: wo das Deck Projekte und Designsysteme sucht, und wohin es hergeholte Projekte legt (R-72). */
 import { useEffect, useState } from 'preact/hooks'
 import { ruf, type Zustand } from '../bruecke'
 import { t } from '../../texte'
@@ -10,8 +10,12 @@ export function Ordner(p: BereichProps) {
   const [design, setDesign] = useState<string[]>([])
   const [stand, setStand] = useState<{ projekte?: number; systeme?: number }>({})
   useEffect(() => { void ruf<string[]>('designOrdner').then((o) => setDesign(o ?? [])) }, [])
-  const e = useEntwurf({ wurzeln: p.z.wurzeln.join('\n'), design: design.join('\n') }, async (w) => {
+  const e = useEntwurf({ wurzeln: p.z.wurzeln.join('\n'), design: design.join('\n'), heimat: p.z.kern.heimatOrdner ?? '' }, async (w) => {
     const neu: typeof stand = {}
+    if (w.heimat.trim() !== (p.z.kern.heimatOrdner ?? '')) {
+      const k = await ruf<{ heimatOrdner?: string }>('kernEinstellen', { heimatOrdner: w.heimat })
+      p.setZ({ ...p.z, kern: { ...p.z.kern, heimatOrdner: k.heimatOrdner } })
+    }
     if (w.wurzeln !== p.z.wurzeln.join('\n')) {
       const r = await ruf<{ wurzeln: string[]; projekte: Zustand['projekte'] }>('wurzelnSetzen', zeilen(w.wurzeln))
       p.setZ({ ...p.z, wurzeln: r.wurzeln, projekte: r.projekte })
@@ -34,6 +38,8 @@ export function Ordner(p: BereichProps) {
       <label>{t('ui.einst.design')}{flaeche('design', 3)}</label>
       <span class="leise">{t('ui.einst.designHinweis')}</span>
       {stand.systeme !== undefined && <div class="sprachlage gut">{t(stand.systeme === 1 ? 'ui.einst.design.eins' : 'ui.einst.design.viele', { n: stand.systeme })}</div>}
+      <label>{t('ui.wechsel.ordnerEinstellung')}<input class="feld mono" spellcheck={false} value={e.werte.heimat} onInput={(ev) => e.setze('heimat', (ev.target as HTMLInputElement).value)} /></label>
+      <span class="leise">{t('ui.wechsel.ordnerText')}</span>
     </>
   )
 }

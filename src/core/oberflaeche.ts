@@ -41,6 +41,8 @@ export interface Oberflaeche {
   thema: th.Thema
   /** Die 16 Farben des Terminals: wie das Thema sie setzt, oder bei Rot-Grün-Schwäche unterscheidbar. */
   terminalFarben: th.Palette
+  /** Normal oder kompakt für kleine Schirme, in jeder Gestaltung und jedem Thema. */
+  dichte: th.Dichte
   letztesProjekt?: string
   /** In der Projektleiste ist die Liste aller Projekte aufgeklappt. */
   alleProjekteOffen?: boolean
@@ -81,7 +83,7 @@ export function schriftGroesse(n: unknown): number {
 export function lesen(): Oberflaeche {
   const e = readJson<Partial<Oberflaeche>>(OBERFLAECHE, {})
   const gestaltung = th.gestaltungAus(e.gestaltung)
-  return { gestaltung, thema: th.themaAus(gestaltung, e.thema), terminalFarben: th.paletteAus(e.terminalFarben), letztesProjekt: e.letztesProjekt, alleProjekteOffen: e.alleProjekteOffen !== false, kopfBeschriftet: e.kopfBeschriftet === true, leisteBeschriftet: e.leisteBeschriftet === true, terminalSchrift: schriftGroesse(e.terminalSchrift), layout: e.layout ?? {}, fenster: e.fenster, artefaktFenster: artefaktLageAus(e.artefaktFenster) }
+  return { gestaltung, thema: th.themaAus(gestaltung, e.thema), terminalFarben: th.paletteAus(e.terminalFarben), dichte: th.dichteAus(e.dichte), letztesProjekt: e.letztesProjekt, alleProjekteOffen: e.alleProjekteOffen !== false, kopfBeschriftet: e.kopfBeschriftet === true, leisteBeschriftet: e.leisteBeschriftet === true, terminalSchrift: schriftGroesse(e.terminalSchrift), layout: e.layout ?? {}, fenster: e.fenster, artefaktFenster: artefaktLageAus(e.artefaktFenster) }
 }
 
 /** Übernimmt einen Teil und schreibt das Ganze; Unbekanntes und Unpassendes fällt auf die Vorgabe zurück. */
@@ -91,6 +93,7 @@ export function einstellen(patch: Partial<Oberflaeche>): Oberflaeche {
   e.gestaltung = th.gestaltungAus(e.gestaltung)
   e.thema = th.themaAus(e.gestaltung, e.thema)
   e.terminalFarben = th.paletteAus(e.terminalFarben)
+  e.dichte = th.dichteAus(e.dichte)
   writeJson(OBERFLAECHE, e)
   return e
 }
@@ -101,6 +104,7 @@ export function themaSetzen(deck: Deck, e: Oberflaeche): boolean {
   const s = th.seitenThemen(e.gestaltung, e.thema)
   deck.dunkelThema = s.dunkel
   deck.hellThema = s.hell
+  deck.dichte = e.dichte
   return s.hellAktiv
 }
 

@@ -29,7 +29,7 @@ const NUR_HAUPTFENSTER = new Set(['ausgabe', 'neu-verbunden', 'frage', 'fernbedi
 export const ereignisHier = (name: string): boolean => !NUR_ARTEFAKTE || !NUR_HAUPTFENSTER.has(name)
 
 /** Was das Artefaktfenster vom Hauptfenster weiß. */
-export interface Abgleich { art: 'abgleich'; pid: string | null; aktivS: string | null; verkn: Record<string, Verknuepfung>; thema: string; gestaltung: string; sprache: string }
+export interface Abgleich { art: 'abgleich'; pid: string | null; aktivS: string | null; verkn: Record<string, Verknuepfung>; thema: string; gestaltung: string; dichte?: string; sprache: string }
 /** Nachrichten des Hauptfensters an das Artefaktfenster. */
 export type AnArtefakte =
   | Abgleich

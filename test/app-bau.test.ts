@@ -83,3 +83,30 @@ test('Meldung bei fehlender Identität nennt Namen, Quelle und den Abbruch', () 
   assert.match(m, /bricht ab/)
   assert.match(m, /security find-identity -v -p codesigning/)
 })
+
+// Nach dem Bau (R-77): was codesign über die fertige App sagt. Ausgaben gekürzt nach echten Läufen.
+const FEST_D = `Executable=/x/Coop Deck.app/Contents/MacOS/Coop Deck
+Identifier=dev.coopdeck.app
+CodeDirectory v=20400 size=425 flags=0x0(none) hashes=3+7 location=embedded
+Signature size=1640
+Authority=Coop Deck Signatur
+designated => identifier "dev.coopdeck.app" and certificate leaf = H"0123456789abcdef0123456789abcdef01234567"
+`
+const ADHOC_D = `Executable=/x/Coop Deck.app/Contents/MacOS/Coop Deck
+Identifier=Electron
+CodeDirectory v=20400 size=392 flags=0x20002(adhoc,linker-signed) hashes=9+0 location=embedded
+Signature=adhoc
+designated => cdhash H"cd3d7c4e00fb94f02c53a17dcd86cf1e8203bfcc"
+`
+
+test('Nach dem Bau: richtig signiert nur mit der eingestellten Identität und bestandener Prüfung', async () => {
+  const { signaturPruefen, meldungUnsigniert } = await import('../scripts/app-einstellung.mjs')
+  const hash = '0123456789ABCDEF0123456789ABCDEF01234567'
+  assert.equal(signaturPruefen(FEST_D, hash, true), undefined)
+  assert.match(signaturPruefen(FEST_D, hash, false)!, /verify/)
+  assert.match(signaturPruefen(FEST_D, '89ABCDEF0123456789ABCDEF0123456789ABCDEF', true)!, /anderen Zertifikat/)
+  // So kam die App über SSH heraus: electron-builder meldete „signing“, codesign durfte den Schlüssel nicht benutzen.
+  assert.match(signaturPruefen(ADHOC_D, hash, true)!, /ad hoc/)
+  assert.match(signaturPruefen('Executable=/x\n', hash, true)!, /keine Signatur/)
+  assert.match(meldungUnsigniert('/a/X.app', 'grund', '/a.unsigniert'), /SSH/)
+})

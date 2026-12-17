@@ -3,6 +3,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { ruf, fenster, dienstZustand, type Artefakt, type Dienst, type DienstZustandArt, type ProjektMeta, type WeitererOrdner, type MobilLage, type TelegramLage, type Projekt, type Raum, type Sitzung, type SprachLage, type Zustand } from './bruecke'
 import { SPRACHEN, setzeSprache, t, type Schluessel, type Sprache } from '../texte'
 import { I } from './icon'
+import { WechselAbschnitt, WechselDialog } from './wechsel'
 import { Einstellungen, einstellWache, type Bereich } from './einstellungen'
 import * as T from './terminal'
 import { themaAus, themen, type Gestaltung, type Palette, type Thema } from '../core/thema'
@@ -28,6 +29,8 @@ export type DialogArt =
   // Aus der Projektleiste entfernen (R-82): fragt nach, löscht keine Datei.
   | { art: 'projekt-weg'; projekt: Projekt }
   | { art: 'heimat'; pid?: string; kennung?: string; name: string; werkzeug?: boolean }
+  // Projekt hierher holen oder an einen anderen Rechner geben (R-72); `rechner`: woher oder wohin.
+  | { art: 'wechsel'; richtung: 'holen' | 'geben'; rechner: string; pid?: string; kennung?: string; name: string }
 
 interface Props {
   dialog: DialogArt
@@ -75,6 +78,7 @@ export function Dialoge(p: Props) {
       {d.art === 'projekt' && <ProjektDialog {...p} />}
       {d.art === 'projekt-weg' && <ProjektWeg {...p} dialog={d} />}
       {d.art === 'heimat' && <HeimatDialog {...p} dialog={d} />}
+      {d.art === 'wechsel' && <WechselDialog richtung={d.richtung} rechner={d.rechner} pid={d.pid} kennung={d.kennung} name={d.name} zu={p.zu} />}
       {d.art === 'einstellungen' && <Einstellungen {...p} bereich={d.bereich} />}
       {d.art === 'dienst-start' && <DienstStart {...p} dienst={d.dienst} projektId={d.projektId} neustart={d.neustart} />}
       {d.art === 'beenden' && (
@@ -341,6 +345,13 @@ function HeimatDialog(p: Props & { dialog: Extract<DialogArt, { art: 'heimat' }>
   const hierName = o?.hier.projekt?.name
   const titel = hierName ?? (o ? t('ui.heimat.nameVon', { name: d.name, rechner: o.rechner.find((r) => r.projektName)?.name ?? '' }) : d.name)
   const abweichend = hierName ? o!.rechner.filter((r) => r.projektName && r.projektName !== hierName) : []
+  // Holen und Geben (R-72): von der Heimat aus geben, von einem anderen Rechner holen, auf dem es beheimatet ist.
+  const heimatHier = !!o?.hier.liegt && (h?.lage ?? 'hier') === 'hier' && !h?.wechsel
+  const wege: { richtung: 'holen' | 'geben'; rechner: string }[] = (o?.rechner ?? []).filter((r) => r.verbunden).flatMap((r): { richtung: 'holen' | 'geben'; rechner: string }[] => {
+    if (heimatHier) return [{ richtung: 'geben', rechner: r.name }]
+    const dortHeimat = r.liegt && (r.sicht?.lage ?? 'hier') === 'hier' && !r.sicht?.wechsel
+    return dortHeimat ? [{ richtung: 'holen', rechner: r.name }] : []
+  })
   return (
     <div class="dialog">
       <header><h2>{t(d.werkzeug ? 'ui.heimat.werkzeugTitel' : 'ui.heimat.titel')} · {titel}</h2></header>
@@ -357,24 +368,38 @@ function HeimatDialog(p: Props & { dialog: Extract<DialogArt, { art: 'heimat' }>
           </div>
         )}
         {o && !o.hier.liegt && <span class="leise">{t('heimat.liegtNichtHier', { projekt: titel })}</span>}
-        {o?.hier.liegt && o.rechner.length > 0 && (
-          <div class="reihe">
-            {(
-              <>
-                <button class="knopf" disabled={!moeglich.length} onClick={() => void festlegen('hier')}><I n="home" />{t('ui.heimat.hierSetzen')}</button>
-                {moeglich.length > 1 && (
-                  <select class="feld" value={mit} onChange={(e) => setMit((e.target as HTMLSelectElement).value)}>
-                    {moeglich.map((r) => <option value={r.name}>{t('ui.heimat.mit', { name: r.name })}</option>)}
-                  </select>
-                )}
-              </>
-            )}
-            {moeglich.map((r) => <button class="knopf" onClick={() => void festlegen(r.name)}><I n="server" />{t('ui.heimat.dortSetzen', { name: r.name })}</button>)}
+        {o && o.rechner.length > 0 && wege.length > 0 && (
+          <div class="spalte">
+            <h3>{t('ui.heimat.wege')}</h3>
+            <div class="reihe">
+              {wege.map((w) => (
+                <button class="knopf" onClick={() => p.oeffne({ art: 'wechsel', richtung: w.richtung, rechner: w.rechner, pid: d.pid, kennung: o.kennung ?? d.kennung, name: titel })}>
+                  <I n={w.richtung === 'holen' ? 'download' : 'upload'} />{w.richtung === 'holen' ? t('ui.wechsel.holenMenue', { name: w.rechner }) : t('ui.wechsel.gebenMenue', { name: w.rechner })}
+                </button>
+              ))}
+            </div>
           </div>
         )}
         {o?.rechner.filter((r) => !r.verbunden || !r.liegt).map((r) => <span class="leise">{t(r.verbunden ? 'ui.heimat.liegtNicht' : 'ui.heimat.getrennt', { name: r.name })}</span>)}
         {o && !o.rechner.length && <span class="leise">{t('heimat.ohneRechner')}</span>}
-        {ergebnis && <span>{ergebnis}</span>}
+        {o && o.rechner.length > 0 && (o.kennung ?? d.kennung) && <WechselAbschnitt pid={d.pid} kennung={o.kennung ?? d.kennung} geaendert={laden} />}
+        {/* Nur festlegen, ohne Kopie: nur wenn das Projekt schon auf beiden liegt, und abgesetzt vom Holen und Geben. */}
+        {o?.hier.liegt && moeglich.length > 0 && (
+          <section class="abgesetzt">
+            <h3>{t('ui.wechsel.nurTitel')}</h3>
+            <span class="leise">{t('ui.wechsel.nurText')}</span>
+            <div class="reihe">
+              <button class="knopf flach" onClick={() => void festlegen('hier')}><I n="home" />{t('ui.heimat.hierSetzen')}</button>
+              {moeglich.length > 1 && (
+                <select class="feld" value={mit} onChange={(e) => setMit((e.target as HTMLSelectElement).value)}>
+                  {moeglich.map((r) => <option value={r.name}>{t('ui.heimat.mit', { name: r.name })}</option>)}
+                </select>
+              )}
+              {moeglich.map((r) => <button class="knopf flach" onClick={() => void festlegen(r.name)}><I n="server" />{t('ui.heimat.dortSetzen', { name: r.name })}</button>)}
+            </div>
+            {ergebnis && <span>{ergebnis}</span>}
+          </section>
+        )}
         {fehler && <span class="fehler">{fehler}</span>}
       </div>
       <footer>

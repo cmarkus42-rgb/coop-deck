@@ -1,6 +1,7 @@
 /* Coop Deck — Gestaltungsfundament der Artefakte. Folgt dem Thema des Decks (UI-07c) und NeonCipher (V6). */
 @import 'deck-farben.css';
 @import 'deck-bausteine.css';
+@import 'kompakt.css';
 
 * { box-sizing: border-box; }
 html { background: var(--ground); }

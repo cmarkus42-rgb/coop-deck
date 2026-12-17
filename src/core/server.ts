@@ -187,7 +187,7 @@ async function handle(deck: Deck, sse: Map<string, Set<http.ServerResponse>>, re
     res.setHeader('access-control-allow-origin', '*')
     const rest = teile.slice(1).join('/')
     // Texte der Typseiten in der gewählten Sprache (UI-09); `coop.t` in `/lib/coop.js` liest sie.
-    if (rest === 'texte.js') return senden(res, 200, `window.COOP_TEXTE = ${JSON.stringify({ sprache: sprache(), gebiet: gebiet(), texte: typTexte(), dunkel: deck.dunkelThema, hell: deck.hellThema }).replace(/</g, '\\u003c')};\n`, MIME['.js'])
+    if (rest === 'texte.js') return senden(res, 200, `window.COOP_TEXTE = ${JSON.stringify({ sprache: sprache(), gebiet: gebiet(), texte: typTexte(), dunkel: deck.dunkelThema, hell: deck.hellThema, dichte: deck.dichte }).replace(/</g, '\\u003c')};\n`, MIME['.js'])
     if (rest === 'marked.js') return datei(res, path.join(APP_ROOT, 'node_modules', 'marked', 'lib', 'marked.umd.js'), '')
     if (teile[1] === 'fonts') {
       const name = path.basename(teile[2] ?? '')

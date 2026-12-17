@@ -3,7 +3,7 @@ import { useState } from 'preact/hooks'
 import { ruf, type Zustand } from '../bruecke'
 import { t } from '../../texte'
 import * as T from '../terminal'
-import { themaAus, themen, type Gestaltung, type Palette, type Thema } from '../../core/thema'
+import { dichteAus, themaAus, themen, type Gestaltung, type Palette, type Thema } from '../../core/thema'
 import type { BereichProps } from './gemeinsam'
 
 export function Darstellung(p: BereichProps) {
@@ -37,6 +37,12 @@ export function Darstellung(p: BereichProps) {
         </label>
       </div>
       <span class="leise">{t('ui.einst.gestaltungHinweis')}</span>
+      <label>{t('ui.einst.dichte')}
+        <select class="feld" value={p.z.einstellungen.dichte ?? 'normal'} onChange={(e) => void einstellen({ dichte: dichteAus((e.target as HTMLSelectElement).value) })}>
+          <option value="normal">{t('ui.einst.dichte.normal')}</option><option value="kompakt">{t('ui.einst.dichte.kompakt')}</option><option value="auto">{t('ui.einst.dichte.auto')}</option>
+        </select>
+      </label>
+      <span class="leise">{t('ui.einst.dichteHinweis')}</span>
       <h3>{t('ui.einst.terminal')}</h3>
       <label>{t('ui.einst.terminalFarben')}
         <select class="feld" value={p.z.einstellungen.terminalFarben} onChange={async (e) => {

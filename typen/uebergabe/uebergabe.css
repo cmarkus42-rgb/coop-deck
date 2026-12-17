@@ -16,3 +16,15 @@
 .ue.fremd .herkunft { color: var(--text); font-weight: 600; }
 .ue .wahl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 10px; background: var(--flaeche); border: var(--stroke-md) solid var(--kachel-kante); }
 .ue p.gegeben { margin-top: 6px; color: var(--mint); font-weight: 600; }
+
+/* Kompakt: Einträge als Abschnitte mit Linie statt Platten, Tasten als Text. */
+html[data-dichte='kompakt'] .ue { margin-top: 0; padding: 6px 8px 8px 10px; border-top: 0; border-right: 0; border-bottom: 1px solid var(--line); }
+html[data-dichte='kompakt'] .ue.neu { border-left-color: var(--mint); }
+html[data-dichte='kompakt'] .ue header { gap: 8px; }
+html[data-dichte='kompakt'] .ue header .knoepfe { gap: 2px; }
+html[data-dichte='kompakt'] .ue h3 { margin: 6px 0 0; font-size: 12px; }
+html[data-dichte='kompakt'] .ue .naechster { margin-top: 6px; padding: 4px 8px; border-top-width: 1px; }
+html[data-dichte='kompakt'] .ue .naechster b { font-family: var(--font-text); }
+html[data-dichte='kompakt'] .ue .wahl { margin-top: 4px; padding: 4px 8px; gap: 4px; }
+html[data-dichte='kompakt'] .erledigte { margin-top: 12px; }
+html[data-dichte='kompakt'] .erledigte summary { font-family: var(--font-text); }

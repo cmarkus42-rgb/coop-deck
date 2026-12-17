@@ -2,7 +2,8 @@
 /**
  * Bildschirmfotos für README und Website aus einem erfundenen Vorführprojekt.
  *
- *   node scripts/bildschirmfotos.mjs [--sprache de|en] [--ziel docs/bilder] [--gestaltung neoncipher|bluecollar] [--behalten]
+ *   node scripts/bildschirmfotos.mjs [--sprache de|en] [--ziel docs/bilder] [--gestaltung neoncipher|bluecollar] [--dichte normal|kompakt]
+ *     [--breite 1440] [--hoehe 900] [--behalten]
  *
  * Startet ein zweites Deck mit eigenem Zustandsordner, eigenem tmux-Server und eigenem Heimatverzeichnis
  * in einem Wegwerfordner, legt dort das Vorführprojekt an (scripts/bildschirmfotos/inhalt.mjs), tippt echte
@@ -31,8 +32,10 @@ const behalten = args.includes('--behalten')
 /** Gestaltung der Oberfläche in den Bildern; BlueCollar ist die schlichte mit den Themen bc-night und bc-day. */
 const gestaltung = wert('gestaltung', 'neoncipher') === 'bluecollar' ? 'bluecollar' : 'neoncipher'
 const [NACHT, TAG] = gestaltung === 'bluecollar' ? ['bc-night', 'bc-day'] : ['night', 'day']
-const BREITE = 1440
-const HOEHE = 900
+/** Dichte der Oberfläche: normal oder kompakt für kleine Schirme. */
+const dichte = wert('dichte', 'normal') === 'kompakt' ? 'kompakt' : 'normal'
+const BREITE = Number(wert('breite')) || 1440
+const HOEHE = Number(wert('hoehe')) || 900
 /** Pixeldichte der Bilder, unabhängig vom Bildschirm. */
 const DICHTE = 2
 const ORT = path.join(process.platform === 'win32' ? os.tmpdir() : '/tmp', 'coop-demo')
@@ -109,7 +112,7 @@ async function lauf(lang) {
   schreibe('einstellungen.json', { format: 1, daten: { anzeigesprache: lang, name: inhalt.nutzer, ohneRueckfragen: false, mobil: { an: true, port: await freierPort() } } })
   // Name des Rechners im Fuß: ein Vorführname, nie der Rechnername dieses Systems.
   schreibe('rechner.json', { format: 1, kennung: '0123456789abcdef0123456789abcdef', name: lang === 'de' ? 'schreibtisch' : 'desk' })
-  schreibe('oberflaeche.json', { gestaltung, thema: 'dunkel', alleProjekteOffen: true, layout: {}, fenster: { width: BREITE, height: HOEHE } })
+  schreibe('oberflaeche.json', { gestaltung, thema: 'dunkel', dichte, alleProjekteOffen: true, layout: {}, fenster: { width: BREITE, height: HOEHE } })
 
   const debugPort = await freierPort()
   const umgebung = { ...process.env, HOME: heim, COOP_DECK_HOME: zustand, COOP_DECK_SOCKET: socket, COOP_DECK_DEBUG_PORT: String(debugPort), COOP_DECK_SPRACHE: lang, SHELL: '/bin/zsh' }
@@ -214,7 +217,9 @@ async function lauf(lang) {
     await warte(500)
     await nimm('rueckmeldung', ['--fenster'])
 
-    for (const typ of ['roadmap', 'projektblatt', 'dokument', 'fragebogen', 'review', 'uebergabe']) await nimm(typ, [artefakte[typ].id, '--breite', '1200', '--hoehe', '820'])
+    // Kompakt zeigt die Artefakte in der Breite, die sie neben dem Terminal auf dem Schirm haben: halb so breit wie das Fenster.
+    const seite = dichte === 'kompakt' ? [String(Math.round(BREITE / 2)), String(HOEHE - 60)] : ['1200', '820']
+    for (const typ of ['roadmap', 'projektblatt', 'dokument', 'fragebogen', 'review', 'uebergabe']) await nimm(typ, [artefakte[typ].id, '--breite', seite[0], '--hoehe', seite[1]])
 
     const mobil = await f.ruf('mobilLage')
     if (!mobil.link) throw new Error(`Die Seite fürs Handy läuft nicht: ${mobil.fehler ?? ''}`)

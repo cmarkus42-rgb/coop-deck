@@ -181,7 +181,8 @@ export function fernSchluessel(rechner: string, p: { id: string; kennung?: strin
 }
 
 const MARKER = ['CLAUDE.md', 'AGENTS.md', '.git', '.coop', 'package.json']
-const UEBERSPRINGEN = /^(node_modules|dist|out|build|\..*|.*worktrees.*|_wt|backups?|backup-logs)$/i
+// Sicherungen und verwaiste Kopien aus einem Wechsel der Heimat (R-72) tragen die Kennung des Projekts: nie als Projekt aufnehmen.
+const UEBERSPRINGEN = /^(node_modules|dist|out|build|\..*|.*worktrees.*|_wt|backups?|backup-logs|.*\.coop-(sicherung|verwaist)-.*)$/i
 
 export function projektId(pfad: string): string {
   return crypto.createHash('sha1').update(path.resolve(pfad)).digest('hex').slice(0, 10)

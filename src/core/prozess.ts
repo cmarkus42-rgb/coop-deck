@@ -28,6 +28,7 @@ import crypto from 'crypto'
 import { editorBefehl, papierkorbBefehl, systemMitteilung } from './mitteilung'
 import { Fernrechner } from './fern'
 import { Heimatabgleich } from './fern/heimat'
+import { Wechselfahrer } from './fern/wechsel'
 import { beweisAntwort, seitenSchluessel } from './fern/beweis'
 import { t, sprache as anzeigesprache, type Schluessel } from '../texte'
 import { eigeneSignatur, eigeneSignaturSetzen, signaturBestimmen } from './signatur'
@@ -116,16 +117,20 @@ export async function kernProzess(o: { warten: boolean }): Promise<void> {
   // Heimat der Projekte (R-63): Festlegen und Abgleich mit den anderen Rechnern. Ohne andere Rechner ändert das nichts.
   const heimat = new Heimatabgleich(deck, ferne)
   deck.heimatWeg = heimat
+  // Heimat wechseln (R-72): Kopie über dieselbe Verbindung, Zustimmung an beiden Rechnern.
+  const wechsel = new Wechselfahrer(deck, ferne)
   let methoden: ReturnType<typeof kernMethoden>['methoden'] | null = null
   // Andere Rechner kommen mit eigenem Schlüssel und nur an die freigegebenen Methoden dieses Kerns (R-62), nie an die
   // Rechner dieses Decks: über B erreicht A keinen dritten.
   const fernSchluessel = crypto.randomBytes(32).toString('hex')
   let fernMethoden: ReturnType<typeof fernTabelle> | null = null
   // Die Oberfläche hier erreicht Projekte und Sessions der anderen Rechner über dieselben Methoden (`fern/weiche.ts`).
-  const kanal = kanalAnbinden(server, deck, () => (methoden ??= weiche({ ...kern!.methoden, ...ferne.methoden(), ...heimat.methoden() }, {
+  const kanal = kanalAnbinden(server, deck, () => (methoden ??= weiche({ ...kern!.methoden, ...ferne.methoden(), ...heimat.methoden(), ...wechsel.methoden() }, {
     ferne, port: () => deck.port, melden: (name, ...a) => kanal.meldenHier(name, ...a), seitenToken: (name) => seitenToken(deck.seitenToken, name),
-  }).methoden), { schluessel: fernSchluessel, methoden: () => (fernMethoden ??= fernTabelle(kern!.methoden, kern!.fernErsatz)) })
+  }).methoden), { schluessel: fernSchluessel, methoden: () => (fernMethoden ??= fernTabelle(kern!.methoden, { ...kern!.fernErsatz, ...wechsel.fernMethoden() })) })
   deck.seitenWeiche = (req, res) => seitenAnfrage({ ferne, port: () => deck.port, token: () => deck.seitenToken }, req, res)
+  // Zustimmungen gibt es nur im Fenster (V14): ein anderer Rechner fragt, ob hier eins offen ist (`fensterOffen`).
+  wechsel.fensterDa = () => kanal.verbunden()
   // Ereignisse anderer Rechner nur, solange hier eine Oberfläche sie braucht; ohne sie auch kein Terminalstrom.
   kanal.beiOberflaeche((da) => { ferne.abo(da); if (!da) ferne.terminalsAus() })
   // Eigener Name: `rechner` meldet Kennung und Namen dieses Rechners (R-60), `fernrechner` die Lage der angebundenen.
@@ -206,6 +211,7 @@ export async function kernProzess(o: { warten: boolean }): Promise<void> {
   })
   ferne.start()
   heimat.start()
+  wechsel.start()
   // Tunnel enden mit dem Kern, auch wenn er nicht über `beenden` endet.
   process.on('exit', () => ferne.stop())
 
@@ -217,7 +223,7 @@ export async function kernProzess(o: { warten: boolean }): Promise<void> {
     wache.stop()
     zugangEntfernen()
     try { fern.stop(); kern?.zuhoeren.stop(); sp.schweigen() } catch { /* weiter */ }
-    try { heimat.stop(); ferne.stop() } catch { /* weiter */ }
+    try { heimat.stop(); wechsel.stop(); ferne.stop() } catch { /* weiter */ }
     try { await mobil.stop() } catch { /* weiter */ }
     // Sessions laufen in tmux weiter, Dienste ebenso (R-84): sie stehen in `dienst-prozesse.json`, der nächste Kern
     // übernimmt sie. Das gilt für jedes Ende, auch für `coop kern stop`: ein Dienst (Druckschlange, Messfoto) ist auch

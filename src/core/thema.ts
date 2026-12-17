@@ -13,6 +13,20 @@ export type ThemaId = 'night' | 'dusk' | 'ember' | 'scuba' | 'scuba-day' | 'day'
 export type DunkelId = 'night' | 'dusk' | 'ember' | 'scuba' | 'bc-night'
 export type HellId = 'day' | 'scuba-day' | 'bc-day'
 export type Palette = 'standard' | 'farbsicher'
+/**
+ * Dichte der Oberfläche, quer zu Gestaltung und Thema: normal oder kompakt für kleine Schirme (FHD und kleiner).
+ * Kompakt trägt die Formen von BlueCollar (Textschrift statt Pixeltitel, keine Schnitte, kein Glühen, keine Versalien)
+ * in den Farben des gewählten Themas, mit kleinen Titeln, Zeilen statt Kacheln und Tasten als Text. Am Wurzelelement
+ * steht sie in `data-dichte`. `auto` heißt kompakt, solange der Bildschirm des Fensters höchstens Full HD hat (1920 × 1080
+ * Punkte); Fenster und Seiten entscheiden das selbst und folgen, wenn das Fenster auf einen anderen Bildschirm wandert.
+ */
+export type Dichte = 'normal' | 'kompakt' | 'auto'
+export const dichteAus = (d: unknown): Dichte => (d === 'kompakt' || d === 'auto' ? d : 'normal')
+/** Größter Bildschirm, auf dem `auto` kompakt wird: Full HD. coop.js prüft dieselben Werte. */
+export const KOMPAKT_BIS = { breite: 1920, hoehe: 1080 } as const
+/** Ist die Oberfläche bei dieser Dichte auf einem Bildschirm dieser Größe (in Punkten) kompakt? */
+export const istKompakt = (d: Dichte, breite: number, hoehe: number): boolean =>
+  d === 'kompakt' || (d === 'auto' && breite <= KOMPAKT_BIS.breite && hoehe <= KOMPAKT_BIS.hoehe)
 
 export const THEMA_IDS: readonly ThemaId[] = ['night', 'dusk', 'ember', 'scuba', 'scuba-day', 'day', 'bc-night', 'bc-day']
 export const DUNKLE_IDS: readonly DunkelId[] = ['night', 'dusk', 'ember', 'scuba', 'bc-night']

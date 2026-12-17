@@ -50,6 +50,8 @@ export interface Meldung {
   wirksam?: Festlegung
   erwartet?: Festlegung
   widerspruch?: true
+  /** Das Projekt ist gerade im Wechsel (R-72) mit dem Empfänger: sein Abgleich ruht, bis der Wechsel endet. */
+  umzug?: true
 }
 
 export type Stand = 'wirksam' | 'wartet' | 'abgelehnt' | 'widerspruch' | 'frei'
@@ -61,7 +63,7 @@ export interface Antwort {
   wirksam?: Festlegung
   /** Bei `abgelehnt`: welcher Vorschlag. Bei `wartet`: warum er noch nicht gilt. */
   nr?: string
-  grund?: 'bestaetigung' | 'sitzungen' | 'liegtNicht' | 'ungueltig'
+  grund?: 'bestaetigung' | 'sitzungen' | 'liegtNicht' | 'ungueltig' | 'wechsel'
 }
 
 /** Ein Vorschlag eines anderen Rechners, der hier auf den Menschen wartet. Nur im Speicher, nie in einer Datei. */
@@ -101,10 +103,15 @@ function umgedreht(f: Festlegung, gegenstelle: string): Festlegung {
   return { heimat: f.heimat, gegenstelle, seit: f.seit, von: f.von, nr: f.nr }
 }
 
-/** Was hier an die Gegenstelle geht: jeder Eintrag mit ihr, geltend, erwartet oder im Widerspruch. */
-export function meldungenFuer(e: Eintraege, gegenstelle: string): Meldung[] {
-  const aus: Meldung[] = []
+/**
+ * Was hier an die Gegenstelle geht: jeder Eintrag mit ihr, geltend, erwartet oder im Widerspruch. Ein Projekt, das mit
+ * ihr im Wechsel ist (R-72, `imWechsel`), geht nur als solches hinaus: Während des Wechsels führt der Wechsel die
+ * Einträge beider Rechner, und ein Zwischenstand darf keinen Widerspruch auslösen.
+ */
+export function meldungenFuer(e: Eintraege, gegenstelle: string, imWechsel: ReadonlySet<string> = new Set()): Meldung[] {
+  const aus: Meldung[] = [...imWechsel].filter((p) => KENNUNG.test(p)).map((projekt) => ({ projekt, umzug: true as const }))
   for (const [projekt, x] of Object.entries(e)) {
+    if (imWechsel.has(projekt)) continue
     const w = x.wirksam?.gegenstelle === gegenstelle ? x.wirksam : undefined
     const v = x.erwartet?.gegenstelle === gegenstelle ? x.erwartet : undefined
     const wi = x.widerspruch?.gegenstelle === gegenstelle
@@ -126,6 +133,8 @@ export interface Umstaende {
   /** Hat der Mensch hier diesen Vorschlag abgelehnt? */
   abgelehnt: (nr: string) => boolean
   jetzt: string
+  /** Ist das Projekt hier gerade im Wechsel mit dem Absender (R-72)? Dann ruht sein Abgleich. */
+  imWechsel?: (projekt: string) => boolean
 }
 
 /**
@@ -150,6 +159,8 @@ export function annehmen(alt: Eintraege, meldungen: Meldung[], u: Umstaende): { 
   for (const m of meldungen) {
     if (!m || typeof m.projekt !== 'string' || !KENNUNG.test(m.projekt) || genannt.has(m.projekt)) continue
     genannt.add(m.projekt)
+    // Im Wechsel (R-72), hier oder dort: nichts ändern, nichts sperren, bis der Wechsel endet.
+    if (m.umzug || u.imWechsel?.(m.projekt)) { antworten.push({ projekt: m.projekt, stand: 'wartet', grund: 'wechsel' }); continue }
     const r = e[m.projekt]
     // Was hier mit genau diesem Absender gilt; eine Zuordnung mit einem dritten Rechner zählt als andere.
     const rw = r?.wirksam
@@ -203,7 +214,7 @@ export function annehmen(alt: Eintraege, meldungen: Meldung[], u: Umstaende): { 
   }
   // Eine geltende Zuordnung mit dem Absender, die er nicht mehr kennt: auch das ist ein Widerspruch.
   for (const [projekt, x] of Object.entries(alt)) {
-    if (genannt.has(projekt) || x.widerspruch || x.wirksam?.gegenstelle !== S) continue
+    if (genannt.has(projekt) || x.widerspruch || x.wirksam?.gegenstelle !== S || u.imWechsel?.(projekt)) continue
     widerspruch(projekt, null)
   }
   return { eintraege: e, antworten, anfragen }
@@ -221,7 +232,7 @@ export const MAX_ANTWORTEN = 500
  * Widerspruch hat. Eine Antwort zu einem anderen Projekt ändert nichts: sonst sperrte die Gegenstelle mit einer
  * erfundenen Antwort beliebige Projekte hier.
  */
-export function verarbeiten(alt: Eintraege, antworten: Antwort[], gegenstelle: string, ich: string, jetzt: string, angefragt: ReadonlySet<string>): { eintraege: Eintraege; abgelehnt: string[]; anfragen: Anfrage[] } {
+export function verarbeiten(alt: Eintraege, antworten: Antwort[], gegenstelle: string, ich: string, jetzt: string, angefragt: ReadonlySet<string>, imWechsel: ReadonlySet<string> = new Set()): { eintraege: Eintraege; abgelehnt: string[]; anfragen: Anfrage[] } {
   const e: Eintraege = { ...alt }
   const abgelehnt: string[] = []
   const anfragen: Anfrage[] = []
@@ -229,6 +240,8 @@ export function verarbeiten(alt: Eintraege, antworten: Antwort[], gegenstelle: s
   for (const a of (Array.isArray(antworten) ? antworten : []).slice(0, MAX_ANTWORTEN)) {
     if (!a || typeof a.projekt !== 'string' || !KENNUNG.test(a.projekt) || gesehen.has(a.projekt)) continue
     gesehen.add(a.projekt)
+    // Im Wechsel (R-72): seine Einträge führt der Wechsel; eine Antwort dazu ändert hier nichts.
+    if (imWechsel.has(a.projekt) || a.grund === 'wechsel') continue
     const x = e[a.projekt]
     const dort = a.wirksam && festlegungGueltig(a.wirksam) && a.wirksam.gegenstelle === ich && (a.wirksam.heimat === ich || a.wirksam.heimat === gegenstelle) ? umgedreht(a.wirksam, gegenstelle) : undefined
     if (!angefragt.has(a.projekt)) {
@@ -277,6 +290,8 @@ export interface HeimatSicht {
   seit?: string
   /** Ein Vorschlag von hier wartet auf die Gegenstelle. */
   wartet?: { heimat: string; heimatName: string; gegenstelleName: string; seit: string }
+  /** Im Wechsel der Heimat (R-72) und darum hier gesperrt: warum, für die Leiste. */
+  wechsel?: string
 }
 
 export interface LeisteProjekt {
@@ -300,6 +315,8 @@ export interface LeisteMarke {
   /** Heimat ist dieser Rechner, er ist gerade nicht verbunden: ruhig getrennt, ohne lesende Kopie. */
   heimatGetrennt?: string
   widerspruch?: true
+  /** Im Wechsel der Heimat (R-72), hier gesperrt: der Grund. */
+  wechsel?: string
 }
 
 /**
@@ -338,6 +355,10 @@ export function leisteOrdnen<P extends LeisteProjekt>(lokal: P[], fern: P[], rec
       const dort = fernDa.find((f) => f.kennung && f.kennung === l.kennung && kennungVon(f.rechner) === h.heimat)
       if (dort) continue
       lokalAus.push({ ...l, getrennt: true, marke: { heimatGetrennt: nameVon(h.heimat) ?? h.heimatName ?? '' } })
+      continue
+    }
+    if (h?.wechsel) {
+      lokalAus.push({ ...l, marke: { wechsel: h.wechsel } })
       continue
     }
     if (h?.lage === 'widerspruch') {

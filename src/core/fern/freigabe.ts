@@ -43,6 +43,16 @@ export const FERN_METHODEN = [
   'artefaktNeu', 'rueckmeldungSenden', 'frageBeantworten', 'frageAbraeumen', 'hinweisGesehen', 'anfrageGesehen',
   // Heimat (R-63): nur der Abgleich, als eigene Fassung (`fernErsatz`). Festlegen und Bestätigen gibt es nur im Fenster.
   'heimatAbgleich',
+  // Heimat wechseln (R-72), nur als eigene Fassungen (`fern/wechsel.ts`, `fernMethoden`). Jede wirkt nur auf einen Wechsel,
+  // dem der Mensch hier im Fenster zugestimmt hat, und nur in seinem Stand: Abgleich, Verzeichnis und Blöcke lesen,
+  // abgeben (Quelle); Nebenordner anlegen, Blöcke schreiben, prüfen, annehmen (Ziel); abbrechen. Auslösen, Zustimmen,
+  // Zurücknehmen und Sichern gibt es nur im Fenster hier (`wechselStarten` … stehen nicht in dieser Liste).
+  'wechselAbgleich', 'wechselManifest', 'wechselLesen', 'wechselUebergeben',
+  'wechselBeginnen', 'wechselSchreiben', 'wechselPruefen', 'wechselAnnehmen', 'wechselAbbrechen',
+  // Ob hier gerade ein Fenster des Decks offen ist (R-72): Zustimmungen gibt es nur im Fenster (V14). Der Rechner, der
+  // auf eine Zustimmung hier wartet, sagt damit seinem Menschen, dass sie hier wartet. Nur ja oder nein; nichts darüber,
+  // was das Fenster zeigt.
+  'fensterOffen',
   // Einen Ordner hier als Projekt aufnehmen (R-73), nur als eigene Fassung (`fernOrdner` unten). Warum das hinein darf:
   // - Es schreibt nichts außer dem Eintrag in der Projektliste im Zustandsordner. Kein Ordner entsteht, `.coop/` nicht,
   //   keine Datei im Ordner; es nimmt nur auf, was hier schon ein Ordner ist.
@@ -75,7 +85,12 @@ export const FERN_METHODEN = [
  * Diese Methoden gibt es für einen anderen Rechner nur in ihrer eigenen Fassung aus `fernErsatz`, nie in der der
  * Oberfläche: Fehlt der Ersatz, fehlt die Methode.
  */
-export const NUR_ALS_ERSATZ: readonly FernMethode[] = ['heimatAbgleich', 'projektHinzufuegen']
+export const NUR_ALS_ERSATZ: readonly FernMethode[] = [
+  'heimatAbgleich', 'projektHinzufuegen',
+  // R-72: `wechselAbbrechen` gibt es auch für die Oberfläche, mit anderer Bedeutung (der Mensch hier bricht ab).
+  'wechselAbgleich', 'wechselManifest', 'wechselLesen', 'wechselUebergeben',
+  'wechselBeginnen', 'wechselSchreiben', 'wechselPruefen', 'wechselAnnehmen', 'wechselAbbrechen', 'fensterOffen',
+]
 
 export type FernMethode = typeof FERN_METHODEN[number]
 

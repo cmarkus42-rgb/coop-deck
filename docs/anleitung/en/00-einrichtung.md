@@ -107,7 +107,7 @@ The deck gets onto the other computer the same way: the same steps there, by han
 1. **SSH without a password prompt.** A key, set up for instance with `ssh-copy-id`; that is the last time you type the other computer's password. Confirm its host key once with `ssh <target>`. On a Mac, switch on “Remote Login” under System Settings → General → Sharing.
 2. **The computer listed in the deck:** under **Settings** → **Machines**, the SSH target and **Add**, or `coop rechner neu <target>`. The deck tests right away and says what is missing.
 3. **If you also sit at the other one:** list this computer in the deck there in the same way. The connection always starts from the deck you are sitting at.
-4. **A home per project.** If a project lies on both computers, decide which one runs it: right-click in the sidebar → **Set home**. It takes effect only once someone has agreed in the window on both computers (**Accept** in the inbox there). No session can do that for you.
+4. **A home per project.** If a project lies on both computers, decide which one runs it: right-click in the sidebar → **Home**. It takes effect only once someone has agreed in the window on both computers (**Accept** in the inbox there). No session can do that for you.
 
 Everything else is in [Several computers](12-mehrere-rechner.md).
 

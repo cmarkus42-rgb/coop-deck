@@ -256,7 +256,7 @@ const ROUTEN: Record<string, { arg: 's' | 'p' | 'o'; aus?: 'sitzung' | 'raum' | 
 const AUSGABE_ZEICHEN = 128 * 1024
 
 /** Methoden, die mit einer Kennung nur hier etwas finden; eine entfernte bekommt eine klare Meldung. */
-const NUR_HIER = new Set(['projektAendern', 'projektSpeichern', 'projektVergessen', 'projektZeigen', 'dienstSpeichern', 'dienstStarten', 'dienstNeustarten', 'ablageBildSpeichern', 'ablageDatei', 'zeigeDatei', 'anfrageZurueckziehen', 'heimatAntworten'])
+const NUR_HIER = new Set(['projektAendern', 'projektSpeichern', 'projektVergessen', 'projektZeigen', 'dienstSpeichern', 'dienstStarten', 'dienstNeustarten', 'ablageBildSpeichern', 'ablageDatei', 'zeigeDatei', 'anfrageZurueckziehen', 'heimatAntworten', 'wechselZustimmen', 'wechselAblehnen', 'wechselAbbrechen', 'wechselZuruecknehmen', 'wechselVerwaistSichern'])
 
 /** Arten von Eingangsposten, die von anderen Rechnern kommen dürfen (Positivliste). */
 const POSTEN_VON_DORT = new Set(['frage', 'sitzung', 'hinweis', 'schlange', 'anfrage', 'lieferung', 'dienst'])

@@ -46,7 +46,7 @@ export interface FernLage {
 }
 /** Wo die Seiten eines verbundenen Rechners hier ankommen, mit dem Schlüssel dafür (`fernSeiten`). */
 export interface FernSeiten { name: string; basis: string; token: string }
-export interface Zustand { projekte: Projekt[]; clis: Cli[]; typen: Typ[]; basis: string; token: string; startfehler: string[]; einstellungen: { gestaltung: 'neoncipher' | 'bluecollar'; thema: 'dunkel' | 'daemmer' | 'glut' | 'tauchgang' | 'hell'; terminalFarben: 'standard' | 'farbsicher'; letztesProjekt?: string; alleProjekteOffen?: boolean; kopfBeschriftet?: boolean; leisteBeschriftet?: boolean; terminalSchrift?: number }; kern: { ohneRueckfragen: boolean; name: string; sprache?: Sprache; anzeigesprache: 'de' | 'en'; rechner: { kennung: string; name: string } }; wurzeln: string[] }
+export interface Zustand { projekte: Projekt[]; clis: Cli[]; typen: Typ[]; basis: string; token: string; startfehler: string[]; einstellungen: { gestaltung: 'neoncipher' | 'bluecollar'; thema: 'dunkel' | 'daemmer' | 'glut' | 'tauchgang' | 'hell'; terminalFarben: 'standard' | 'farbsicher'; dichte?: 'normal' | 'kompakt' | 'auto'; letztesProjekt?: string; alleProjekteOffen?: boolean; kopfBeschriftet?: boolean; leisteBeschriftet?: boolean; terminalSchrift?: number }; kern: { ohneRueckfragen: boolean; name: string; sprache?: Sprache; anzeigesprache: 'de' | 'en'; rechner: { kennung: string; name: string }; heimatOrdner?: string }; wurzeln: string[] }
 
 /** Was nur das Fenster kann; geht über den Fensterkanal der Hülle (`src/shell/preload.ts`). */
 interface FensterKanal {

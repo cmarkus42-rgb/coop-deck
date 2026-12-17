@@ -82,6 +82,13 @@ export const ABDRUCK: Record<number, { grund: Required<Teile>; ergaenzungen: Erg
     ergaenzungen: [
       { was: 'R-75', kanal: ['fernFaehigkeiten'] },
       { was: 'R-80', methoden: ['dienstAusgabe', 'dienstStoppen', 'dienstAktiv', 'dienstEntfernen'] },
+      // Heimat wechseln: nur neue Methoden, alle in eigener Fassung. Ein älterer Rechner kennt sie nicht; mit ihm wird
+      // kein Wechsel ausgelöst (`kann` in `fern/wechsel.ts`), der Abgleich der Heimat (R-63) bleibt wie er war.
+      {
+        was: 'R-72',
+        methoden: ['wechselAbgleich', 'wechselManifest', 'wechselLesen', 'wechselUebergeben', 'wechselBeginnen', 'wechselSchreiben', 'wechselPruefen', 'wechselAnnehmen', 'wechselAbbrechen', 'fensterOffen'],
+        nurAlsErsatz: ['wechselAbgleich', 'wechselManifest', 'wechselLesen', 'wechselUebergeben', 'wechselBeginnen', 'wechselSchreiben', 'wechselPruefen', 'wechselAnnehmen', 'wechselAbbrechen', 'fensterOffen'],
+      },
     ],
   },
 }

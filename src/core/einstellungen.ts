@@ -151,10 +151,14 @@ export const VERZEICHNIS: readonly Eintrag[] = [
       return th.themen(g).includes(w as th.Thema) ? null : t('einst.themaNicht', { thema: String(w), gestaltung: g, liste: th.themen(g).join(', ') })
     },
   }),
+  oberflaecheFeld('dichte', 'auswahl', { werte: ['normal', 'kompakt', 'auto'] }),
   oberflaecheFeld('terminalFarben', 'auswahl', { werte: ['standard', 'farbsicher'] }),
   oberflaecheFeld('terminalSchrift', 'zahl', { min: SCHRIFT_MIN, max: SCHRIFT_MAX }),
   oberflaecheFeld('kopfBeschriftet', 'ja-nein'),
   oberflaecheFeld('leisteBeschriftet', 'ja-nein'),
+  // Ordner für Projekte, die hierher wechseln (R-72): die Vorgabe für den Zielordner; jeder Wechsel zeigt ihn vor dem
+  // Klick. Heikel wie die Designordner: dort legt das Deck Ordner an.
+  { schluessel: 'heimatOrdner', art: 'pfad', heikel: true, lesen: (d) => kern(d).heimatOrdner, setzen: (d, w) => { d.kernEinstellen({ heimatOrdner: leerZu(w) }) } },
   { schluessel: 'wurzeln', art: 'liste', lesen: (d) => d.projekte.wurzeln(), setzen: (d, w) => { d.wurzelnSetzen(w as string[]) } },
   { schluessel: 'designOrdner', art: 'liste', heikel: true, lesen: (d) => d.designOrdner(), setzen: (d, w) => { d.designOrdnerSetzen(w as string[]) } },
 
@@ -207,14 +211,14 @@ export const VERZEICHNIS: readonly Eintrag[] = [
 type Felder<T> = { [K in keyof Required<T>]: string | null }
 
 export const FELDER = {
-  kern: { ohneRueckfragen: 'ohneRueckfragen', name: 'name', anzeigesprache: 'anzeigesprache', designOrdner: 'designOrdner', sprache: 'sprache.*', mobil: 'mobil.*', telegram: 'telegram.*', helfer: 'helfer.*' } satisfies Felder<KernEinstellungen>,
+  kern: { ohneRueckfragen: 'ohneRueckfragen', name: 'name', anzeigesprache: 'anzeigesprache', designOrdner: 'designOrdner', heimatOrdner: 'heimatOrdner', sprache: 'sprache.*', mobil: 'mobil.*', telegram: 'telegram.*', helfer: 'helfer.*' } satisfies Felder<KernEinstellungen>,
   sprache: { modell: 'sprache.modell', sprache: 'sprache.sprache', ausgabe: 'sprache.ausgabe', sagen: 'sprache.sagen', stimme: 'sprache.stimme', piper: 'sprache.piper', lautstaerke: 'sprache.lautstaerke', bruecke: 'sprache.bruecke', tasten: 'sprache.tasten', kurzbefehle: 'sprache.kurzbefehle', selbstSenden: 'sprache.selbstSenden' } satisfies Felder<SprachEinstellung>,
   mobil: { an: 'mobil.an', port: 'mobil.port', adresse: 'mobil.adresse', schluessel: 'mobil.schluessel' } satisfies Felder<MobilEinstellung>,
   telegram: { an: 'telegram.an', token: 'telegram.token', chat: 'telegram.chat' } satisfies Felder<TelegramEinstellung>,
   helfer: { an: 'helfer.an', jeLauf: 'helfer.jeLauf', lokal: 'helfer.lokal.*', gateway: 'helfer.gateway.*' } satisfies Felder<HelferEinstellung>,
   quelle: { url: 'url', modell: 'modell', schluessel: 'schluessel' } satisfies Felder<Quelle>,
   // Letztes Projekt, Aufklappen der Projektliste, Layout und Fenster merkt sich die Oberfläche selbst; kein Dialog setzt sie.
-  oberflaeche: { gestaltung: 'oberflaeche.gestaltung', thema: 'oberflaeche.thema', terminalFarben: 'oberflaeche.terminalFarben', terminalSchrift: 'oberflaeche.terminalSchrift', kopfBeschriftet: 'oberflaeche.kopfBeschriftet', leisteBeschriftet: 'oberflaeche.leisteBeschriftet', letztesProjekt: null, alleProjekteOffen: null, layout: null, fenster: null, artefaktFenster: null } satisfies Felder<Oberflaeche>,
+  oberflaeche: { gestaltung: 'oberflaeche.gestaltung', thema: 'oberflaeche.thema', dichte: 'oberflaeche.dichte', terminalFarben: 'oberflaeche.terminalFarben', terminalSchrift: 'oberflaeche.terminalSchrift', kopfBeschriftet: 'oberflaeche.kopfBeschriftet', leisteBeschriftet: 'oberflaeche.leisteBeschriftet', letztesProjekt: null, alleProjekteOffen: null, layout: null, fenster: null, artefaktFenster: null } satisfies Felder<Oberflaeche>,
   projekt: { veroeffentlichung: 'projekt.veroeffentlichung', lizenz: 'projekt.lizenz', ort: 'projekt.ort', grundregel: 'projekt.grundregel' } satisfies Felder<ProjektMeta>,
   // Die Kennung dieses Rechners entsteht einmal und bleibt; das Format gehört der Datei.
   rechner: { format: null, kennung: null, name: 'rechner.name' } satisfies Felder<RechnerDatei>,

@@ -214,10 +214,10 @@ function benachrichtige(titel: string, text: string): void {
 /** Was der Kern beim Fenster anfragt (R-59). */
 const fragen: Record<string, (...args: any[]) => unknown> = {
   bild: (a: BildAuftrag) => bild(a),
-  fensterbild: async (o: { zeige?: string; thema?: string }) => {
+  fensterbild: async (o: { zeige?: string; thema?: string; dichte?: string }) => {
     if (!fenster || fenster.isDestroyed()) throw new Error(t('befehl.bildOhneFenster'))
     // Für das Bild öffnet die Oberfläche kurz einen Dialog oder setzt ein Thema, danach stellt sie alles zurück.
-    const vorbereiten = !!(o?.zeige || o?.thema)
+    const vorbereiten = !!(o?.zeige || o?.thema || o?.dichte)
     if (vorbereiten) { fensterMelden('fensterbild', o); await new Promise((r) => setTimeout(r, 700)) }
     try { return new Uint8Array((await fenster.webContents.capturePage()).toPNG()) } finally { if (vorbereiten) fensterMelden('fensterbild', { fertig: true }) }
   },

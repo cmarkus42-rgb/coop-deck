@@ -12,3 +12,13 @@ footer.senden { display: flex; align-items: center; gap: 12px; margin-top: 20px;
 
 .optionen .knopf { font-family: var(--font-text); font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; white-space: normal; text-align: left; }
 .vorschlag .knopf { flex: none; }
+
+/* Kompakt: Fragen als Abschnitte mit Linie, Optionen als Textzeilen. */
+html[data-dichte='kompakt'] .frage { margin-top: 0; padding: 6px 8px 8px 10px; gap: 4px; border-top: 0; border-right: 0; border-bottom: 1px solid var(--line); }
+html[data-dichte='kompakt'] .frage.beantwortet { border-left-color: var(--mint); }
+html[data-dichte='kompakt'] .frage h2 { font-size: 14px; }
+html[data-dichte='kompakt'] .frage h2 .id { font-family: var(--font-text); }
+html[data-dichte='kompakt'] .optionen { gap: 2px; }
+html[data-dichte='kompakt'] .optionen .knopf { font-size: 13px; font-weight: 500; }
+html[data-dichte='kompakt'] .vorschlag { gap: 6px; padding: 2px 6px; }
+html[data-dichte='kompakt'] footer.senden { margin-top: 12px; gap: 8px; }

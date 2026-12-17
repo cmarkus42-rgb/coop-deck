@@ -107,7 +107,7 @@ Auf dem anderen Rechner kommt das Deck genauso hin: dieselben Schritte dort, von
 1. **SSH ohne Passwortfrage.** Ein Schlüssel, eingerichtet etwa mit `ssh-copy-id`; dabei tippst du das Passwort des anderen Rechners ein letztes Mal. Den Hostschlüssel bestätigst du einmal mit `ssh <ziel>`. Auf einem Mac schaltest du dafür unter Systemeinstellungen → Allgemein → Teilen „Entfernte Anmeldung“ ein.
 2. **Den Rechner im Deck eintragen:** unter **Einstellungen** → **Rechner** das SSH-Ziel und **Hinzufügen**, oder `coop rechner neu <ziel>`. Das Deck testet sofort und sagt, was fehlt.
 3. **Wenn du auch dort sitzt:** den Rechner hier im Deck dort genauso eintragen. Verbunden wird immer von dem Deck aus, an dem du sitzt.
-4. **Heimat je Projekt.** Liegt ein Projekt auf beiden Rechnern, legst du fest, welcher es führt: Rechtsklick in der Leiste → **Heimat festlegen**. Wirksam wird das erst, wenn an beiden Rechnern jemand im Fenster zugestimmt hat (**Übernehmen** im Eingang dort). Das kann keine Session für dich erledigen.
+4. **Heimat je Projekt.** Liegt ein Projekt auf beiden Rechnern, legst du fest, welcher es führt: Rechtsklick in der Leiste → **Heimat**. Wirksam wird das erst, wenn an beiden Rechnern jemand im Fenster zugestimmt hat (**Übernehmen** im Eingang dort). Das kann keine Session für dich erledigen.
 
 Alles Weitere steht in [Mehrere Rechner](12-mehrere-rechner.md).
 

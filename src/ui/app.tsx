@@ -10,7 +10,7 @@ import { Dialoge, DIENST_LAMPE, type DialogArt } from './dialoge'
 import { gebiet, setzeSprache, sprache, t, tIn, SPRACHEN, type Schluessel, type Sprache } from '../texte'
 import { MAC, befehl, kuerzel } from './plattform'
 import { angemeldet, aufrufPruefen, ruecksprung, type Verknuepfung } from '../core/konnektor'
-import { ausId, inhaltId, seitenThemen, themaId, themen, type Gestaltung, type Thema, type ThemaId } from '../core/thema'
+import { ausId, dichteAus, inhaltId, istKompakt, seitenThemen, themaId, themen, type Dichte, type Gestaltung, type Thema, type ThemaId } from '../core/thema'
 import { mitSchluessel } from '../core/seitenadresse'
 import { leisteOrdnen } from '../core/heimat-regeln'
 import { arbeitenZuordnen, zeilenSchluessel } from '../core/werkzeug-regeln'
@@ -121,6 +121,13 @@ function Ansichten(p: { reiter: Reiter[]; aktiv: string | null; zieht: boolean }
   // Geht der Bereich in ein eigenes Fenster (R-81), gehen die Ansichten hier mit; zurückgeholt entstehen sie neu.
   useEffect(() => () => { for (const wv of ansichten.values()) wv.remove(); ansichten.clear(); ladeStatus.clear(); feldInAnsicht.clear() }, [])
   return <div ref={host} class={`ansichten${p.zieht ? ' zieht' : ''}`} />
+}
+
+/** Dichte ans Fenster: `data-dichte="kompakt"` am Wurzelelement, sonst nichts. `auto` misst den Bildschirm des Fensters. */
+function dichteAnlegen(d: string | undefined): void {
+  const w = document.documentElement
+  if (istKompakt(dichteAus(d), window.screen.width, window.screen.height)) w.dataset.dichte = 'kompakt'
+  else delete w.dataset.dichte
 }
 
 /**
@@ -449,6 +456,8 @@ function App() {
   const rueckVorBild = useRef<boolean | null>(null)
   const [thema, setThema] = useState<Thema>('dunkel')
   const [gestaltung, setGestaltung] = useState<Gestaltung>('neoncipher')
+  const [dichte, setDichte] = useState<Dichte>('normal')
+  const letzteDichte = useRef<string | null>(null)
   const [freiText, setFreiText] = useState<Record<string, string>>({})
   // Konnektor: Verknüpfungen je Session (im Layout gemerkt), letzter Bezug und mitgegebenes Bild je Ansicht.
   const [verkn, setVerkn] = useState<Record<string, Verknuepfung>>({})
@@ -759,6 +768,7 @@ function App() {
     stand.current.z = zz
     setGestaltung(zz.einstellungen.gestaltung)
     setThema(zz.einstellungen.thema)
+    setDichte(zz.einstellungen.dichte ?? 'normal')
     T.setzePalette(zz.einstellungen.terminalFarben)
     T.setzeSchrift(zz.einstellungen.terminalSchrift ?? T.SCHRIFT_VORGABE)
     setKopfBeschriftet(zz.einstellungen.kopfBeschriftet === true)
@@ -773,7 +783,7 @@ function App() {
   const letzterAbgleich = useRef<Abgleich | null>(null)
   const aus = useAusklinken<Reiter>({
     // Thema und Sprache erst, wenn der Zustand gelesen ist; vorher stünden hier die Vorgaben.
-    abgleich: { pid: raum?.projekt.id ?? null, aktivS, verkn, thema: z ? thema : '', gestaltung: z ? gestaltung : '', sprache: z?.kern.anzeigesprache ?? '' },
+    abgleich: { pid: raum?.projekt.id ?? null, aktivS, verkn, thema: z ? thema : '', gestaltung: z ? gestaltung : '', dichte: z?.einstellungen.dichte ?? '', sprache: z?.kern.anzeigesprache ?? '' },
     stand: { pid: raum?.projekt.id ?? null, reiter, aktivNr: reiter.findIndex((r) => r.key === aktivR) },
     zurueckGeholt: (f) => {
       if (!f || f.pid !== stand.current.raum?.projekt.id) return
@@ -789,6 +799,7 @@ function App() {
       letzterAbgleich.current = n
       if (n.gestaltung) setGestaltung(n.gestaltung as Gestaltung)
       if (n.thema) setThema(n.thema as Thema)
+      if (n.dichte) setDichte(dichteAus(n.dichte))
       if (n.sprache && n.sprache !== sprache()) void einstellungenNeu()
       if (n.pid && n.pid !== stand.current.raum?.projekt.id && !(await waehleProjekt(n.pid, true))) return
       // Gerade gelöst: dieselben Reiter wie eben im Hauptfenster.
@@ -909,15 +920,17 @@ function App() {
       if (name === 'vorlesen') return void vorlesen(a[0] as { nr: number; ton?: Uint8Array; aus?: boolean })
       // coop bild --fenster --zeige … --thema …: kurz öffnen, aufnehmen lassen, zurückstellen.
       if (name === 'fensterbild') {
-        const o = a[0] as { zeige?: string; thema?: string; fertig?: boolean }
+        const o = a[0] as { zeige?: string; thema?: string; dichte?: string; fertig?: boolean }
         const wurzel = document.documentElement
         if (o.fertig) {
           setDialog(null); setEingangOffen(false); setPalette(false); setMenue(null)
           if (rueckVorBild.current !== null) { setRueckOffen(rueckVorBild.current); rueckVorBild.current = null }
           document.querySelector('.schleier .dialog')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
           themaAnlegen(stand.current.gestaltung, stand.current.thema)
+          dichteAnlegen(letzteDichte.current ?? 'normal')
           return
         }
+        if (o.dichte) dichteAnlegen(o.dichte)
         // Eine Kennung der Seiten (scuba) zeigt das Fenster in dem Thema, zu dem sie gehört (Tauchgang: scuba-day).
         if (o.thema) { const a = ausId(o.thema as ThemaId); themaAnlegen(a.gestaltung, a.thema) }
         const r = stand.current.raum
@@ -980,6 +993,7 @@ function App() {
       stand.current.z = zz
       setGestaltung(zz.einstellungen.gestaltung)
       setThema(zz.einstellungen.thema)
+      setDichte(zz.einstellungen.dichte ?? 'normal')
       T.setzePalette(zz.einstellungen.terminalFarben)
       T.setzeSchrift(zz.einstellungen.terminalSchrift ?? T.SCHRIFT_VORGABE)
       setAlleOffen(zz.einstellungen.alleProjekteOffen !== false)
@@ -1040,6 +1054,23 @@ function App() {
       for (const w of ansichten.values()) { try { if ((basis && w.getURL().startsWith(basis)) || fernSeiteVon(w.getURL())) w.reload() } catch { /* lädt noch */ } }
     }
   }, [thema, gestaltung])
+
+  // Der Dialog „Darstellung“ schreibt die Dichte in den Zustand; das Fenster folgt ihm.
+  useEffect(() => { const d = z?.einstellungen.dichte; if (d) setDichte(d) }, [z?.einstellungen.dichte])
+  // Dichte (normal oder kompakt): das Fenster sofort, die Seiten des Decks lesen sie beim Laden und laden deshalb neu.
+  useEffect(() => {
+    dichteAnlegen(dichte)
+    // Automatisch: wandert das Fenster auf einen anderen Bildschirm, ändert sich seine Größe; dann neu messen.
+    const messen = () => dichteAnlegen(dichte)
+    if (dichte === 'auto') window.addEventListener('resize', messen)
+    const ab = () => window.removeEventListener('resize', messen)
+    const vorher = letzteDichte.current
+    letzteDichte.current = dichte
+    if (!vorher || vorher === dichte) return ab
+    const basis = stand.current.z?.basis ?? ''
+    for (const w of ansichten.values()) { try { if ((basis && w.getURL().startsWith(basis)) || fernSeiteVon(w.getURL())) w.reload() } catch { /* lädt noch */ } }
+    return ab
+  }, [dichte])
 
   // Layout merken (PS-03), entprellt. Nur das Hauptfenster schreibt es; ist der Bereich gelöst, mit den Reitern, die das
   // Artefaktfenster gemeldet hat (R-81), und bis es sie für dieses Projekt meldet, gar nicht.
@@ -1323,6 +1354,20 @@ function App() {
     const wort = h?.festgelegt && h.lage === 'hier' ? (fernName ? t('ui.heimat.dortSetzen', { name: fernName }) : t('ui.heimat.hierSetzen')) : t('ui.heimat.titel')
     return <button class="knopf" title={t('ui.heimat.text')} onClick={() => heimatDialog(p)}><I n="home" />{wort}</button>
   }
+  /** Menüpunkte „Projekt von … hierher holen“ und „Projekt an … geben“ für ein Projekt der Leiste. */
+  const wechselPunkte = (p: Projekt): MenuePunkt[] => {
+    const verbunden = fern.rechner.filter((r) => r.zustand === 'verbunden').map((r) => r.name)
+    if (!verbunden.length || p.marke?.wechsel || p.marke?.widerspruch || p.heimat?.wechsel) return []
+    const holen = (rechner: string): MenuePunkt => (p.kennung
+      ? { titel: t('ui.wechsel.holenMenue', { name: rechner }), aktion: () => setDialog({ art: 'wechsel', richtung: 'holen', rechner, pid: p.rechner ? undefined : p.id, kennung: p.kennung, name: p.name }) }
+      : { titel: t('ui.wechsel.holenMenue', { name: rechner }), gesperrt: true, hilfe: t('ui.wechsel.ohneKennung', { name: rechner }) })
+    // Ein Projekt dort: holen, wenn es dort beheimatet ist.
+    if (p.rechner) return verbunden.includes(p.rechner) && (p.heimat?.lage ?? 'hier') === 'hier' ? [holen(p.rechner)] : []
+    // Hier, aber beheimatet anderswo: von dort holen.
+    if (p.heimat?.lage === 'anderswo') return p.heimat.heimatName && verbunden.includes(p.heimat.heimatName) ? [holen(p.heimat.heimatName)] : []
+    if (p.heimat?.lage && p.heimat.lage !== 'hier') return []
+    return verbunden.map((rechner) => ({ titel: t('ui.wechsel.gebenMenue', { name: rechner }), aktion: () => setDialog({ art: 'wechsel', richtung: 'geben', rechner, pid: p.id, kennung: p.kennung, name: p.name }) }))
+  }
   const projektSetzen = (pid: string, patch: Partial<Pick<Projekt, 'favorit' | 'ausgeblendet'>>) => {
     void ruf('projektAendern', pid, patch)
     setZ((zz) => zz && { ...zz, projekte: zz.projekte.map((x) => (x.id === pid ? { ...x, ...patch } : x)) })
@@ -1336,7 +1381,7 @@ function App() {
   const projektWaehlen = (p: Projekt): Promise<boolean> => {
     const mk = p.marke
     if (mk?.heimatGetrennt !== undefined) { meldeRuhig(t('ui.heimat.heimatGetrenntTitel', { name: mk.heimatGetrennt })); return Promise.resolve(false) }
-    if (mk?.widerspruch) { heimatDialog(p); return Promise.resolve(false) }
+    if (mk?.widerspruch || mk?.wechsel) { heimatDialog(p); return Promise.resolve(false) }
     if (p.rechner && p.getrennt && raum?.projekt.id !== p.id) { meldeRuhig(t('ui.fern.projektGetrennt', { name: p.rechner })); return Promise.resolve(false) }
     return waehleProjekt(p.id)
   }
@@ -1401,6 +1446,10 @@ function App() {
     punkte.push(!vorn || p.ausgeblendet
       ? { titel: t(p.ausgeblendet ? 'ui.pm.einblenden' : 'ui.pm.ausblenden'), neben: p.rechner ? t('ui.pm.giltHier') : undefined, aktion: () => projektMarkieren(p, { ausgeblendet: !p.ausgeblendet }) }
       : { titel: t('ui.pm.ausblenden'), gesperrt: true, hilfe: t('ui.pm.ausblendenNicht') })
+    // Holen und Geben (R-72): der Hauptweg, mit dem Namen des anderen Rechners im Satz. Geben von der Heimat aus an jeden
+    // verbundenen Rechner; holen von dem Rechner, auf dem es beheimatet ist.
+    punkte.push({ trenner: true })
+    punkte.push(...wechselPunkte(p))
     punkte.push(fern.rechner.length
       ? { titel: t(p.art === 'werkzeug' ? 'ui.pm.entwicklungsHeimat' : 'ui.pm.heimat'), aktion: () => heimatDialog(p) }
       : { titel: t('ui.pm.heimat'), gesperrt: true, hilfe: t('ui.pm.heimatOhneRechner') })
@@ -2200,7 +2249,7 @@ function App() {
         </div>
       )}
 
-      {dialog && (raum || dialog.art === 'einstellungen' || dialog.art === 'projekt-neu' || dialog.art === 'heimat' || dialog.art === 'projekt-weg') && <Dialoge dialog={dialog} key={dialog.art === 'einstellungen' || dialog.art === 'projekt' ? `${dialog.art}-${einstellStand}` : dialog.art}
+      {dialog && (raum || dialog.art === 'einstellungen' || dialog.art === 'projekt-neu' || dialog.art === 'heimat' || dialog.art === 'wechsel' || dialog.art === 'projekt-weg') && <Dialoge dialog={dialog} key={dialog.art === 'einstellungen' || dialog.art === 'projekt' ? `${dialog.art}-${einstellStand}` : dialog.art}
         projektNeu={async (np) => { setDialog(null); if (z) setZ({ ...z, projekte: await ruf<Projekt[]>('projekteSuchen') }); await waehleProjekt(np.id) }} raum={raum!} z={fernName ? { ...z, clis: clisJetzt } : z} zu={() => setDialog(null)} melde={melde} setZ={setZ} thema={thema} setThema={setThema} gestaltung={gestaltung} setGestaltung={setGestaltung}
         sprachwechsel={sprachwechsel} oeffne={setDialog} dienstMenue={dienstMenue}
         beschriftet={{ kopf: kopfBeschriftet, leiste: leisteBeschriftet, setze: (wo, an) => {
@@ -2258,6 +2307,7 @@ function App() {
         {mk?.auchDort !== undefined && <button class="heimat" title={t('ui.heimat.auchDortTitel', { name: mk.auchDort || (dort ? t('ui.heimat.hierName') : '') })} onClick={(e) => { e.stopPropagation(); heimatDialog(p) }}>{t('ui.heimat.auchDort', { name: mk.auchDort || t('ui.heimat.hierName') })}</button>}
         {mk?.heimatGetrennt !== undefined && <span class="heimat" title={t('ui.heimat.heimatGetrenntTitel', { name: mk.heimatGetrennt })}>{t('ui.heimat.heimatGetrennt', { name: mk.heimatGetrennt })}</span>}
         {mk?.widerspruch && <button class="heimat achtung" title={t('ui.heimat.widerspruch')} onClick={(e) => { e.stopPropagation(); heimatDialog(p) }}>{t('ui.heimat.widerspruchMarke')}</button>}
+        {mk?.wechsel && <button class="heimat achtung" title={mk.wechsel} onClick={(e) => { e.stopPropagation(); heimatDialog(p) }}>{t('ui.wechsel.marke')}</button>}
         {laufend[p.id] ? <span class="sessions" title={t(laufend[p.id] === 1 ? 'ui.leiste.sessions.eins' : 'ui.leiste.sessions.viele', { n: laufend[p.id] })}>{laufend[p.id]}</span> : null}
         {n ? <span class="zaehler">{n}</span> : null}
         {/* Auch bei Projekten anderer Rechner: Favorit und Ausblenden gelten dann hier (R-82). */}

@@ -381,6 +381,7 @@ export const de = {
   'befehl.bildWovon': 'Wovon? coop bild <artefakt|adresse>',
   'befehl.bildDeckAdresse': 'Die Adresse zeigt auf das Deck selbst; ein Bild davon gibt es nicht. Seiten des Decks bekommst du so: coop bild <artefakt|datei> mit der Kennung eines Artefakts oder dem Pfad einer Datei im Projekt (coop artefakt liste nennt die Kennungen). Für das Fenster: coop bild --fenster.',
   'befehl.bildZeige': '--zeige kennt: {liste}',
+  'befehl.bildDichte': '--dichte kennt: normal, kompakt',
   'befehl.bildThema': '--thema kennt: night, dusk, ember, scuba, scuba-day, day, bc-night, bc-day',
   'befehl.bildThemaSeite': '--thema kennt für eine Seite: night, dusk, ember, scuba, bc-night (hell oder dunkel gibt das System vor)',
   'befehl.datei': 'Datei: {datei}',
@@ -423,8 +424,8 @@ export const de = {
   coop inhalt [neu]                            Inhaltsverzeichnisse der Projektordner: Pfade, oder frisch erzeugen
   coop anfordern "<titel>" [--text "…"] [--art foto|ton|beides] [--warten]     Fotos oder Ton vom Handy
   coop anfrage liste | zeige <kennung> | erledigt <kennung>
-  coop bild <artefakt|datei|adresse> [--breite 1280] [--hoehe 900] [--thema night|dusk|ember|scuba|bc-night]
-  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|ember|scuba|scuba-day|day|bc-night|bc-day]   das Deck selbst
+  coop bild <artefakt|datei|adresse> [--breite 1280] [--hoehe 900] [--thema night|dusk|ember|scuba|bc-night] [--dichte normal|kompakt]
+  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|ember|scuba|scuba-day|day|bc-night|bc-day] [--dichte normal|kompakt]   das Deck selbst
   coop roadmap liste | zeige <R-n> | status <R-n> <offen|in-arbeit|pruefen|erledigt|verworfen> [--notiz "…"]
   coop roadmap neu "<titel>" [--meilenstein <id>] [--beschreibung "…"] [--abnahme "…"]…
   coop roadmap notiz <R-n> "<text>"            (alle roadmap-Befehle: [--artefakt <id>])
@@ -438,6 +439,8 @@ export const de = {
   coop einstellung setze <schlüssel> <wert> [<schlüssel> <wert> …] [--warten]   heikle erst nach Bestätigung im Deck
   coop einstellung probe helfer                Antwortet das Hilfsmodell?
   coop projekt heimat [hier|<rechner>] [--mit <rechner>]   Heimat des Projekts: ansehen, festlegen erst nach Bestätigung im Deck
+  coop projekt heimat wechseln <hier|rechner> [<projekt> …] [--von <rechner>] [--ziel <ordner>] [--warten]   Heimat wechseln, mit Kopie; erst nach Bestätigung an beiden Rechnern
+  coop projekt heimat stand   laufende Wechsel der Heimat mit Fortschritt
 
 Bezüge (--ref) sind die Kennungen, die ein Artefakt vergibt, z. B. roadmap:R-3 oder datei:PROJEKT.md:14.
 Alles liegt als Datei im Projekt unter .coop/ und lässt sich auch direkt lesen und schreiben.`,
@@ -501,6 +504,7 @@ Protokoll: {log}`,
   'einst.k.rechner.name': 'Name dieses Rechners, wie andere Rechner und die Oberfläche ihn zeigen; leer heißt: der Name des Systems.',
   'einst.k.oberflaeche.gestaltung': 'Gestaltung der Oberfläche: NeonCipher oder das schlichte BlueCollar.',
   'einst.k.oberflaeche.thema': 'Thema der Gestaltung: dunkel, daemmer, glut, tauchgang, hell (BlueCollar nur dunkel und hell).',
+  'einst.k.oberflaeche.dichte': 'Darstellungsgröße der Elemente: normal, kompakt für kleine Schirme (kleine Titel, Zeilen statt Kacheln, Tasten als Text) oder auto (kompakt bei einem Bildschirm bis Full HD), in jeder Gestaltung.',
   'einst.k.oberflaeche.terminalFarben': 'Farben des Terminals: standard oder farbsicher bei Rot-Grün-Schwäche.',
   'einst.k.oberflaeche.terminalSchrift': 'Schriftgröße der Terminals in Pixeln.',
   'einst.k.oberflaeche.kopfBeschriftet': 'Kopfzeile zeigt Worte neben den Symbolen.',
@@ -1093,6 +1097,7 @@ export const en: Record<keyof typeof de, string> = {
   'befehl.bildWovon': 'Of what? coop bild <artifact|url>',
   'befehl.bildDeckAdresse': 'The address points to the deck itself; there is no picture of it. Pages of the deck are available like this: coop bild <artifact|file> with the id of an artifact or the path of a file in the project (coop artefakt liste lists the ids). For the window: coop bild --fenster.',
   'befehl.bildZeige': '--zeige knows: {liste}',
+  'befehl.bildDichte': '--dichte knows: normal, kompakt',
   'befehl.bildThema': '--thema knows: night, dusk, ember, scuba, scuba-day, day, bc-night, bc-day',
   'befehl.bildThemaSeite': '--thema knows for a page: night, dusk, ember, scuba, bc-night (light or dark comes from the system)',
   'befehl.datei': 'File: {datei}',
@@ -1135,8 +1140,8 @@ export const en: Record<keyof typeof de, string> = {
   coop inhalt [neu]                            Tables of contents of the project folders: paths, or regenerate
   coop anfordern "<title>" [--text "…"] [--art foto|ton|beides] [--warten]     photos or audio from the phone
   coop anfrage liste | zeige <id> | erledigt <id>
-  coop bild <artifact|file|url> [--breite 1280] [--hoehe 900] [--thema night|dusk|ember|scuba|bc-night]
-  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|ember|scuba|scuba-day|day|bc-night|bc-day]   the deck itself
+  coop bild <artifact|file|url> [--breite 1280] [--hoehe 900] [--thema night|dusk|ember|scuba|bc-night] [--dichte normal|kompakt]
+  coop bild --fenster [--zeige eingang|palette|einstellungen|…] [--thema night|dusk|ember|scuba|scuba-day|day|bc-night|bc-day] [--dichte normal|kompakt]   the deck itself
   coop roadmap liste | zeige <R-n> | status <R-n> <offen|in-arbeit|pruefen|erledigt|verworfen> [--notiz "…"]
   coop roadmap neu "<title>" [--meilenstein <id>] [--beschreibung "…"] [--abnahme "…"]…
   coop roadmap notiz <R-n> "<text>"            (all roadmap commands: [--artefakt <id>])
@@ -1150,6 +1155,8 @@ export const en: Record<keyof typeof de, string> = {
   coop einstellung setze <key> <value> [<key> <value> …] [--warten]   sensitive ones only after confirmation in the deck
   coop einstellung probe helfer                does the helper model answer?
   coop projekt heimat [hier|<computer>] [--mit <computer>]   the project's home: show it; setting it needs confirmation in the deck
+  coop projekt heimat wechseln <hier|computer> [<project> …] [--von <computer>] [--ziel <folder>] [--warten]   move the home, with a copy; only after confirmation on both computers
+  coop projekt heimat stand   running moves of the home with progress
 
 Commands and flags are German words in every language of the deck: artefakt = artifact, zeigen = show,
 hinweis = note, frage = question, antwort = answer, bild = image, rueckmeldung = feedback, sitzung = session,
@@ -1218,6 +1225,7 @@ Log: {log}`,
   'einst.k.rechner.name': 'Name of this computer as other computers and the interface show it; empty means the system name.',
   'einst.k.oberflaeche.gestaltung': 'Design of the interface: NeonCipher or the plain BlueCollar.',
   'einst.k.oberflaeche.thema': 'Theme of the design: dunkel, daemmer, glut, tauchgang, hell (BlueCollar only dunkel and hell).',
+  'einst.k.oberflaeche.dichte': 'Display size of elements: normal, kompakt for small screens (small headings, rows instead of cards, buttons as text) or auto (compact on a screen up to full HD), in any design.',
   'einst.k.oberflaeche.terminalFarben': 'Terminal colours: standard, or farbsicher for red-green colour blindness.',
   'einst.k.oberflaeche.terminalSchrift': 'Font size of the terminals in pixels.',
   'einst.k.oberflaeche.kopfBeschriftet': 'The header shows words next to the icons.',
