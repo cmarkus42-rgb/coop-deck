@@ -1643,7 +1643,10 @@ export class Deck extends EventEmitter {
       const name = m ? m.name : f.befehl?.namen.join(', ') ?? ''
       const text = m
         ? t(m.quelle === this.ich() ? 'wechsel.frage.quelle' : 'wechsel.frage.ziel', { von: this.rechnerName(m.ausloeser) || f.vonName || '', projekt: m.name, ziel: this.rechnerName(m.ziel) || f.vonName || '', quelle: this.rechnerName(m.quelle) || f.vonName || '', pfad: this.wechsel.zielVorgabe(m.projekt, m.name) ?? t('wechsel.frage.ohneOrdner') })
-        : t('wechsel.frage.befehl', { von: f.befehl?.sitzung ? this.sitzungen.get(f.befehl.sitzung)?.titel ?? f.befehl.wer : t('heimat.vonTerminal'), projekte: name, nach: f.befehl?.nach === 'hier' ? t('heimat.dieserRechner', { name: rechner().name }) : f.befehl?.nach ?? '' })
+        : t('wechsel.frage.befehl', { von: f.befehl?.sitzung ? this.sitzungen.get(f.befehl.sitzung)?.titel ?? f.befehl.wer : t('heimat.vonTerminal'), projekte: name, nach: f.befehl?.nach === 'hier' ? t('heimat.dieserRechner', { name: rechner().name }) : f.befehl?.nach ?? '',
+          // Quelle und Zielordner gehören in die Frage: wer zustimmt, sieht, woher und wohin kopiert wird (auch bei --ziel aus einer Session).
+          woher: !f.befehl?.von ? t('wechsel.frage.befehlWoher') : f.befehl.von === 'hier' ? t('heimat.dieserRechner', { name: rechner().name }) : f.befehl.von,
+          ordner: f.befehl?.ziel ?? t('wechsel.frage.befehlOrdner') })
       out.push({ art: 'heimat', projektId: m ? this.projektMitKennung(m.projekt)?.id ?? '' : '', projekt: name, kennung: f.id, titel: t('wechsel.frage.titel', { projekt: name }), text, zeit: f.zeit })
     }
     for (const p of this.projekte.liste()) {
