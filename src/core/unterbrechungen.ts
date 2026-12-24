@@ -62,22 +62,31 @@ export function werkzeugKurz(eingabe: unknown, max = 160): string | undefined {
   const e = eingabe as Record<string, unknown>
   const roh = ['command', 'file_path', 'path', 'url', 'pattern', 'query', 'description'].map((k) => e[k]).find((v) => typeof v === 'string' && v.trim())
   if (typeof roh !== 'string') return undefined
-  const eine = geschwaerzt(roh.replace(/\s+/g, ' ').trim())
+  const eine = (typeof e.command === 'string' && e.command.trim() ? befehlKurz(roh) : typeof e.url === 'string' && roh === e.url ? hostVon(roh) ?? '' : roh).replace(/\s+/g, ' ').trim()
+  if (!eine) return undefined
   return eine.length > max ? eine.slice(0, max - 1) + '…' : eine
 }
 
+const hostVon = (u: string): string | undefined => { try { return new URL(u).host || undefined } catch { return undefined } }
+
 /**
- * Was im Protokoll nichts zu suchen hat: Zugangsdaten in Befehlen. Geschwärzt werden Kopfzeilen mit Anmeldung,
- * Zuweisungen an Namen mit KEY, TOKEN, SECRET, PASS oder AUTH, Schalter für Passwort und Token, Benutzer und Passwort
- * in Adressen und die Abfrage einer Adresse. Für die Auswertung genügen Werkzeug, Programm und Ziel.
+ * Von einem Befehl bleibt, was eine Regel der CLI braucht, und nichts, worin Zugangsdaten stehen könnten: je Teilbefehl
+ * (getrennt an &&, ||, ;, |) das Programm und ein Unterbefehl, dazu die Hosts der Adressen. Keine Argumente, keine
+ * Zuweisungen, keine Schalter, keine Pfade außer dem Namen des Programms.
  */
-export function geschwaerzt(text: string): string {
-  return text
-    .replace(/\b(authorization|x-api-key|cookie)\s*:\s*[^'"]+/gi, '$1: ▒')
-    .replace(/\b([A-Za-z_][A-Za-z0-9_]*(?:KEY|TOKEN|SECRET|PASS(?:WORD)?|AUTH)[A-Za-z0-9_]*)=("[^"]*"|'[^']*'|\S+)/gi, '$1=▒')
-    .replace(/(--?(?:password|passwd|pass|token|api-key|apikey|secret|auth)(?:=|\s+))("[^"]*"|'[^']*'|\S+)/gi, '$1▒')
-    .replace(/(\b[a-z][a-z0-9+.-]*:\/\/)[^/\s@]+@/gi, '$1▒@')
-    .replace(/(\b[a-z][a-z0-9+.-]*:\/\/[^\s?#'"]+)\?[^\s#'"]*/gi, '$1?▒')
+export function befehlKurz(befehl: string): string {
+  const teile = befehl.split(/&&|\|\||[;|]/).map((t) => t.trim()).filter(Boolean)
+  const aus: string[] = []
+  for (const t of teile) {
+    const w = t.split(/\s+/).filter((x) => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(x))
+    if (!w.length) continue
+    const prog = (w[0].replace(/^["']|["']$/g, '').split('/').pop() ?? '').replace(/[^\w.+-]/g, '')
+    if (!prog) continue
+    const sub = w[1] && /^[a-z][a-z:-]*$/.test(w[1]) && w[1].length <= 20 ? ` ${w[1]}` : ''
+    aus.push(prog + sub)
+  }
+  const hosts = [...new Set((befehl.match(/\b[a-z][a-z0-9+.-]*:\/\/[^\s'"]+/gi) ?? []).map(hostVon).filter((h): h is string => !!h))]
+  return aus.join(' && ') + (hosts.length ? ` → ${hosts.join(', ')}` : '')
 }
 
 export function lesen(datei = UNTERBRECHUNGEN): Unterbrechung[] {

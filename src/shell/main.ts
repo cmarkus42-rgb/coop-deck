@@ -447,6 +447,8 @@ if (!app.requestSingleInstanceLock()) {
         try { herkunftHier = wc.mainFrame.origin } catch { /* schon zu */ }
         // Seiten anderer Rechner laufen nie hier; sollte doch eine Herkunft von dort auftauchen, öffnet sie nichts auf diesem Rechner.
         if (ziel && fernAufSchleife(ziel, [wc.getURL(), herkunftHier, referrer?.url])) ziel = null
+        // Eine Web-Session öffnet nichts auf diesem Rechner, auch nicht als Web-Reiter rechts, der ihn erreichen darf.
+        if (ziel && vorlage && aufDiesenRechner(ziel)) ziel = null
         if (ziel) fensterMelden('neuer-reiter', ziel)
         return { action: 'deny' }
       })
