@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- A web session (Mammouth) can no longer send requests to this computer: neither to the deck nor to services on `127.0.0.1` such as the print queue. A web app served from the internet has no need for them.
+- The interruption log blanks credentials in commands before writing them: authorization headers, assignments to names with KEY, TOKEN, SECRET, PASS or AUTH, password and token flags, user and password in addresses, and the query of an address.
+
 ## 0.0.8 (2026-12-24)
 
 - **Sessions in a tool's folder on every computer.** Away from where a tool is developed, sessions in its folder start as use sessions: notes, questions, requests and pictures go to the deck's own state, the tool's `.coop/` stays untouched, and `coop` commands that would change the tool say so and name its development home. “Open on …” opens the tool there when that computer is connected.

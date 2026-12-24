@@ -23,7 +23,7 @@ import { t, setzeSprache } from '../texte'
 import { Artefaktfenster, ARTEFAKT_FAEHIGKEITEN } from './artefaktfenster'
 import { MIN_ARTEFAKTE, MIN_HAUPT, type Rechteck } from '../core/andocken'
 import { WEB_PARTITION, WEB_VORLAGEN, istAnmeldung } from '../core/web-vorlagen'
-import { abbrechen, anfrageKopf, antwortKopf, fernAufSchleife, fernErlaubt, fernVerweis, FERN_PARTITION, herkunft, PDF_ANZEIGE } from './cookie-grenze'
+import { abbrechen, anfrageKopf, antwortKopf, aufDiesenRechner, fernAufSchleife, fernErlaubt, fernVerweis, FERN_PARTITION, herkunft, PDF_ANZEIGE } from './cookie-grenze'
 
 app.setName('Coop Deck')
 app.setPath('userData', ELECTRON_ORDNER)
@@ -268,7 +268,7 @@ const webSitzungen = new Map<Electron.Session, string>()
 
 /**
  * Partition der Web-Sessions einer Vorlage (R-100): eigene Cookies, über Neustarts gemerkt, getrennt von den Web-Reitern
- * rechts. Das Netz gilt, nur nie das Deck und *.fern.localhost; keine Rechte außer Schreiben in die Zwischenablage.
+ * rechts. Das Netz gilt, nur nie dieser Rechner (das Deck, seine Dienste, *.fern.localhost); keine Rechte außer Schreiben in die Zwischenablage.
  * Der Name des Programms fehlt in der Kennung des Browsers: Google lehnt eine Anmeldung aus eingebetteten Browsern ab,
  * die sich als solche zu erkennen geben.
  */
@@ -279,7 +279,8 @@ function webSitzung(vorlage: string): void {
   ses.setUserAgent(ses.getUserAgent().replace(/\s(?:Electron|coop-deck|Coop Deck)\/\S+/gi, ''))
   ses.setPermissionRequestHandler((_wc, erlaubnis, cb) => cb(erlaubnis === 'clipboard-sanitized-write'))
   ses.setPermissionCheckHandler((_wc, erlaubnis) => erlaubnis === 'clipboard-sanitized-write')
-  ses.webRequest.onBeforeRequest((d, cb) => cb({ cancel: abbrechen(d.url, deckPort()) || herkunft(d.url, deckPort()) === 'fern' }))
+  // Eine Web-App aus dem Netz erreicht nichts auf diesem Rechner: weder das Deck noch Dienste wie die Druckschlange.
+  ses.webRequest.onBeforeRequest((d, cb) => cb({ cancel: abbrechen(d.url, deckPort()) || herkunft(d.url, deckPort()) === 'fern' || aufDiesenRechner(d.url) }))
   ses.webRequest.onBeforeSendHeaders((d, cb) => cb({ requestHeaders: anfrageKopf(d.requestHeaders, d.url, deckPort()) }))
   ses.webRequest.onHeadersReceived((d, cb) => cb(d.responseHeaders ? { responseHeaders: antwortKopf(d.responseHeaders, d.url, deckPort()) } : {}))
 }

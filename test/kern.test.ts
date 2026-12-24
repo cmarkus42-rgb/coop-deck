@@ -1266,6 +1266,12 @@ test('Unterbrechungen: Freigabe, Zugende, Weiterarbeit und gewollte Frage stehen
   assert.equal(ub.werkzeugKurz({ command: 'npm   test\n  --watch' }), 'npm test --watch')
   assert.equal(ub.werkzeugKurz({ file_path: '/a/b.ts', content: 'geheim' }), '/a/b.ts')
   assert.equal(ub.werkzeugKurz({ command: 'x'.repeat(300) })!.length, 160)
+  // Zugangsdaten kommen nicht ins Protokoll.
+  assert.equal(ub.werkzeugKurz({ command: 'curl -H "Authorization: Bearer abc" https://a.b/c?key=z' }), 'curl -H "Authorization: ▒" https://a.b/c?▒')
+  assert.equal(ub.werkzeugKurz({ command: 'OPENAI_API_KEY=sk-1 node a.js' }), 'OPENAI_API_KEY=▒ node a.js')
+  assert.equal(ub.werkzeugKurz({ command: 'mysql --password geheim' }), 'mysql --password ▒')
+  assert.equal(ub.werkzeugKurz({ command: 'git push https://u:pw@host/r.git' }), 'git push https://▒@host/r.git')
+  assert.equal(ub.werkzeugKurz({ command: 'git push origin main' }), 'git push origin main')
   assert.equal(ub.werkzeugKurz('nichts'), undefined)
   const deck = new deckMod.Deck()
   deck.unterbrechungenDatei = path.join(tmp, 'protokolle', 'unterbrechungen.jsonl')

@@ -44,7 +44,7 @@ Eine Web-Session zeigt links die Web-App eines Agenten statt eines Terminals, et
 - **An das Projekt kommt die App über einen Connector:** einen MCP-Server, den du in der App einträgst (in Mammouth unter den Connectors, mit Adresse und Schlüssel). Er gibt genau die Projekte frei, in denen gerade eine Web-Session offen ist; schließt du sie, ist das Projekt für die App wieder zu. Ein solcher Connector ist ein eigenes Programm neben dem Deck. Er braucht vom Deck nur `coop _web liste` (offene Web-Sessions), `coop _web briefing` und `coop _web abholen` (siehe [Der Befehl coop](10-befehl-coop.md)).
 - **Briefing und Aufträge:** Das Deck tippt nichts in die Seite. Die App holt sich ihr Briefing mit dem Werkzeug `projekt_start`, wie eine CLI es beim Start liest. Was du der Session aus dem Deck schickst (Rückmeldung, Übergabe, Auftrag aus der Roadmap), wartet in der Schlange und kommt mit dem nächsten Aufruf des Connectors bei ihr an. Schreib in der App etwa „Fang an“, damit sie es holt.
 - **Zustand:** Ruft die App den Connector auf, steht der Reiter auf „arbeitet“; kommt 20 Sekunden lang kein Aufruf mehr, gilt sie als fertig.
-- Web-Sessions gibt es nur für Projekte auf diesem Rechner.
+- Web-Sessions gibt es nur für Projekte auf diesem Rechner. Die App selbst erreicht nichts auf diesem Rechner: weder das Deck noch Dienste auf `127.0.0.1` wie die Druckschlange.
 
 ## Was die Session vom Deck weiß
 

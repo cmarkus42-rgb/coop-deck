@@ -46,7 +46,7 @@ A web session shows the web app of an agent on the left instead of a terminal, f
 - **The app reaches the project through a connector:** an MCP server you add in the app (in Mammouth under connectors, with address and key). It opens exactly the projects in which a web session is open; once you close it, the project is closed to the app again. Such a connector is a program of its own next to the deck. All it needs from the deck is `coop _web liste` (open web sessions), `coop _web briefing` and `coop _web abholen` (see [The coop command](10-befehl-coop.md)).
 - **Briefing and tasks:** The deck types nothing into the page. The app fetches its briefing with the tool `projekt_start`, as a CLI reads it at start. What you send to the session from the deck (feedback, a handover, a task from the roadmap) waits in the queue and reaches it with the next call to the connector. Write something like “Start” in the app so that it fetches it.
 - **State:** While the app calls the connector, the tab shows “working”; after 20 seconds without a call it counts as done.
-- Web sessions exist only for projects on this machine.
+- Web sessions exist only for projects on this machine. The app itself reaches nothing on this machine: neither the deck nor services on `127.0.0.1` such as the print queue.
 
 ## What the session knows about the deck
 
