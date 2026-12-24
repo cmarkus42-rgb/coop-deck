@@ -60,32 +60,42 @@ export function protokollieren(e: Omit<Unterbrechung, 'zeit'>, datei = UNTERBREC
 export function werkzeugKurz(eingabe: unknown, max = 160): string | undefined {
   if (!eingabe || typeof eingabe !== 'object') return undefined
   const e = eingabe as Record<string, unknown>
-  const roh = ['command', 'file_path', 'path', 'url', 'pattern', 'query', 'description'].map((k) => e[k]).find((v) => typeof v === 'string' && v.trim())
-  if (typeof roh !== 'string') return undefined
-  const eine = (typeof e.command === 'string' && e.command.trim() ? befehlKurz(roh) : typeof e.url === 'string' && roh === e.url ? hostVon(roh) ?? '' : roh).replace(/\s+/g, ' ').trim()
-  if (!eine) return undefined
-  return eine.length > max ? eine.slice(0, max - 1) + '…' : eine
+  const text = (k: string) => (typeof e[k] === 'string' && (e[k] as string).trim() ? (e[k] as string) : undefined)
+  // Freitext (Suchmuster, Beschreibung, Abfrage) kommt nicht ins Protokoll; Adressen nur als Host.
+  const befehl = text('command')
+  const pfad = text('file_path') ?? text('path')
+  const adresse = text('url')
+  const eine = befehl ? befehlKurz(befehl) : pfad ? (/^[a-z][a-z0-9+.-]*:\/\//i.test(pfad) ? hostVon(pfad) ?? '' : pfad) : adresse ? hostVon(adresse) ?? '' : ''
+  if (!eine.trim()) return undefined
+  const kurz = eine.replace(/\s+/g, ' ').trim()
+  return kurz.length > max ? kurz.slice(0, max - 1) + '…' : kurz
 }
 
-const hostVon = (u: string): string | undefined => { try { return new URL(u).host || undefined } catch { return undefined } }
+const hostVon = (u: string): string | undefined => { try { return new URL(u).host.replace(/^.*@/, '') || undefined } catch { return undefined } }
+
+/** Programme, deren Namen ins Protokoll dürfen; bei den ersten auch ein Unterbefehl aus Kleinbuchstaben. */
+const MIT_UNTERBEFEHL = new Set(['git', 'npm', 'npx', 'pnpm', 'yarn', 'gh', 'docker', 'coop', 'cargo', 'uv', 'pip', 'pip3', 'brew', 'kubectl', 'tmux', 'systemctl', 'launchctl', 'go', 'make', 'swift', 'xcodebuild', 'codex', 'claude', 'opencode', 'pi', 'node', 'python', 'python3', 'bun', 'deno'])
+const PROGRAMME = new Set([...MIT_UNTERBEFEHL, 'cd', 'ls', 'cat', 'head', 'tail', 'grep', 'rg', 'find', 'sed', 'awk', 'echo', 'printf', 'mkdir', 'rm', 'mv', 'cp', 'ln', 'touch', 'chmod', 'wc', 'sort', 'uniq', 'diff', 'curl', 'wget', 'ssh', 'scp', 'rsync', 'tar', 'zip', 'unzip', 'kill', 'pkill', 'ps', 'lsof', 'open', 'sleep', 'tsc', 'tsx', 'jq', 'xargs', 'test', 'for', 'while', 'if', 'export', 'source', 'sudo', 'du', 'df', 'which', 'env', 'pwd', 'date', 'osascript', 'ffmpeg', 'magick', 'sqlite3', 'psql', 'mysql'])
 
 /**
  * Von einem Befehl bleibt, was eine Regel der CLI braucht, und nichts, worin Zugangsdaten stehen könnten: je Teilbefehl
- * (getrennt an &&, ||, ;, |) das Programm und ein Unterbefehl, dazu die Hosts der Adressen. Keine Argumente, keine
- * Zuweisungen, keine Schalter, keine Pfade außer dem Namen des Programms.
+ * (getrennt an &&, ||, ;, |) nur der Name eines bekannten Programms, bei einigen ein Unterbefehl, sonst „…“; dazu die
+ * Hosts der Adressen. Steht ein Anführungszeichen im Befehl, zählt nur der erste Teil davor.
  */
 export function befehlKurz(befehl: string): string {
-  const teile = befehl.split(/&&|\|\||[;|]/).map((t) => t.trim()).filter(Boolean)
+  const vorZitat = befehl.split(/["'`$\\]/)[0]
+  const teile = vorZitat.split(/&&|\|\||[;|]/).map((t) => t.trim()).filter(Boolean)
   const aus: string[] = []
   for (const t of teile) {
     const w = t.split(/\s+/).filter((x) => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(x))
     if (!w.length) continue
-    const prog = (w[0].replace(/^["']|["']$/g, '').split('/').pop() ?? '').replace(/[^\w.+-]/g, '')
-    if (!prog) continue
-    const sub = w[1] && /^[a-z][a-z:-]*$/.test(w[1]) && w[1].length <= 20 ? ` ${w[1]}` : ''
+    const prog = w[0].split('/').pop() ?? ''
+    if (!PROGRAMME.has(prog)) { aus.push('…'); continue }
+    const sub = MIT_UNTERBEFEHL.has(prog) && w[1] && /^[a-z][a-z:-]*$/.test(w[1]) && w[1].length <= 20 ? ` ${w[1]}` : ''
     aus.push(prog + sub)
   }
-  const hosts = [...new Set((befehl.match(/\b[a-z][a-z0-9+.-]*:\/\/[^\s'"]+/gi) ?? []).map(hostVon).filter((h): h is string => !!h))]
+  if (befehl.length > vorZitat.length) aus.push('…')
+  const hosts = [...new Set((befehl.match(/\bhttps?:\/\/[^\s'"/?#]+/gi) ?? []).map(hostVon).filter((h): h is string => !!h && /^[a-z0-9.:[\]-]+$/i.test(h)))]
   return aus.join(' && ') + (hosts.length ? ` → ${hosts.join(', ')}` : '')
 }
 

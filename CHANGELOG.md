@@ -3,7 +3,7 @@
 ## Unreleased
 
 - A web session (Mammouth) can no longer send requests to this computer, nor open an address on it as a web tab on the right: neither the deck nor services on `127.0.0.1` such as the print queue. A web app served from the internet has no need for them. A public name that resolves to this computer is not caught yet.
-- The interruption log keeps no command text: of a command only the program and one subcommand per part remain (`git push`, `npm run`), plus the hosts of its addresses. No arguments, flags, assignments or paths, so no credentials either.
+- The interruption log keeps no command text: of a command only the names of known programs remain, for some with one subcommand (`git push`, `npm run`), anything else as “…”, plus the hosts of its addresses. Search patterns, descriptions and queries are not logged; addresses only as their host.
 
 ## 0.0.8 (2026-12-24)
 
