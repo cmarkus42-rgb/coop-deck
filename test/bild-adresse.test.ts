@@ -117,12 +117,18 @@ test('coop bild: eine Adresse der Session aufs Deck wird abgewiesen, eigene Arte
     assert.equal((await deck.befehl(['bild', 'notiz.md'], k)).code, 0)
     assert.equal(auftraege.at(-1)!.vomDeck, true)
     // … ein lokaler Dienst und eine Web-Adresse ohne Schlüssel und ohne die Markierung: die Hülle lädt sie ohne Cookie.
-    for (const adr of ['http://127.0.0.1:5173/', 'http://localhost:3000/app', 'https://example.com/']) {
+    for (const adr of ['http://127.0.0.1:5173/', 'http://localhost:3000/app']) {
       const r = await deck.befehl(['bild', adr], k)
       assert.equal(r.code, 0, `${adr}: ${r.aus}`)
       assert.equal(auftraege.at(-1)!.url, adr)
       assert.ok(!auftraege.at(-1)!.vomDeck, adr)
     }
+    // Eine Adresse aus dem Netz lädt die Bildausgabe nicht; der Befehl sagt es mit Grund, statt ERR_BLOCKED_BY_CLIENT.
+    const zahl = auftraege.length
+    const netz = await deck.befehl(['bild', 'https://example.com/'], k)
+    assert.notEqual(netz.code, 0)
+    assert.match(netz.aus, /example\.com liegt nicht auf diesem Rechner/)
+    assert.equal(auftraege.length, zahl)
   } finally {
     server.closeAllConnections()
     server.close()

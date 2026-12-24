@@ -201,7 +201,7 @@ test('Kern: Heimat je Arbeit sperrt Sessions am falschen Rechner; Werkzeug und a
   assert.equal(deck.heimatSicht(wp).lage, 'hier')
 })
 
-test('Kern: Werkzeug ohne Heimat zum Benutzen; seine Entwicklungs-Heimat sperrt nur Sessions im Werkzeugordner und Schreiben', async () => {
+test('Kern: Werkzeug ohne Heimat zum Benutzen; seine Entwicklungs-Heimat sperrt nur, was das Werkzeug ändert', async () => {
   const deck = new deckMod.Deck()
   const w = werkzeugOrdner('druck', { kennung: 'druck-werkzeug', dienste: [
     { name: 'Werkbank', start: 'true', url: 'http://127.0.0.1:1/', zweck: 'Ansehen.' },
@@ -222,13 +222,13 @@ test('Kern: Werkzeug ohne Heimat zum Benutzen; seine Entwicklungs-Heimat sperrt 
   await deck.dienstAktiv(wp.id, 'Werkbank', true)
   assert.match((await deck.befehl(['dienst'], { projektPfad: w })).aus, /Werkbank/)
   assert.ok(deck.gemeinsameDienste().some((g) => g.projekt.id === wp.id && g.dienst.name === 'Schlange'))
-  // Weiterentwickeln nur an der Entwicklungs-Heimat: keine Session im Werkzeugordner, nichts in sein .coop/.
+  // Weiterentwickeln nur an der Entwicklungs-Heimat: nichts in sein .coop/. Sessions gehen seit R-101 (eigener Test).
   assert.throws(() => deck.projekt(wp.id), /Entwicklungs-Heimat des Werkzeugs „Werkzeug druck“ ist bbbbbbbb/)
-  await assert.rejects(deck.sitzungStarten({ projektId: wp.id, art: 'terminal' }), /Entwicklungs-Heimat/)
+  assert.equal(deck.projektZumArbeiten(wp.id).id, wp.id)
   assert.throws(() => deck.neuesArtefakt(wp.id, { typ: 'dokument', titel: 'D' }), /Entwicklungs-Heimat/)
   assert.throws(() => deck.dienstSpeichern(wp.id, { name: 'Neu', start: 'true', url: 'http://127.0.0.1:3/' }), /Entwicklungs-Heimat/)
   await assert.rejects(deck.dienstEntfernen(wp.id, 'Werkbank'), /Entwicklungs-Heimat/)
-  for (const argv of [['hinweis', 'x'], ['roadmap', 'neu', 'P'], ['artefakt', 'neu', 'dokument', 'D']]) {
+  for (const argv of [['roadmap', 'neu', 'P'], ['artefakt', 'neu', 'dokument', 'D']]) {
     const r = await deck.befehl(argv, { projektPfad: w })
     assert.equal(r.code, 1, argv.join(' '))
     assert.match(r.aus, /Entwicklungs-Heimat/)

@@ -6,7 +6,7 @@ Eine Session ist eine CLI, die im Projektverzeichnis läuft. Sie läuft in tmux 
 
 ## Starten
 
-- Das **+** in der Reiterleiste links öffnet das Menü: eine der CLIs, **Mit Titel und Auftrag** oder **Terminal ohne CLI**.
+- Das **+** in der Reiterleiste links öffnet das Menü: eine der CLIs, **Mit Titel und Auftrag**, **Terminal ohne CLI** oder eine Web-App wie **Web: Mammouth** (siehe unten).
 - **Mit Titel und Auftrag** fragt nach Titel, Zweck und erstem Auftrag. Der Zweck steht im Briefing und am Reiter. **Briefing ansehen** zeigt vorher, was die Session zu lesen bekommt.
 - Aus einem Roadmap-Punkt oder einem Befund startet eine Session direkt mit diesem Auftrag (siehe [Artefakte](03-artefakte.md)).
 - In der Fußzeile legst du fest, welche CLI neue Sessions im Projekt nehmen und ob beim Öffnen des Projekts eine Session startet.
@@ -32,13 +32,25 @@ Was du aus dem Deck an eine Session schickst (eine Rückmeldung, eine Antwort), 
 
 ## Beenden und fortsetzen
 
-Das **×** am Reiter beendet die Session nach Rückfrage. Sie bleibt im Register: Über das **+** findest du sie unter „Abgelegt — fortsetzen“ und setzt sie fort. Bei Claude Code ist es genau diese Session; die anderen CLIs nehmen ihre letzte Session in diesem Verzeichnis wieder auf. Ein Terminal lässt sich nicht fortsetzen.
+Das **×** am Reiter beendet die Session nach Rückfrage. Ihr Reiter verschwindet dann sofort, ebenso, wenn die Session von selbst endet; der Blick geht zur zuletzt laufenden Session. Sie bleibt im Register: Über das **+** findest du sie unter „Abgelegt — fortsetzen“, ein Klick setzt sie fort. Bei Claude Code ist es genau diese Session; die anderen CLIs nehmen ihre letzte Session in diesem Verzeichnis wieder auf. Ein Terminal lässt sich nicht fortsetzen.
 
 Verliert das Deck nur die Verbindung zu einer Session, die noch läuft, verbindet es sich von selbst neu und holt den Bildschirm frisch. Als beendet gilt sie erst, wenn sie es ist.
 
+## Web-Sessions
+
+Eine Web-Session zeigt links die Web-App eines Agenten statt eines Terminals, etwa Mammouth. Der Agent läuft beim Anbieter, in deinem Abo dort; das Deck bleibt die Arbeitsfläche. Die Session steht als Reiter wie jede andere, mit Lämpchen, Thema und Eingang.
+
+- **Starten:** über **+** im Sessionbereich („Web: Mammouth“) oder, solange keine Session offen ist, mit dem Knopf „Mammouth starten“ neben denen der CLIs.
+- **Anmelden:** Beim ersten Mal meldest du dich in der App an. Anmeldefenster von Google oder Apple öffnen sich als kleines eigenes Fenster und schließen sich danach. Die Anmeldung bleibt über Neustarts; sie liegt in einem eigenen Speicherbereich je App, den die Web-Reiter rechts nicht sehen.
+- **Bleibt stehen:** Wechselst du den Reiter oder das Projekt, bleibt die App, wie sie ist; ein laufender Chat geht nicht verloren. Erst **×** schließt sie.
+- **An das Projekt kommt die App über einen Connector:** einen MCP-Server, den du in der App einträgst (in Mammouth unter den Connectors, mit Adresse und Schlüssel). Er gibt genau die Projekte frei, in denen gerade eine Web-Session offen ist; schließt du sie, ist das Projekt für die App wieder zu. Ein solcher Connector ist ein eigenes Programm neben dem Deck. Er braucht vom Deck nur `coop _web liste` (offene Web-Sessions), `coop _web briefing` und `coop _web abholen` (siehe [Der Befehl coop](10-befehl-coop.md)).
+- **Briefing und Aufträge:** Das Deck tippt nichts in die Seite. Die App holt sich ihr Briefing mit dem Werkzeug `projekt_start`, wie eine CLI es beim Start liest. Was du der Session aus dem Deck schickst (Rückmeldung, Übergabe, Auftrag aus der Roadmap), wartet in der Schlange und kommt mit dem nächsten Aufruf des Connectors bei ihr an. Schreib in der App etwa „Fang an“, damit sie es holt.
+- **Zustand:** Ruft die App den Connector auf, steht der Reiter auf „arbeitet“; kommt 20 Sekunden lang kein Aufruf mehr, gilt sie als fertig.
+- Web-Sessions gibt es nur für Projekte auf diesem Rechner.
+
 ## Was die Session vom Deck weiß
 
-Das Briefing nennt Projektblatt, Artefakte, die letzte Übergabe und den Befehl `coop`. Die Liste aller Befehle steht in [Der Befehl coop](10-befehl-coop.md). Das Deck schreibt dafür nicht in `CLAUDE.md` oder `AGENTS.md` deines Projekts.
+Das Briefing nennt Projektblatt, Artefakte, die letzte Übergabe und den Befehl `coop`. Es bittet die Session außerdem, mitzudenken, ob sich im Projekt eine Möglichkeit lohnt, die eigene Arbeit selbst zu prüfen (eine Simulation, ein Artefakt mit Reglern, ein Dienst); sie schlägt es dir vor, gebaut wird auf dein Wort. Die Liste aller Befehle steht in [Der Befehl coop](10-befehl-coop.md). Das Deck schreibt dafür nicht in `CLAUDE.md` oder `AGENTS.md` deines Projekts.
 
 Dazu kommt ein Inhaltsverzeichnis je Projektordner, also für den Hauptordner und die weiteren Ordner. Die Session liest es, bevor sie sucht, und braucht dann weniger Kontext. Das Verzeichnis entsteht mechanisch: Baum, Überschriften der Markdown-Dateien, Größe und Datum, bei git-Projekten aus `git ls-files`. Es bleibt unter rund 16 000 Zeichen. Was nicht hineinpasst, steht als zugeklappter Ordner mit Anzahl, Größe und Dateiarten da. Erzeugt wird es beim Öffnen des Projekts und vor dem Start einer Session, wenn es älter als zehn Minuten ist, und kurz nachdem eine Session einen Zug beendet hat. `coop inhalt` nennt die Pfade, `coop inhalt neu` erzeugt die Verzeichnisse frisch. Dateien wie `.env` und Schlüssel nennt es nicht.
 

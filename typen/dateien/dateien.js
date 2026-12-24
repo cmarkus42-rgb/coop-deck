@@ -12,9 +12,11 @@
 (function () {
   const { el, t, pid, gebiet } = window.coop
   const API = `/api/p/${pid}/dateien`
-  const rohAdresse = (pfad) => `${API}/roh?pfad=${encodeURIComponent(pfad)}`
+  // Die Änderungszeit in der Adresse: eine überschriebene Datei kommt nicht aus dem Zwischenspeicher (U-57).
+  const rohAdresse = (pfad, zeit) => `${API}/roh?pfad=${encodeURIComponent(pfad)}${zeit ? `&v=${Math.round(zeit)}` : ''}`
   const icon = (n) => el('span', { class: `nc-icon ic-${n}`, 'aria-hidden': 'true' })
   const ABFRAGE_MS = 2500
+  const MAC = /mac/i.test(navigator.platform)
   const TABELLE_ZEILEN = 2000
 
   const z = {
@@ -190,6 +192,12 @@
     const { status, wert } = await sende('extern', pfad)
     if (status !== 200) return gehtNicht(wert)
     melde(t(wert.wo === 'editor' ? 'typ.dateien.externOffen' : 'typ.dateien.externOrdner', { name: pfad.split('/').pop() }))
+  }
+
+  /** Datei oder Ordner markiert im Finder, unter Linux im Dateimanager. Den Ordner öffnet das Fenster des Decks. */
+  async function zeigeImDateimanager(pfad) {
+    const { status, wert } = await sende('zeigen', pfad)
+    if (status !== 200) return gehtNicht(wert)
   }
 
   // Wohin der Fokus auch kommt (Tabulator, Screenreader): die Tasten gelten der Zeile, die ihn hat.
@@ -457,6 +465,7 @@
       { icon: 'edit', text: t('typ.dateien.umbenennen'), aus: !!e.gesperrt, klick: () => beginneUmbenennen(e) },
       { icon: 'arrow-right', text: t('typ.dateien.verschiebenNach'), aus: !!e.gesperrt, klick: () => beginneUmbenennen(e, true) },
       { icon: 'copy', text: t('typ.dateien.pfadKopieren'), klick: async () => { try { await navigator.clipboard.writeText(e.pfad); melde(t('typ.dateien.kopiert', { pfad: e.pfad })) } catch (f) { melde(e.pfad) } } },
+      { icon: 'external', text: t(MAC ? 'typ.dateien.imFinder' : 'typ.dateien.imDateimanager'), klick: () => void zeigeImDateimanager(e.pfad) },
       { icon: 'trash', text: t('typ.dateien.loeschen'), aus: !!e.gesperrt, klick: () => frageLoeschen(e) })
     return aus
   }
@@ -694,13 +703,13 @@
     const bezug = { 'data-coop-ref': `datei:${d.pfad}`, 'data-coop-label': d.pfad, 'data-coop-datei': d.pfad }
     if (d.art === 'bild') {
       const masse = el('span', { class: 'leise' })
-      const bild = el('img', { src: rohAdresse(d.pfad), alt: d.name, onload: () => { masse.textContent = t('typ.dateien.bildMasse', { b: String(bild.naturalWidth), h: String(bild.naturalHeight) }) }, onerror: () => { masse.textContent = t('typ.dateien.nichtDarstellbar') } })
+      const bild = el('img', { src: rohAdresse(d.pfad, d.zeit), alt: d.name, onload: () => { masse.textContent = t('typ.dateien.bildMasse', { b: String(bild.naturalWidth), h: String(bild.naturalHeight) }) }, onerror: () => { masse.textContent = t('typ.dateien.nichtDarstellbar') } })
       const rahmen = el('button', { class: 'db-bild', type: 'button', title: t('typ.dateien.bildGroesse'), 'aria-label': t('typ.dateien.bildGroesse'), ...bezug, onclick: () => rahmen.classList.toggle('voll') }, bild)
       return [rahmen, el('div', { class: 'db-mehr' }, masse)]
     }
-    if (d.art === 'audio') return [el('div', { class: 'db-medium', ...bezug }, el('audio', { controls: true, preload: 'metadata', src: rohAdresse(d.pfad) }))]
-    if (d.art === 'video') return [el('div', { class: 'db-medium', ...bezug }, el('video', { controls: true, preload: 'metadata', src: rohAdresse(d.pfad) }))]
-    if (d.art === 'pdf') return [el('iframe', { class: 'db-pdf', src: rohAdresse(d.pfad), title: d.name, ...bezug })]
+    if (d.art === 'audio') return [el('div', { class: 'db-medium', ...bezug }, el('audio', { controls: true, preload: 'metadata', src: rohAdresse(d.pfad, d.zeit) }))]
+    if (d.art === 'video') return [el('div', { class: 'db-medium', ...bezug }, el('video', { controls: true, preload: 'metadata', src: rohAdresse(d.pfad, d.zeit) }))]
+    if (d.art === 'pdf') return [el('iframe', { class: 'db-pdf', src: rohAdresse(d.pfad, d.zeit), title: d.name, ...bezug })]
     return [el('div', { class: 'db-leerstand', ...bezug }, icon('file'), el('p', { text: t('typ.dateien.binaer') }), el('p', { class: 'leise', text: `${groesse(d.groesse)} · ${datum(d.zeit)}` }))]
   }
 

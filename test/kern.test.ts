@@ -225,6 +225,28 @@ test('Sagen: spricht nur mit eingeschaltetem Vorlesen und nur für die Session, 
   }
 })
 
+test('Wächter: mehrere Dateien direkt nacheinander geändert, jede wird gemeldet (U-56 A)', async () => {
+  const projekt = path.join(tmp, 'p-waechter')
+  for (const a of ['a', 'b', 'c']) {
+    fs.mkdirSync(path.join(projekt, '.coop', 'artefakte', a), { recursive: true })
+    fs.writeFileSync(path.join(projekt, '.coop', 'artefakte', a, 'index.html'), '<p>alt</p>')
+  }
+  const deck = new deckMod.Deck()
+  assert.ok(deck.projekte.hinzufuegen(projekt))
+  const p = deck.projekte.liste().find((x) => x.pfad === projekt)!
+  const gemeldet: string[] = []
+  deck.on('dateien', (pid: string, was: string) => { if (pid === p.id) gemeldet.push(was) })
+  try {
+    deck.oeffnen(p.id)
+    await warte(100)
+    for (const a of ['a', 'b', 'c']) fs.writeFileSync(path.join(projekt, '.coop', 'artefakte', a, 'index.html'), '<p>neu</p>')
+    await warte(600)
+    for (const a of ['a', 'b', 'c']) assert.ok(gemeldet.includes(`artefakte/${a}/index.html`), `${a} fehlt in ${JSON.stringify(gemeldet)}`)
+  } finally {
+    deck.stop()
+  }
+})
+
 test('Server: ohne Token kein Zugriff; mit Token Artefaktseite, Daten und Schreibprüfung', async () => {
   const projekt = path.join(tmp, 'p4')
   fs.mkdirSync(projekt)
@@ -1160,6 +1182,13 @@ test('Reiter: die Session nennt ihr Thema, ein Name von Hand geht vor', async ()
     assert.equal(titel(), 'Reiter benennen und sortieren')
     assert.equal((await deck.befehl(['sitzung', 'thema', 'Lautstärke\n`Vorlesen`'], { sitzung: s.id })).code, 0)
     assert.equal(titel(), 'Lautstärke Vorlesen')
+    // Zeigt die Session etwas, nennt das Ereignis sie: folgt der Mensch aus einem anderen Projekt, landet er bei ihr.
+    const gezeigt: { sitzung?: string; titel?: string }[] = []
+    const hoere = (z: { sitzung?: string; titel?: string }) => gezeigt.push({ sitzung: z.sitzung, titel: z.titel })
+    deck.on('zeigen', hoere)
+    assert.equal((await deck.befehl(['zeigen', 'https://example.org/'], { sitzung: s.id })).code, 0)
+    deck.off('zeigen', hoere)
+    assert.deepEqual(gezeigt, [{ sitzung: s.id, titel: 'Lautstärke Vorlesen' }])
     assert.equal((await deck.befehl(['sitzung', 'thema', ' '], { sitzung: s.id })).code, 1)
     assert.equal((await deck.befehl(['sitzung', 'thema', 'x'.repeat(90)], { sitzung: s.id })).code, 0)
     assert.equal(titel().length, 40)
@@ -1226,6 +1255,42 @@ test('Reiter: die Session nennt ihr Thema, ein Name von Hand geht vor', async ()
       const argv = sm.ADAPTER.claude.argv({ ...angaben, fortsetzen })
       assert.equal(argv[argv.indexOf('-n') + 1], 'Anderes')
     }
+  } finally {
+    await deck.sitzungen.beenden(s.id)
+    await deck.stop()
+  }
+})
+
+test('Unterbrechungen: Freigabe, Zugende, Weiterarbeit und gewollte Frage stehen im Protokoll, ohne Gesprächsinhalt', async () => {
+  const ub = await import('../src/core/unterbrechungen')
+  assert.equal(ub.werkzeugKurz({ command: 'npm   test\n  --watch' }), 'npm test --watch')
+  assert.equal(ub.werkzeugKurz({ file_path: '/a/b.ts', content: 'geheim' }), '/a/b.ts')
+  assert.equal(ub.werkzeugKurz({ command: 'x'.repeat(300) })!.length, 160)
+  assert.equal(ub.werkzeugKurz('nichts'), undefined)
+  const deck = new deckMod.Deck()
+  deck.unterbrechungenDatei = path.join(tmp, 'protokolle', 'unterbrechungen.jsonl')
+  await deck.start()
+  const dir = path.join(tmp, 'unterbrechung-projekt')
+  fs.mkdirSync(dir, { recursive: true })
+  const p = deck.projekte.hinzufuegen(dir)!
+  const s = await deck.sitzungen.starten({ projekt: p, art: 'terminal', zweck: 'Unterbrechungen', briefing: () => '' })
+  try {
+    const e = (...a: string[]) => deck.befehl(['_ereignis', ...a], { sitzung: s.id })
+    await e('beginn')
+    await e('arbeitet', '--cli-session=00000000-0000-4000-8000-0000000000aa')
+    await e('freigabe', '--werkzeug=Bash', '--was=npm test')
+    await e('wartet')
+    await e('ruhig')
+    await deck.befehl(['frage', 'Welche Farbe?', '--option', 'A::Rot', '--option', 'B::Blau'], { sitzung: s.id })
+    await e('unterbrochen')
+    const z = ub.lesen(deck.unterbrechungenDatei)
+    assert.deepEqual(z.map((x) => x.art), ['weiter', 'freigabe', 'zugende', 'frage', 'abbruch'])
+    assert.ok(z.every((x) => x.projekt === p.id && x.sitzung === s.id && x.zeit))
+    assert.equal(z[0].gespraech, '00000000-0000-4000-8000-0000000000aa')
+    assert.deepEqual([z[1].werkzeug, z[1].was], ['Bash', 'npm test'])
+    assert.equal(z[2].werkzeug, undefined)
+    assert.ok(z[3].frage && z[3].wartend === false)
+    assert.equal(fs.statSync(deck.unterbrechungenDatei).mode & 0o777, 0o600)
   } finally {
     await deck.sitzungen.beenden(s.id)
     await deck.stop()

@@ -1,6 +1,7 @@
 // Baut Kern, Kommandozeile und Oberfläche nach dist/. Ohne Watcher, ohne Magie.
 import { build } from 'esbuild'
 import crypto from 'crypto'
+import { execFileSync } from 'child_process'
 import fs from 'fs'
 import path from 'path'
 
@@ -36,4 +37,17 @@ fs.copyFileSync('src/ui/ton-worklet.js', 'dist/ui/ton-worklet.js')
 fs.mkdirSync('dist/vad', { recursive: true })
 for (const n of ['silero_vad_legacy.onnx', 'LICENSE-silero-vad.txt']) fs.copyFileSync(`modelle/${n}`, `dist/vad/${n}`)
 for (const n of ['ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']) fs.copyFileSync(`node_modules/onnxruntime-web/dist/${n}`, `dist/vad/${n}`)
+// Herkunft (R-99): aus welchem Commit dieser Stand gebaut ist und ob der Arbeitsbaum dabei sauber war. Der Kern nennt
+// sie in `coop kern status` und den Einstellungen; ein anderer Rechner folgt diesem Commit. Unsauber heißt: Änderungen
+// an verfolgten Dateien oder neue Dateien in dem, was in die App geht. Ohne git (Archiv) bleibt der Commit leer.
+fs.writeFileSync('dist/herkunft.json', JSON.stringify(herkunft()) + '\n')
 console.log('gebaut:', fs.readdirSync('dist').join(', '), '· Fassung', fassung)
+
+function herkunft() {
+  const git = (...a) => { try { return execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() } catch { return null } }
+  const commit = git('rev-parse', '--verify', 'HEAD^{commit}')
+  if (!commit || !/^[0-9a-f]{40}$/.test(commit)) return { format: 1, commit: null, sauber: false, zeit: new Date().toISOString() }
+  const teile = ['src', 'scripts', 'typen', 'mobil', 'anleitung', 'modelle', 'build', 'build.mjs', 'package.json', 'package-lock.json', 'tsconfig.json']
+  const status = git('status', '--porcelain', '--', ...teile.filter((n) => fs.existsSync(n)))
+  return { format: 1, commit, sauber: status === '', zeit: new Date().toISOString() }
+}

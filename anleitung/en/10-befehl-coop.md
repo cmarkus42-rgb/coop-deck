@@ -14,10 +14,10 @@ In a deck session `coop` always acts on that session's project, whatever folder 
 
 | Command | What happens on your side |
 |---|---|
-| `coop zeigen` | A tab opens on the right and jumps to the place named. With a file of the project the file browser opens, `--ref 12` jumps to the line. |
+| `coop zeigen` | A tab opens on the right and jumps to the place named. With a file of the project the file browser opens, `--ref 12` jumps to the line. If you have another project open, the deck does not switch by itself: a note with **{{ui.fern.zeigenOeffnen}}** appears at the bottom, and only the click opens the project, with the session in front that showed it. |
 | `coop hinweis` | A band appears above the view; the note is in the inbox. |
 | `coop frage` | A question with options is in the inbox. With `--warten` the session waits for your answer. |
-| `coop bild` | The session sees a view as a picture before showing it to you. The deck renders artifacts and files of the project as you see them. An address the session names itself (such as a service on `127.0.0.1`) loads without cookies or login, including those from your tabs; an address pointing to the deck itself is refused, naming artifact or file as the way. |
+| `coop bild` | The session sees a view as a picture before showing it to you. The deck renders artifacts and files of the project as you see them. An address the session names itself (such as a service on `127.0.0.1`) loads without cookies or login, including those from your tabs; an address pointing to the deck itself is refused, naming artifact or file as the way. `coop bild` does not load addresses of other computers or from the web and says so. |
 | `coop melden` | A message via Telegram or as a notification on the machine. |
 | `coop anfordern` | A request for photos or audio on the phone. |
 | `coop roadmap` | The roadmap is read and updated. |
@@ -62,13 +62,19 @@ A session can write files with its shell just as you can, including the settings
 
 ## The core
 
-The core also runs without a window (see [First steps](01-start.md)). `coop kern status` tells whether it is running, with the machine's name and ID, port, build, the app's signature and whether a window is connected. `coop kern start` starts it, `coop kern stop` stops it; sessions keep running in tmux, and so do services, which the next core takes over.
+The core also runs without a window (see [First steps](01-start.md)). `coop kern status` tells whether it is running, with the machine's name and ID, port, build, the commit the app was built from, the app's signature and whether a window is connected. `coop kern start` starts it, `coop kern stop` stops it; sessions keep running in tmux, and so do services, which the next core takes over.
 
 `coop kern dienst ein` sets the core up as a service at login: on macOS as a LaunchAgent (`~/Library/LaunchAgents/dev.coopdeck.kern.plist`), on Linux as a systemd user unit (`~/.config/systemd/user/coop-deck-kern.service`). It then starts at login and again after a crash, not after `coop kern stop`. The command records the search path at setup so the core finds the CLIs; set it up from a terminal in which they are found. If the CLIs move later, set it up again. `coop kern dienst aus` removes it, `--trocken` only shows what would happen. As a service, a core waits while another one is running and takes over when that one ends.
+
+`coop aktualisierung stand | sehen | holen | tauschen` brings this computer up to the state of its source (see [Several computers](12-mehrere-rechner.md), section “Updating”).
 
 `coop rechner liste | neu <ssh-target> | aendern <name> | test <name> | verbinden <name> [--kern-neu] | trennen <name> | entfernen <name> | projekt <name> <path>` connects other computers over SSH (see [Several computers](12-mehrere-rechner.md)). The command talks to the core with the window's key, not with the sessions' token. That is why it does not work in a Claude Code session with the sandbox turned on (see [Data and security](11-daten-und-sicherheit.md)); run it in your own terminal.
 
 On Linux without a window the core runs with a plain Node (20 or later), without Electron, from source: `npm ci && npm run build`, then `node dist/kern/coop-deck-kern.js`, or `node dist/cli/coop.js kern dienst ein`. It needs tmux in any case.
+
+## For the connector of a web session
+
+Three commands are meant for programs, not for you, and answer with JSON (see [Sessions](02-sessions.md), section “Web sessions”). `coop _web liste` lists the open web sessions with project and path, only in projects whose home is this machine. With `COOP_SITZUNG` of a web session, `coop _web briefing` returns its briefing; `coop _web abholen` reports that it is working and hands out, once, what the deck wanted to deliver to it. All other commands act on its project with `COOP_SITZUNG`, as with a CLI.
 
 ## The same words in both languages
 

@@ -84,7 +84,7 @@ coop rechner projekt <name> '~/path/there'
 
 The path applies on the other computer: absolute or starting with `~/`, in the terminal then in quotes, otherwise the shell here puts in its own home folder. Only a folder that already exists there is added. The deck creates nothing and writes nothing into the folder, only the entry in the project list there, just as if you added it in the window there. The home folder and folders above it, the deck’s state folder there and `~/.ssh` are excluded. The project shows up in the project bar right away. This does not set a home: if the same folder is also here, the bar shows that as usual.
 
-If a session there shows something (`coop zeigen`) while you have another project open, the deck does not switch by itself: it offers to look (View). If the project there is already open, it follows as with a session here.
+If a session there shows something (`coop zeigen`) while you have another project open, the deck does not switch by itself: it offers to look (View), as with a session here. If the project there is already open, the tab opens at once.
 
 ### What only works at the computer there
 
@@ -200,11 +200,77 @@ You mark a tool in its `.coop/project.json`:
 `arbeiten` is a pattern or a list of patterns, relative to the tool folder: folder names separated by `/`, `*` stands for any name. Every matching subfolder is a work. Hidden folders, `node_modules` and the like do not count, nor do paths with `..`. Without `art` a project is an ordinary project, as before.
 
 - **Works** are projects with their own identifier in their own `.coop/` (it is created when the work is first opened with a `.coop/`, or when its home is set). A work’s artefacts, feedback and roadmap live there. Each work has at most one home, set and switched like any project, with agreement on both computers. A session for a work starts in the work’s folder, at its home; Claude Code reads the tool’s instructions in the folder above by itself, and the briefing names the tool and its services.
-- **The tool** has no home for using it: it opens on every computer it lies on, and its services start there. If you set a home for a tool (**Set development home**), that is its development home: only there do sessions run in the tool folder that change the tool itself, and only its core writes the tool’s `.coop/` (artefacts, storing, editing and removing services). On the other computers it says **Tool: use only, here**; starting, stopping and switching services works there.
+- **The tool** has no home for using it: it opens on every computer it lies on, its services start there, and sessions in the tool folder run there too. If you set a home for a tool (**Set development home**), that is its development home: only there is the tool changed, and only its core writes the tool’s `.coop/` (name and details, artefacts, roadmap, handovers, feedback, storing, editing and removing services).
+
+### Using a tool on another computer
+
+On the other computers the empty session area says **Tool: use it here**, with the name of the development home and the same start buttons as for any project. A session there is a usage session: it works with the tool but does not change it. Its briefing says so and names the development home and the patterns of the works. Whatever you change in the tool itself (scripts, instructions, `.coop/`) belongs on the development home; here it is lost at the next sync.
+
+- On the right are the tool’s artefacts from the copy here, for reading. Trying to change them (data, marks, feedback, answers, roadmap) tells you to open the tool at its development home. The file browser and services work as usual; the file browser never writes under `.coop/` anyway.
+- In a usage session `coop` works for `zeigen`, `bild`, `hinweis`, `frage`, `antwort`, `sitzung thema` and `sitzung ergebnis`, `melden`, `sagen`, `anfordern`, `anfrage`, `dienst`, `inhalt`, `einstellung`, `design`, `uebergabe --an <other project>`, and for reading `artefakt liste`, `roadmap liste`, `roadmap zeige`, `rueckmeldung liste`. The deck keeps notes, questions, requests, images and pasted files in its own state folder (`nutzen/` there), not in the tool. Whatever changes the tool (`artefakt neu`, `roadmap neu`, `roadmap status`, `roadmap notiz`, a handover of its own, `rueckmeldung erledigt`, `aufraeumen erledigen`) is refused by `coop`, naming the development home.
+- If the development home is connected, the item “Open on *computer*” with the name of the development home (in the tool’s project menu and in the empty session area) opens the tool there, over the connection: sessions run there, artefacts come from there, everything can be written. The project bar still shows the tool only once, here, with its works below it.
+
+While its development home is being moved, and in a conflict, the tool is locked like any project.
 
 A tool has a background colour of its own in the project bar, a matching one in each theme (violet in night, dusk and day, amber in ember, buoy orange on the yellow of scuba, a pale yellow in BlueCollar). Its works are folded away at first; the arrow next to its name says how many there are and folds them out and back in, remembered for each tool. The open work stays visible while folded. Unfolded, the works stand indented under their tool, including works whose home is another computer; those carry its name and open through the connection. If a session of a work runs or it is a favourite, it stands at the top like any project. A new subfolder appears after a few seconds, at the latest when you open the tool. If you take the tool off the list, its works go with it.
 
 How the folder gets onto both computers (a synced folder, Git) does not matter to the deck: it recognises tool and works by their identifiers.
+
+## Updating
+
+There are no ready-made packages: every computer builds its app from source and signs it with its own identity (see [Setup](00-einrichtung.md)). The deck can walk that path for you: fetch the source, build, check the signature, swap the app and restart the core. Sessions keep running in tmux.
+
+You set this up under **Settings → Update**. At the top are two readouts: **Running here** names the commit the running app was built from, **At the source** that of the source. `coop kern status` names the same commit in the line “Built from”.
+
+### The source
+
+- **None**: The deck only checks when the **Source folder** is set, and compares the running app with `main` of that repository. If `main` is newer, it offers the build. This is how you bring the computer up to what you develop on it.
+- **A connected machine**: This computer follows the state **running there right now**, not `main`. It fetches the source of that commit as a git bundle over the existing connection, checks that exactly this commit is in it, and builds it. The source must be a computer in your list under **Machines**, and the connection must be up.
+- **GitHub (check only)**: The deck compares its own version with the newest tag of the repository from `package.json` (`git ls-remote --tags`) and says whether a newer one is published. Nothing is built. The deck goes online for this only when GitHub is chosen and you ask it to check.
+
+Setting the source is a sensitive setting: from a session (`coop einstellung setze aktualisierung.quelle …`) it takes effect only after you confirm in the window. The same holds for the computer, the source folder and turning the automatic mode on.
+
+A computer as the source is bound to its fixed identifier (see “A different computer under the same name” below), not just to its name. The moment you choose it in the window or confirm a session’s question, the deck remembers the identifier it knows for that computer; the settings show it shortened (“Bound to identifier {kennung}”). Before every check and before every fetch it verifies that exactly this computer still stands behind the name. If you deleted the entry and added it again under the same name, or another computer stands behind it, the deck fetches and builds nothing, the automatic mode included, and says that the source must be confirmed again. Check that it is the right computer, then click **Confirm source**. Choosing a different name binds the source to that computer’s identifier; the old one no longer counts.
+
+- If the computer has never been connected, the deck does not know its identifier: the source is then not set up. Connect it first, then confirm the source.
+- A source you chose before this binding has no identifier yet. The deck does not fill it in silently; it fetches nothing until you confirm it once on this computer with **Confirm source**.
+- A session can neither set nor clear the bound identifier; it is not under `coop einstellung`.
+
+### The source folder
+
+This is the git repository on this computer you built the app from. It belongs to this computer and is set only here.
+
+- **On the computer that follows**, the deck fetches and builds there: it fetches the commit to `refs/coop-deck/quelle`, checks it out detached for the build and then restores the previous branch. If tracked files there have uncommitted changes, it stops before fetching anything and names the files. It never overwrites work in progress. `npm ci` runs only if `package-lock.json` changed; that needs a network connection.
+- **On the source computer**, the deck gives out source only when this folder is set, and only the commit of the app running there. If that app was built from a tree with uncommitted changes or has no known commit (for example started from source), the other computer says “not transferable” and builds nothing.
+
+### Check for updates, fetch, swap
+
+**Check for updates** asks the source for its state and says whether there is something new. With a computer as the source the deck also checks by itself every 15 minutes. If there is something new, **Fetch and build** builds the new version into a separate folder without touching the running app. Only when it is fully built, signed with the fixed identity and from exactly the expected commit does “New version ready” appear in the window with the button **Swap now**.
+
+During the swap the window closes, the old app is set aside, the new one takes its place and the new core starts; then the window opens again. The previous app stays next to it as **exactly one** fallback version (`Coop Deck.app.vorige`); an even older one is deleted only once the new one is running. If the new app does not start or reports a different commit, the deck puts the previous one back in place and starts it. The swap runs in a separate process that keeps a journal; if it ends half-way, the next core uses the journal to restore the previous state.
+
+If the build or the signature fails, the current app keeps running, and the settings say under **Last failure** what went wrong: for example a signing identity missing from the keychain, a failed build (with the end of its log) or a bundle that does not contain the announced commit.
+
+Building only works on macOS, swapping only from the built app, not when the deck was started from source.
+
+### Automatic mode
+
+With **Automatic: build and swap in the background** the deck builds in the background as soon as the source has a new state, but only on mains power. It swaps the finished version in when the window is closed or has not been used for ten minutes. While it is in use, “New version ready” appears with **Swap now** and **Later**. Without automatic mode (the default) you only get the note about a new state and swap yourself.
+
+### A computer without this function
+
+If the deck on the source computer does not know updating yet, the connection stays up and the deck says “… cannot do this yet” with the version there. Then bring the source computer up to date by hand once.
+
+### In the terminal
+
+```
+coop aktualisierung stand
+coop aktualisierung sehen
+coop aktualisierung holen
+coop aktualisierung tauschen
+```
+
+`stand` shows the commit here, the source with its bound identifier and what was last seen. After a swap it no longer shows a comparison with the previous app until the next check. From a session, `tauschen` swaps only when the window is closed or has been idle for ten minutes; otherwise it says someone is working at the window.
 
 ## What the states mean
 

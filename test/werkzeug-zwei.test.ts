@@ -162,18 +162,24 @@ test('Werkzeug auf zwei Rechnern: Heimat je Arbeit, Session im Ordner der Arbeit
     await ui.ruf('sitzungBeenden', sb.id)
     await ui.ruf('sitzungBeenden', sa.id)
 
-    // Entwicklungs-Heimat des Werkzeugs: dort. Hier bleibt es benutzbar (öffnen, Dienste), aber keine Session im
-    // Werkzeugordner und nichts in sein .coop/.
+    // Entwicklungs-Heimat des Werkzeugs: dort. Hier bleibt es benutzbar (öffnen, Dienste, seit R-101 auch eine
+    // Nutz-Session im Werkzeugordner), und nichts geht in sein .coop/.
     assert.match(await ui.ruf<string>('heimatFestlegen', { pid: WZ, ziel: 'dort' }), /bestätigst/)
     await bis(async () => { frage = (await b!.ruf<Posten[]>('eingang')).find((e) => e.art === 'heimat'); return !!frage }, 10000, 'Frage zum Werkzeug dort')
     await b.ruf('heimatAntworten', frage!.kennung, true)
     await bis(() => !!heimatDatei(HIER_ZUSTAND, WZ).wirksam, 25000, 'Entwicklungs-Heimat wirksam bei A')
     const vorher = abbild(path.join(WZ_HIER, '.coop'))
-    const raum = await ui.ruf<{ nurNutzen?: boolean; artefakte: unknown[]; dienste: { name: string; aus: boolean }[] }>('projektOeffnen', WZ)
+    const raum = await ui.ruf<{ nurNutzen?: boolean; artefakte: { id: string }[]; dienste: { name: string; aus: boolean }[] }>('projektOeffnen', WZ)
     assert.equal(raum.nurNutzen, true)
-    assert.deepEqual(raum.artefakte, [])
+    assert.deepEqual(raum.artefakte.map((a) => a.id), ['dateien'], 'seine Artefakte zum Lesen (hier keine), der Dateibrowser')
     assert.deepEqual(raum.dienste.map((d) => d.name), ['Druck'])
-    await assert.rejects(ui.ruf('sitzungStarten', { projektId: WZ, art: 'terminal' }), /Entwicklungs-Heimat/)
+    const sw = await ui.ruf<{ id: string; tmux: string }>('sitzungStarten', { projektId: WZ, art: 'terminal', titel: 'Nutzen' })
+    let ortW = ''
+    await bis(() => { try { ortW = execFileSync('tmux', ['-L', SOCKET_HIER, 'display', '-p', '-t', sw.tmux, '#{pane_current_path}']).toString().trim() } catch { /* noch nicht */ } return !!ortW }, 10000, 'Nutz-Session läuft')
+    assert.equal(fs.realpathSync(ortW), fs.realpathSync(WZ_HIER), 'die Nutz-Session läuft hier im Werkzeugordner')
+    for (const argv of [['hinweis', 'Hallo'], ['inhalt'], ['dienst']]) assert.equal((await coop(HIER_ZUSTAND, argv, WZ_HIER)).code, 0, argv.join(' '))
+    assert.match((await coop(HIER_ZUSTAND, ['artefakt', 'neu', 'dokument', 'D'], WZ_HIER)).aus, /öffne es dafür an dort/)
+    await ui.ruf('sitzungBeenden', sw.id)
     // Über die Verbindung, an seiner Entwicklungs-Heimat: dort öffnet es voll.
     assert.equal((await ui.ruf<{ nurNutzen?: boolean }>('projektOeffnen', `@dort:${WZ}`)).nurNutzen, undefined)
     // In der Leiste steht das Werkzeug hier offen da; dasselbe von dort nicht noch einmal.

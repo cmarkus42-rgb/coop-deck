@@ -30,9 +30,11 @@ import * as ds from './design'
 import { Heimaten, type HeimatFrage } from './heimat'
 import * as hr from './heimat-regeln'
 import { Wechselwerk, type WechselUmfeld } from './wechsel'
-import { NAME_MUSTER } from './fern/eingabe'
+import { KENNUNG_MUSTER, NAME_MUSTER } from './fern/eingabe'
+import * as ub from './unterbrechungen'
 import { t, setzeSprache, sprache, istSprache, type Sprache } from '../texte'
 import { THEMA_IDS, DUNKLE_IDS, type DunkelId, type HellId, type Dichte } from './thema'
+import type { AktualisierungEinstellung } from './aktualisierung'
 
 export interface Zeigen {
   projektId: string
@@ -40,6 +42,10 @@ export interface Zeigen {
   url?: string
   datei?: string
   ref?: string
+  /** Die Session, die zeigt: folgt der Mensch dem Angebot aus einem anderen Projekt, landet er bei ihr. */
+  sitzung?: string
+  /** Ihr Titel, nur für das Angebot hier; über die Fernverbindung geht er nicht. */
+  titel?: string
 }
 
 export interface EingangPosten {
@@ -96,6 +102,8 @@ export interface KernEinstellungen {
   helfer?: helfer.HelferEinstellung
   /** Ordner für hergeholte Projekte (R-72): Vorgabe für den Zielordner, wenn ein Projekt hierher wechselt. */
   heimatOrdner?: string
+  /** Aktualisierung (R-99): Quelle, Ordner des Quelltexts, Automatik. */
+  aktualisierung?: AktualisierungEinstellung
 }
 
 export interface DienstZustand {
@@ -225,6 +233,7 @@ export class Deck extends EventEmitter {
   /** Wie der Prozess eines Dienstes zuletzt unerwartet endete, je Projekt und Name (R-80). */
   private dienstFehler = new Map<string, string>()
   private entprellt = new Map<string, ReturnType<typeof setTimeout>>()
+  private gesammelt = new Map<string, Set<string>>()
   /** Änderungen aus dem Betrachter, die noch keiner Session gemeldet sind, je Projekt und Roadmap. */
   private ungemeldet = new Map<string, Map<string, rm.Aenderung>>()
 
@@ -311,6 +320,54 @@ export class Deck extends EventEmitter {
     return this.kernSicht()
   }
 
+  /** Der Weg zur Aktualisierung (R-99, `aktualisierung.ts`); setzt der Kernprozess. */
+  aktualisierungWeg: { befehl(rest: string[]): Promise<{ code: number; aus: string }> } | null = null
+
+  /**
+   * Kennung eines Rechners aus der Liste der Rechner (R-60: beim ersten Verbinden gemerkt, bei jedem geprüft), oder
+   * nichts, wenn er nie verbunden war. Setzt der Kernprozess; ohne ihn bindet die Aktualisierung keine Kennung.
+   */
+  aktualisierungKennungVon: ((name: string) => string | undefined) | null = null
+
+  /** Einstellung der Aktualisierung (R-99), wie sie gespeichert ist. */
+  aktualisierungSicht(): AktualisierungEinstellung {
+    return { ...(this.einstellungen.get().aktualisierung ?? {}) }
+  }
+
+  /**
+   * Setzt die Aktualisierung: dieselbe Funktion für das Fenster und bestätigte Einstellungen aus Sessions (R-71). Quelle,
+   * Rechner und Ordner sind heikel (`einstellungen.ts`): sie bringen Code zur Ausführung. Ungültiges fällt auf die Vorgabe.
+   *
+   * Hier wird die Quelle wirksam, darum bindet sie sich hier an die Kennung des Rechners: Jede Änderung an Quelle oder
+   * Rechner (auch derselbe Name noch einmal, „Quelle bestätigen“) hält die Kennung fest, die die Liste der Rechner jetzt
+   * für diesen Namen kennt; ein anderer Name gilt mit seiner eigenen Kennung, nie mit der alten. Kennt die Liste keine
+   * (nie verbunden), bleibt die Quelle ungebunden und holt nichts. Eine Kennung im Patch zählt nicht.
+   */
+  aktualisierungEinstellen(patch: { quelle?: unknown; rechner?: unknown; ordner?: unknown; automatik?: unknown }): AktualisierungEinstellung {
+    const a = (this.einstellungen.get().aktualisierung ??= {})
+    if (patch.quelle !== undefined) a.quelle = patch.quelle === 'rechner' || patch.quelle === 'github' ? patch.quelle : undefined
+    // Leer heißt „nicht gesetzt“; was nicht passt, wird nicht übernommen (der vorige Wert bleibt).
+    const leer = (v: unknown) => v === null || (typeof v === 'string' && !v.trim())
+    if (patch.rechner !== undefined) {
+      if (leer(patch.rechner)) a.rechner = undefined
+      else if (typeof patch.rechner === 'string' && NAME_MUSTER.test(patch.rechner.trim())) a.rechner = patch.rechner.trim()
+    }
+    if (patch.ordner !== undefined) {
+      const o = typeof patch.ordner === 'string' ? patch.ordner.trim() : ''
+      if (leer(patch.ordner)) a.ordner = undefined
+      else if (o.length <= 1000 && (o.startsWith('/') || o.startsWith('~/')) && !/[\u0000-\u001f]/.test(o)) a.ordner = o
+    }
+    if (patch.automatik !== undefined) a.automatik = patch.automatik === true || undefined
+    if (patch.quelle !== undefined || patch.rechner !== undefined) {
+      const k = a.quelle === 'rechner' && a.rechner ? this.aktualisierungKennungVon?.(a.rechner) : undefined
+      if (typeof k === 'string' && KENNUNG_MUSTER.test(k)) a.kennung = k
+      else delete a.kennung
+    }
+    this.einstellungen.save()
+    this.emit('einstellungen', ['aktualisierung'])
+    return this.aktualisierungSicht()
+  }
+
   /** Diktat, Vorlesen und Fernbedienung (VO). Die Hülle startet danach das Tastenprogramm neu (Ereignis `sprache-einstellung`). */
   spracheEinstellen(patch: SprachEinstellung): ReturnType<Deck['kernSicht']> {
     const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
@@ -368,13 +425,13 @@ export class Deck extends EventEmitter {
   private async einstellungBefehl(p: Projekt, s: Sitzung | undefined, von: string, rest: string[], flag: (n: string) => string | undefined): Promise<{ code: number; aus: string; warteAuf?: string }> {
     return einst.befehl(this, { p, s, von }, rest, { json: flag('json') !== undefined, warten: flag('warten') !== undefined }, {
       hinweis: (text) => {
-        const h = pk.hinweisAnlegen(p.pfad, { von, text })
+        const h = pk.hinweisAnlegen(this.ablage(p), { von, text })
         this.emit('hinweis', p.id, h)
         this.emit('eingang')
       },
       frage: (a) => {
         const f = einst.frageText(a, s?.titel ?? von)
-        const { frage, datei } = pk.frageAnlegen(p.pfad, { von, ...f, wartend: a.wartend, einstellung: true })
+        const { frage, datei } = pk.frageAnlegen(this.ablage(p), { von, ...f, wartend: a.wartend, einstellung: true })
         this.einstellungOffen.set(`${p.id}:${frage.id}`, a)
         this.emit('frage', p.id, frage)
         this.emit('eingang')
@@ -400,6 +457,7 @@ export class Deck extends EventEmitter {
    * Das Projekt zu einer Kennung, wenn es hier bedient wird. Liegt seine Heimat auf einem anderen Rechner oder
    * widersprechen sich die Kerne (R-63), scheitert jeder Weg, der hierüber geht, mit einer Meldung: Öffnen, Sessions,
    * Artefakte, Fragen, Hinweise, Rückmeldungen, Dienste, Ablage. So schreibt dieser Kern nichts unter `.coop/`.
+   * Ausnahmen für ein Werkzeug: `projektZumNutzen` (R-74), `projektZumArbeiten` und `projektZumAnsehen` (R-101).
    */
   projekt(pid: string): Projekt {
     const p = this.projekte.get(pid)
@@ -411,8 +469,8 @@ export class Deck extends EventEmitter {
 
   /**
    * Das Projekt zum Benutzen (R-74): wie `projekt`, aber ein Werkzeug geht an jedem Rechner, auch wenn seine
-   * Entwicklungs-Heimat anderswo ist. Für Öffnen und Dienste (ansehen, starten, anhalten, schalten), nie für Sessions
-   * und nie für Wege, die in sein `.coop/` schreiben.
+   * Entwicklungs-Heimat anderswo ist. Für Öffnen und Dienste (ansehen, starten, anhalten, schalten), nie für Wege, die
+   * in sein `.coop/` schreiben. Sessions gehen über `projektZumArbeiten`.
    */
   projektZumNutzen(pid: string): Projekt {
     const p = this.projekte.get(pid)
@@ -420,6 +478,25 @@ export class Deck extends EventEmitter {
     const sperre = this.nutzSperre(p)
     if (sperre) throw new Error(sperre)
     return p
+  }
+
+  /**
+   * Das Projekt für Sessions (R-101): wie `projekt`, aber im Werkzeugordner eines Werkzeugs, dessen Entwicklungs-Heimat
+   * anderswo ist, startet hier eine Nutz-Session. Was sie über das Deck festhält (Hinweise, Fragen, Anfragen, Bilder,
+   * Ablage), liegt dann unter `ablage(p)` im Zustand des Decks, nicht im `.coop/` des Werkzeugs.
+   */
+  projektZumArbeiten(pid: string): Projekt {
+    const p = this.projekte.get(pid)
+    if (!p) throw new Error(t('fehler.projektUnbekannt'))
+    const sperre = this.sitzungSperre(p)
+    if (sperre) throw new Error(sperre)
+    return p
+  }
+
+  /** Zum Ansehen (R-101): wie `projektFrei`, dazu ein Werkzeug zum Benutzen; nur für lesende Wege. */
+  projektZumAnsehen(pid: string): Projekt | null {
+    const p = this.projekte.get(pid)
+    return p && !this.sitzungSperre(p) ? p : null
   }
 
   /** Für Wege ohne Ausnahme (Server, Handy): das Projekt, wenn es hier bedient wird, sonst nichts. */
@@ -457,8 +534,9 @@ export class Deck extends EventEmitter {
 
   /**
    * Warum dieses Projekt hier nicht bedient wird; `null`, wenn es hier beheimatet ist oder keine Heimat festgelegt hat.
-   * Bei einem Werkzeug (R-74) ist es seine Entwicklungs-Heimat: gesperrt sind dann Sessions im Werkzeugordner und
-   * alles, was in sein `.coop/` schreibt, nicht das Benutzen (`nutzSperre`).
+   * Bei einem Werkzeug (R-74) ist es seine Entwicklungs-Heimat: gesperrt ist dann alles, was das Werkzeug ändert und in
+   * sein `.coop/` schreibt, nicht das Benutzen (`nutzSperre`) und seit R-101 auch nicht die Session im Werkzeugordner
+   * (`sitzungSperre`).
    */
   heimatSperre(p: Pick<Projekt, 'kennung' | 'name'> & { art?: Projekt['art'] }): string | null {
     // Im Wechsel (R-72): Quelle, alter Stand am Ziel und verwaiste Kopie sind gesperrt.
@@ -474,6 +552,36 @@ export class Deck extends EventEmitter {
   /** Warum dieses Projekt hier nicht benutzt werden kann (R-74): ein Werkzeug geht überall, sonst wie `heimatSperre`. */
   nutzSperre(p: Pick<Projekt, 'kennung' | 'name'> & { art?: Projekt['art'] }): string | null {
     return p.art === 'werkzeug' ? null : this.heimatSperre(p)
+  }
+
+  /**
+   * Warum hier keine Session in diesem Projekt startet (R-101): wie `heimatSperre`, außer bei einem Werkzeug, dessen
+   * Entwicklungs-Heimat ein anderer Rechner ist. Im Werkzeugordner läuft dann eine Nutz-Session. Im Wechsel (R-72) und
+   * im Widerspruch (R-63) bleibt auch das Werkzeug gesperrt, wie jedes Projekt.
+   */
+  sitzungSperre(p: Pick<Projekt, 'kennung' | 'name'> & { art?: Projekt['art'] }): string | null {
+    const sperre = this.heimatSperre(p)
+    if (!sperre || p.art !== 'werkzeug' || this.wechsel.sperre(p.kennung, p.name)) return sperre
+    return hr.lageAus(this.heimat.eintrag(p.kennung), this.ich()).lage === 'anderswo' ? null : sperre
+  }
+
+  /** Ein Werkzeug, das hier benutzt, aber an einem anderen Rechner entwickelt wird (R-74, R-101). */
+  nurNutzen(p: Pick<Projekt, 'kennung' | 'name'> & { art?: Projekt['art'] }): boolean {
+    return p.art === 'werkzeug' && !!this.heimatSperre(p) && !this.sitzungSperre(p)
+  }
+
+  /**
+   * Wurzel, unter deren `.coop/` Hinweise, Fragen, Anfragen, Bilder und Ablage eines Projekts liegen: der Projektordner,
+   * bei einem Werkzeug zum Benutzen (R-101) ein Ordner im Zustand des Decks. So bleibt sein `.coop/` unberührt, und
+   * beim nächsten Abgleich kommt nichts davon zurück.
+   */
+  ablage(p: Projekt): string {
+    return this.nurNutzen(p) ? path.join(HOME, 'nutzen', p.id) : p.pfad
+  }
+
+  /** Name der Entwicklungs-Heimat eines Werkzeugs zum Benutzen, für Briefing und Meldungen. */
+  private entwicklungsHeimat(p: Projekt): string {
+    return this.rechnerName(hr.lageAus(this.heimat.eintrag(p.kennung), this.ich()).heimat)
   }
 
   /** Projekte für die Oberfläche und andere Rechner: mit der Lage ihrer Heimat. */
@@ -761,11 +869,17 @@ export class Deck extends EventEmitter {
   private beobachten(p: Projekt): void {
     this.waechter.get(p.id)?.forEach((w) => w.close())
     const ws: fs.FSWatcher[] = []
+    // Alle Pfade aus dem Fenster von 150 ms melden, nicht nur den letzten: sonst lädt von drei kurz
+    // nacheinander überschriebenen Artefakten nur das letzte neu (U-56).
     const melden = (was: string) => {
       const alt = this.entprellt.get(p.id)
       if (alt) clearTimeout(alt)
+      let pfade = this.gesammelt.get(p.id)
+      if (!pfade) this.gesammelt.set(p.id, (pfade = new Set()))
+      pfade.add(was)
       this.entprellt.set(p.id, setTimeout(() => {
-        this.emit('dateien', p.id, was)
+        this.gesammelt.delete(p.id)
+        for (const f of pfade!) this.emit('dateien', p.id, f)
         this.emit('eingang')
       }, 150))
     }
@@ -902,16 +1016,23 @@ export class Deck extends EventEmitter {
       return { art: 'auftrag', text: t('auftrag.fragebogen', { name: nutzer(), titel, n, von: fragen.length, pfad }) }
     }
     if (b.art === 'wahl' && a.typ === 'variantenwahl') {
-      const v = (Array.isArray(daten.varianten) ? daten.varianten : []).find((x: any) => x?.id === daten.wahl)
+      const varianten = Array.isArray(daten.varianten) ? daten.varianten : []
+      const v = varianten.find((x: any) => x?.id === daten.wahl)
+      // Nur Regler, nichts zu wählen: gesendet werden die eingestellten Werte.
+      const regler = Array.isArray(daten.regler) && daten.regler.length > 0
+      if (!v && regler && varianten.length <= 1) return { art: 'auftrag', text: t('auftrag.regler', { name: nutzer(), titel, pfad }) }
       if (!v) return null
-      return { art: 'auftrag', text: t('auftrag.wahl', { name: nutzer(), titel, variante: kurz(String(v.id), 12), pfad }) }
+      return { art: 'auftrag', text: t(regler ? 'auftrag.wahlRegler' : 'auftrag.wahl', { name: nutzer(), titel, variante: kurz(String(v.id), 12), pfad }) }
     }
     return null
   }
 
-  /** Sessions dieses Projekts, denen das Deck einen Auftrag tippen darf: laufende CLI-Sessions, kein bloßes Terminal. */
+  /**
+   * Sessions dieses Projekts, denen das Deck einen Auftrag geben darf: laufende CLI-Sessions, kein bloßes Terminal.
+   * Einer Web-Session tippt es nichts; sie bekommt den Auftrag über den Connector (R-100).
+   */
   offeneSitzungen(p: Projekt): Sitzung[] {
-    return this.sitzungen.liste(p.id).filter((s) => s.art === 'cli' && s.zustand !== 'beendet')
+    return this.sitzungen.liste(p.id).filter((s) => (s.art === 'cli' || s.art === 'web') && s.zustand !== 'beendet')
   }
 
   neuesArtefakt(pid: string, o: { typ: ArtefaktTyp; titel: string; quelle?: string; url?: string; system?: string; id?: string }): Artefakt {
@@ -1066,7 +1187,7 @@ export class Deck extends EventEmitter {
   /** Sessions, die an einem der geänderten Punkte arbeiten, mit ihrem Anteil. */
   private betroffene(pid: string, aid: string, u: Map<string, rm.Aenderung>): { s: Sitzung; teile: [string, rm.Aenderung][] }[] {
     return this.sitzungen.liste(pid).flatMap((s) => {
-      if (s.zustand === 'beendet' || s.art !== 'cli') return []
+      if (s.zustand === 'beendet' || s.art === 'terminal') return []
       const meine = new Set([...(s.punkte ?? []), ...(s.roadmap ? [`${s.roadmap.artefakt}/${s.roadmap.punkt}`] : [])])
       const teile = [...u].filter(([id]) => meine.has(`${aid}/${id}`))
       return teile.length ? [{ s, teile }] : []
@@ -1130,6 +1251,8 @@ export class Deck extends EventEmitter {
     const artefakte = this.projekte.artefakte(p)
     z.push(t('briefing.titel', { titel: s.titel }), '')
     z.push(t('briefing.lage', { projekt: p.name, pfad: p.pfad, name: nutzer() }))
+    // Web-Session (R-100): kein Terminal; der Agent erreicht Dateien und Deck nur über die Werkzeuge seines Connectors.
+    if ((s as Partial<Sitzung>).art === 'web') z.push('', t('briefing.web', { name: nutzer() }))
     {
       // Angaben zum Projekt und was aus ihnen folgt (PS-17, PS-18); weitere Ordner (PS-19).
       const m = p.meta
@@ -1151,6 +1274,12 @@ export class Deck extends EventEmitter {
     // Werkzeugs darüber selbst. Das Briefing sagt nur, wohin sie gehört und wo am Werkzeug selbst gearbeitet wird.
     const werkzeug = p.werkzeug ? this.projekte.get(p.werkzeug.id) : null
     if (werkzeug) z.push('', t('briefing.arbeit', { werkzeug: kurz(werkzeug.name.replace(/[\s`]+/g, ' ').trim(), 60), pfad: werkzeug.pfad }))
+    // Eine Nutz-Session im Werkzeugordner (R-101): benutzen ja, das Werkzeug ändern an seiner Entwicklungs-Heimat.
+    if (this.nurNutzen(p)) {
+      const muster = (p.arbeiten ?? []).map((m) => `\`${m}\``).join(', ')
+      z.push('', t('briefing.nutzen', { werkzeug: kurz(p.name.replace(/[\s`]+/g, ' ').trim(), 60), name: this.entwicklungsHeimat(p), ablage: path.join(this.ablage(p), '.coop') }))
+      z.push(t(muster ? 'briefing.nutzenArbeiten' : 'briefing.nutzenOhneArbeiten', { muster }))
+    }
     if (s.zweck) z.push('', t('briefing.zweck', { zweck: s.zweck }))
     z.push('', t('briefing.zusammenarbeit'), '')
     z.push(t('briefing.coop'), '')
@@ -1186,6 +1315,7 @@ export class Deck extends EventEmitter {
     z.push('', t('briefing.mcp'))
     z.push('', t('briefing.rueckmeldung', { name: nutzer() }))
     z.push('', t('briefing.typisiert'))
+    z.push('', t('briefing.selbstPruefen', { name: nutzer() }))
 
     const blatt = artefakte.find((a) => a.typ === 'projektblatt')
     const blattPfad = blatt ? this.projekte.datenPfad(p, blatt) : innerhalb(p.pfad, 'PROJEKT.md')
@@ -1240,8 +1370,8 @@ export class Deck extends EventEmitter {
 
   // --- Sessions ----------------------------------------------------------
 
-  async sitzungStarten(o: { projektId: string; art?: 'cli' | 'terminal'; cli?: CliId; titel?: string; zweck?: string; roadmap?: Sitzung['roadmap']; auftrag?: string; ohneRueckfragen?: boolean }): Promise<Sitzung> {
-    const p = this.projekt(o.projektId)
+  async sitzungStarten(o: { projektId: string; art?: 'cli' | 'terminal' | 'web'; cli?: CliId; vorlage?: string; titel?: string; zweck?: string; roadmap?: Sitzung['roadmap']; auftrag?: string; ohneRueckfragen?: boolean }): Promise<Sitzung> {
+    const p = this.projektZumArbeiten(o.projektId)
     // Das Briefing nennt die Verzeichnisse: vor dem Start erzeugen, was fehlt oder alt ist.
     await this.inhaltAuffrischen(p, INHALT_ALTER)
     let auftrag = o.auftrag?.trim() || undefined
@@ -1260,7 +1390,7 @@ export class Deck extends EventEmitter {
   async sitzungFortsetzen(sid: string): Promise<Sitzung> {
     const s = this.sitzungen.get(sid)
     if (!s) throw new Error(t('fehler.sitzungUnbekannt'))
-    const p = this.projekt(s.projektId)
+    const p = this.projektZumArbeiten(s.projektId)
     return this.sitzungen.fortsetzen(sid, p, (x) => this.briefing(p, x))
   }
 
@@ -1328,10 +1458,10 @@ export class Deck extends EventEmitter {
    * Session dort könnte den Weg nutzen. Ohne Vorgabe, damit jeder neue Weg zu dieser Methode sagen muss, wer er ist.
    */
   frageBeantworten(pid: string, fid: string, antwort: { option?: string; text?: string }, woher: 'deck' | 'handy' | 'fern'): void {
-    const p = this.projekt(pid)
+    const p = this.projektZumArbeiten(pid)
     const key = `${p.id}:${fid}`
     const offen = this.einstellungOffen.get(key)
-    const vorher = pk.fragen(p.pfad).find((x) => x.id === fid)
+    const vorher = pk.fragen(this.ablage(p)).find((x) => x.id === fid)
     if (offen || vorher?.einstellung) {
       if (woher !== 'deck') throw new Error(t('einst.nurAmDeck'))
       // Schon beantwortet oder gerade dabei: ein zweiter Klick ändert nichts.
@@ -1341,7 +1471,7 @@ export class Deck extends EventEmitter {
       void this.einstellungBestaetigen(p, fid, offen, antwort).finally(() => this.einstellungLaeuft.delete(key))
       return
     }
-    const f = pk.frageBeantworten(p.pfad, fid, antwort)
+    const f = pk.frageBeantworten(this.ablage(p), fid, antwort)
     const s = this.sitzungen.get(f.von)
     if (s && s.zustand !== 'beendet' && !f.wartend) this.sitzungen.zustellen(s.id, pk.antwortAlsText(f), `fr:${f.id}`)
     this.emit('eingang')
@@ -1355,7 +1485,7 @@ export class Deck extends EventEmitter {
     else {
       try { ergebnis = await einst.anwenden(this, offen) } catch (e) { ergebnis = t('einst.fehlerBeim', { text: (e as Error).message }) }
     }
-    const f = pk.frageBeantworten(p.pfad, fid, { option: antwort.option, text: [antwort.text?.trim(), ergebnis].filter(Boolean).join(' ') })
+    const f = pk.frageBeantworten(this.ablage(p), fid, { option: antwort.option, text: [antwort.text?.trim(), ergebnis].filter(Boolean).join(' ') })
     // Wer die Antwort bekommt und was über der Antwort steht, kommt aus dem Speicher: die Datei kann eine Session umschreiben.
     const s = this.sitzungen.get(offen ? offen.sitzung ?? '' : f.von)
     const gezeigt = offen ? { ...f, ...einst.frageText(offen, s?.titel ?? offen.von), wartend: offen.wartend } : f
@@ -1398,21 +1528,21 @@ export class Deck extends EventEmitter {
   private fragenImGespraechGeklaert(s: Sitzung): void {
     if (Date.now() - (this.zugestellt.get(s.id) ?? 0) < 5000) return
     const p = this.projekte.get(s.projektId)
-    if (!p?.hatCoop || this.heimatSperre(p)) return
+    if (!p?.hatCoop || this.sitzungSperre(p)) return
     let geaendert = false
-    for (const f of pk.fragen(p.pfad)) {
+    for (const f of pk.fragen(this.ablage(p))) {
       // Eine heikle Einstellung klärt sich nicht im Gespräch: sie gilt erst mit dem Klick im Deck.
       if (this.einstellungOffen.has(`${p.id}:${f.id}`) || f.einstellung) continue
-      if (f.von === s.id && !f.antwort && !f.erledigt && Date.now() - Date.parse(f.zeit) > 1500) geaendert = !!pk.frageErledigen(p.pfad, f.id, 'session') || geaendert
+      if (f.von === s.id && !f.antwort && !f.erledigt && Date.now() - Date.parse(f.zeit) > 1500) geaendert = !!pk.frageErledigen(this.ablage(p), f.id, 'session') || geaendert
     }
     if (geaendert) this.emit('eingang')
   }
 
   /** Vom Menschen im Eingang abgeräumt. */
   frageAbraeumen(pid: string, fid: string): void {
-    const p = this.projekt(pid)
+    const p = this.projektZumArbeiten(pid)
     this.einstellungOffen.delete(`${p.id}:${fid}`)
-    pk.frageErledigen(p.pfad, fid, 'mensch')
+    pk.frageErledigen(this.ablage(p), fid, 'mensch')
     this.emit('eingang')
   }
 
@@ -1504,7 +1634,7 @@ export class Deck extends EventEmitter {
   }
 
   anfrageNeu(p: Projekt, o: { von: string; an?: string; titel: string; text?: string; art?: pk.AnfrageArt; wartend?: boolean }): pk.Anfrage {
-    const { anfrage } = pk.anfrageAnlegen(p.pfad, o)
+    const { anfrage } = pk.anfrageAnlegen(this.ablage(p), o)
     this.emit('anfrage', p.id, anfrage)
     this.emit('eingang')
     return anfrage
@@ -1513,19 +1643,19 @@ export class Deck extends EventEmitter {
   /** Eine fertig hochgeladene Datei bekommt ihren Namen und steht ab jetzt in der Anfrage. Ton wird lokal in Text umgesetzt. */
   anfrageHochgeladen(p: Projekt, aid: string, teil: string, inhaltstyp: string, original: string, groesse: number): pk.AnfrageDatei {
     let d!: pk.AnfrageDatei
-    pk.anfrageAendern(p.pfad, aid, (a) => {
+    pk.anfrageAendern(this.ablage(p), aid, (a) => {
       const { name, art } = pk.anfrageDateiname(a, inhaltstyp, original)
-      fs.renameSync(teil, path.join(pk.anfrageOrdner(p.pfad, aid), name))
+      fs.renameSync(teil, path.join(pk.anfrageOrdner(this.ablage(p), aid), name))
       d = { name, art, groesse, original: kurz(path.basename(original), 80) || undefined, zeit: new Date().toISOString(), wartet: art === 'ton' || art === 'video' || undefined }
       a.dateien.push(d)
     })
     if (d.wartet) {
-      const datei = path.join(pk.anfrageOrdner(p.pfad, aid), d.name)
+      const datei = path.join(pk.anfrageOrdner(this.ablage(p), aid), d.name)
       void erkennenDatei(datei, this.einstellungen.get().sprache ?? {})
         .then((text) => ({ text, fehler: '' }), (err: Error) => ({ text: '', fehler: kurz(err.message, 200) }))
         .then(({ text, fehler }) => {
           try {
-            pk.anfrageAendern(p.pfad, aid, (a) => {
+            pk.anfrageAendern(this.ablage(p), aid, (a) => {
               const x = a.dateien.find((y) => y.name === d.name)
               if (!x) return
               delete x.wartet
@@ -1541,11 +1671,11 @@ export class Deck extends EventEmitter {
   }
 
   anfrageEntfernen(p: Projekt, aid: string, name: string): void {
-    pk.anfrageAendern(p.pfad, aid, (a) => {
+    pk.anfrageAendern(this.ablage(p), aid, (a) => {
       const d = a.dateien.find((x) => x.name === name)
       if (!d) return
       a.dateien = a.dateien.filter((x) => x !== d)
-      const datei = path.join(pk.anfrageOrdner(p.pfad, aid), d.name)
+      const datei = path.join(pk.anfrageOrdner(this.ablage(p), aid), d.name)
       fs.rmSync(datei, { force: true })
       fs.rmSync(datei.replace(/\.[a-z0-9]+$/, '.txt'), { force: true })
     })
@@ -1553,7 +1683,7 @@ export class Deck extends EventEmitter {
 
   /** „Abschicken“ am Handy. Geht auch ein zweites Mal, um etwas nachzureichen. */
   anfrageSenden(p: Projekt, aid: string, notiz: string): void {
-    pk.anfrageAendern(p.pfad, aid, (a) => {
+    pk.anfrageAendern(this.ablage(p), aid, (a) => {
       a.notiz = kurz(notiz.trim(), 4000) || undefined
       a.status = 'geliefert'
       a.geliefert = new Date().toISOString()
@@ -1567,35 +1697,37 @@ export class Deck extends EventEmitter {
    * der Lieferung getippt, wie bei einer Rückmeldung. Die Notiz selbst wird nie getippt.
    */
   private anfrageFertig(p: Projekt, aid: string): void {
-    const vorher = pk.anfrage(p.pfad, aid)
+    const vorher = pk.anfrage(this.ablage(p), aid)
     if (!vorher || vorher.status !== 'geliefert' || vorher.dateien.some((d) => d.wartet)) return
-    const text = pk.anfrageAlsText(p.pfad, vorher)
-    const md = path.join(pk.anfrageOrdner(p.pfad, aid), 'lieferung.md')
+    const text = pk.anfrageAlsText(this.ablage(p), vorher)
+    const md = path.join(pk.anfrageOrdner(this.ablage(p), aid), 'lieferung.md')
     writeFileAtomic(md, text + '\n')
     const anBefehl = !!vorher.wartend && !vorher.antwort
-    const a = pk.anfrageAendern(p.pfad, aid, (x) => {
+    const a = pk.anfrageAendern(this.ablage(p), aid, (x) => {
       x.antwort = { zeit: new Date().toISOString() }
       x.ausgabe = text
       x.abgeholt = undefined
       x.gesehen = undefined
     })
     // Lebt der wartende Befehl nicht mehr, holt niemand ab: dann geht die Lieferung den gewöhnlichen Weg.
-    if (anBefehl) setTimeout(() => { if (pk.anfrage(p.pfad, aid)?.abgeholt !== true) this.anfrageZustellen(p, aid, md) }, this.abholFrist).unref()
+    if (anBefehl) setTimeout(() => { if (pk.anfrage(this.ablage(p), aid)?.abgeholt !== true) this.anfrageZustellen(p, aid, md) }, this.abholFrist).unref()
     else this.anfrageZustellen(p, a.id, md)
     this.emit('eingang')
   }
 
   /** So lange hat ein wartender Befehl Zeit, die Lieferung abzuholen. */
   abholFrist = 8000
+  /** Protokoll der Unterbrechungen; Tests legen es woanders hin. */
+  unterbrechungenDatei = ub.UNTERBRECHUNGEN
 
   private anfrageZustellen(p: Projekt, aid: string, md: string): void {
-    const a = pk.anfrage(p.pfad, aid)
+    const a = pk.anfrage(this.ablage(p), aid)
     if (!a) return
     const s = this.sitzungen.get(a.von === 'handy' ? a.an ?? '' : a.von)
     if (s && s.zustand !== 'beendet') {
       const n = a.dateien.length
       this.sitzungen.zustellen(s.id, t('anfrage.zeile', { name: nutzer(), titel: kurz(a.titel, 60), dateien: t(n === 1 ? 'anfrage.datei.eins' : 'anfrage.datei.viele', { n }), md }), `an:${a.id}`)
-      pk.anfrageAendern(p.pfad, aid, (x) => { x.abgeholt = true })
+      pk.anfrageAendern(this.ablage(p), aid, (x) => { x.abgeholt = true })
     }
     // Ohne laufende Session bleibt die Lieferung im Eingang des Decks stehen, bis sie jemand gesehen hat.
     this.emit('eingang')
@@ -1606,11 +1738,11 @@ export class Deck extends EventEmitter {
    * ohne ihn bekommt die Session sie getippt, damit sie nicht weiter auf die Fotos zählt.
    */
   anfrageZurueckziehen(pid: string, aid: string): void {
-    const p = this.projekt(pid)
-    const vorher = pk.anfrage(p.pfad, aid)
+    const p = this.projektZumArbeiten(pid)
+    const vorher = pk.anfrage(this.ablage(p), aid)
     if (!vorher || vorher.status !== 'offen') return
     const zeile = t('anfrage.zurueckgezogen', { name: nutzer(), titel: kurz(vorher.titel, 60) })
-    pk.anfrageAendern(p.pfad, aid, (a) => {
+    pk.anfrageAendern(this.ablage(p), aid, (a) => {
       a.status = 'erledigt'
       a.antwort = { zeit: new Date().toISOString() }
       a.ausgabe = zeile
@@ -1618,13 +1750,13 @@ export class Deck extends EventEmitter {
     if (!vorher.wartend) {
       const s = this.sitzungen.get(vorher.von)
       if (s && s.zustand !== 'beendet') this.sitzungen.zustellen(s.id, zeile, `an:${aid}`)
-      pk.anfrageAendern(p.pfad, aid, (a) => { a.abgeholt = true })
+      pk.anfrageAendern(this.ablage(p), aid, (a) => { a.abgeholt = true })
     }
     this.emit('eingang')
   }
 
   anfrageGesehen(pid: string, aid: string): void {
-    pk.anfrageAendern(this.projekt(pid).pfad, aid, (a) => { a.gesehen = true })
+    pk.anfrageAendern(this.ablage(this.projektZumArbeiten(pid)), aid, (a) => { a.gesehen = true })
     this.emit('eingang')
   }
 
@@ -1652,29 +1784,31 @@ export class Deck extends EventEmitter {
     for (const p of this.projekte.liste()) {
       // Ein Projekt, dessen Heimat anderswo ist, meldet seine Heimat; die Kopie hier zeigt nichts davon (R-63).
       // Ein Werkzeug (R-74) meldet hier nur, dass ein Dienst auf Bestätigung wartet: benutzt wird es an jedem Rechner.
-      if (this.heimatSperre(p)) {
+      // Ein Werkzeug zum Benutzen (R-101) meldet dazu, was seine Nutz-Sessions im Zustand des Decks festhalten.
+      if (this.heimatSperre(p) && !this.nurNutzen(p)) {
         if (!this.nutzSperre(p) && p.hatCoop) out.push(...this.dienstPosten(p))
         continue
       }
+      const ab = this.ablage(p)
       for (const s of this.sitzungen.liste(p.id)) {
         if (s.achtung) out.push({ art: 'sitzung', projektId: p.id, projekt: p.name, kennung: s.id, sitzung: s.id, titel: s.titel, text: t(s.achtung === 'fertig' ? 'eingang.fertig' : 'eingang.wartet'), zeit: new Date(s.aktiv).toISOString() })
         const n = this.sitzungen.schlangenlaenge(s.id)
         if (n) out.push({ art: 'schlange', projektId: p.id, projekt: p.name, kennung: `q:${s.id}`, sitzung: s.id, titel: s.titel, text: t(n === 1 ? 'eingang.schlange.eins' : 'eingang.schlange.viele', { n }), zeit: new Date().toISOString() })
       }
       if (!p.hatCoop) continue
-      for (const f0 of pk.fragen(p.pfad)) {
+      for (const f0 of pk.fragen(ab)) {
         if (f0.antwort || f0.erledigt) continue
         // Eine Frage nach einer Einstellung zeigt, was im Speicher wartet, nicht was in der Datei steht: die kann eine Session ändern.
         const f = this.einstellungsFrage(p, f0)
         out.push({ art: 'frage', projektId: p.id, projekt: p.name, kennung: f.id, titel: f.titel, text: f.text, zeit: f.zeit, frage: f, sitzung: f.von })
       }
       out.push(...this.dienstPosten(p))
-      for (const a of pk.anfragen(p.pfad)) {
+      for (const a of pk.anfragen(ab)) {
         if (a.status === 'offen' && a.von !== 'handy') out.push({ art: 'anfrage', projektId: p.id, projekt: p.name, kennung: a.id, titel: a.titel, text: t('eingang.anfrage', { adresse: this.mobilAdresse() }), zeit: a.zeit, sitzung: a.von })
         // Geliefert, aber von niemandem abgeholt: keine Session lief. Die Frist des wartenden Befehls zählt noch nicht dazu.
-        else if (a.status === 'geliefert' && a.antwort && !a.abgeholt && !a.gesehen && Date.now() - Date.parse(a.antwort.zeit) > this.abholFrist * 1.25) out.push({ art: 'lieferung', projektId: p.id, projekt: p.name, kennung: a.id, titel: a.titel, text: path.relative(p.pfad, path.join(pk.anfrageOrdner(p.pfad, a.id), 'lieferung.md')), zeit: a.antwort.zeit })
+        else if (a.status === 'geliefert' && a.antwort && !a.abgeholt && !a.gesehen && Date.now() - Date.parse(a.antwort.zeit) > this.abholFrist * 1.25) out.push({ art: 'lieferung', projektId: p.id, projekt: p.name, kennung: a.id, titel: a.titel, text: ((md) => (ab === p.pfad ? path.relative(p.pfad, md) : md))(path.join(pk.anfrageOrdner(ab, a.id), 'lieferung.md')), zeit: a.antwort.zeit })
       }
-      for (const h of pk.hinweise(p.pfad)) {
+      for (const h of pk.hinweise(ab)) {
         if (!h.gesehen) out.push({ art: 'hinweis', projektId: p.id, projekt: p.name, kennung: h.id, titel: kurz(h.text, 80), text: h.text, zeit: h.zeit, artefakt: h.artefakt, ref: h.ref, sitzung: h.von })
       }
     }
@@ -2053,6 +2187,30 @@ export class Deck extends EventEmitter {
     try { dl.laeufeSchreiben([...this.dienstProzesse.values()].filter((l) => l.pgid > 1 && l.start)) } catch { /* Zustandsordner nicht schreibbar */ }
   }
 
+  // --- Web-Sessions (R-100) -----------------------------------------------
+
+  /**
+   * Für den Connector einer Web-App, als JSON. `liste`: offene Web-Sessions in Projekten, deren Heimat hier ist; nur sie
+   * gibt der Connector frei. Mit einer Session (`COOP_SITZUNG`): `briefing` liefert ihr Briefing, `abholen` meldet einen
+   * Aufruf (die Session arbeitet) und gibt, was das Deck ihr zustellen wollte, einmal heraus.
+   */
+  private webBefehl(was: string, s: Sitzung | undefined): string {
+    if (was === 'liste') {
+      return JSON.stringify(this.sitzungen.liste().filter((x) => x.art === 'web' && x.zustand !== 'beendet').flatMap((x) => {
+        const p = this.projekte.get(x.projektId)
+        if (!p || this.heimatSperre(p)) return []
+        return [{ sitzung: x.id, titel: x.titel, vorlage: x.web?.vorlage, projekt: p.name, projektId: p.id, pfad: p.pfad, zustand: x.zustand, aktiv: x.aktiv, roadmap: x.roadmap?.punkt }]
+      }))
+    }
+    if (!s || s.art !== 'web' || s.zustand === 'beendet') throw new Error(t('fehler.keineWebSitzung'))
+    if (was === 'briefing') return JSON.stringify({ briefing: this.sitzungen.webBriefing(s.id) })
+    if (was === 'abholen') {
+      this.sitzungen.ereignis(s.id, 'arbeitet')
+      return JSON.stringify({ nachrichten: this.sitzungen.abholen(s.id) })
+    }
+    throw new Error(t('befehl.unbekannt', { was: `_web ${was}` }))
+  }
+
   // --- Befehle der Kommandozeile (CP-09, AG-03) --------------------------
 
   async befehl(argv: string[], kontext: { projektPfad?: string; sitzung?: string }): Promise<{ code: number; aus: string; warteAuf?: string; wechselFrage?: string }> {
@@ -2071,12 +2229,22 @@ export class Deck extends EventEmitter {
 
     // Für `coop kern status`: Lage des Kernprozesses als JSON, ohne Projekt.
     if (was === '_kern') return ok(JSON.stringify(this.kernInfo?.() ?? {}))
+    // Aktualisierung (R-99): ohne Projekt. Die Quelle setzt nur `coop einstellung` (heikel) oder das Fenster.
+    if (was === 'aktualisierung') {
+      if (!this.aktualisierungWeg) throw new Error(t('akt.nurMacApp'))
+      return this.aktualisierungWeg.befehl(rest)
+    }
     const s = kontext.sitzung ? this.sitzungen.get(kontext.sitzung) : undefined
+    if (was === '_web') return ok(this.webBefehl(rest[0] ?? '', s))
     if (was === '_ereignis') {
       let antwort = ''
       if (s) {
         const beginn = rest[0] === 'beginn'
         if (!beginn) this.sitzungen.ereignis(s.id, rest[0] ?? '')
+        const art = ub.ART_ZU_EREIGNIS[rest[0] ?? '']
+        if (art) {
+          ub.protokollieren({ projekt: s.projektId, sitzung: s.id, cli: s.cli, gespraech: /^[0-9a-f-]{8,64}$/i.test(flag('cli-session') ?? '') ? flag('cli-session') : s.cliSessionId, art, ...(art === 'freigabe' ? { werkzeug: flag('werkzeug'), was: flag('was') } : {}) }, this.unterbrechungenDatei)
+        }
         if (rest[0] === 'arbeitet') this.fragenImGespraechGeklaert(s)
         if (beginn || rest[0] === 'arbeitet') {
           this.sitzungen.cliAbgleich(s.id, { sessionId: flag('cli-session'), titel: flag('cli-titel') })
@@ -2107,8 +2275,14 @@ export class Deck extends EventEmitter {
     // Liegt die Heimat anderswo (R-63), schreibt `coop` hier nichts und reicht nichts weiter: es sagt, wo sie ist.
     // Nur die Heimat selbst lässt sich hier ansehen und (mit Klick im Deck) festlegen.
     // Ein Werkzeug, dessen Entwicklungs-Heimat anderswo ist (R-74), lässt hier seine Dienste benutzen: coop dienst.
+    // Seit R-101 auch, was eine Nutz-Session zum Arbeiten braucht (`NUTZ_BEFEHLE`): was dabei festgehalten wird, liegt
+    // unter `ablage(p)` im Zustand des Decks. Was das Werkzeug ändert (Artefakte, Roadmap, eigene Übergabe,
+    // Rückmeldungen, Aufräumen), bleibt gesperrt und nennt die Entwicklungs-Heimat.
     const sperre = this.heimatSperre(p)
-    if (sperre && !(was === 'projekt' && rest[0] === 'heimat') && !(was === 'dienst' && !this.nutzSperre(p))) return { code: 1, aus: `${sperre}\n${t('heimat.befehlHinweis')}` }
+    const nutzen = !!sperre && this.nurNutzen(p) && nutzBefehl(was, rest, flag('an'))
+    if (sperre && !nutzen && !(was === 'projekt' && rest[0] === 'heimat') && !(was === 'dienst' && !this.nutzSperre(p))) {
+      return { code: 1, aus: `${sperre}\n${t(this.nurNutzen(p) ? 'heimat.befehlHinweisWerkzeug' : 'heimat.befehlHinweis', { name: this.nurNutzen(p) ? this.entwicklungsHeimat(p) : '' })}` }
+    }
 
     switch (was) {
       case 'artefakt': {
@@ -2145,21 +2319,21 @@ export class Deck extends EventEmitter {
         const z = this.zielAufloesen(p, rest[0])
         // Im Dateibrowser genügt die Zeile als Bezug: `--ref 12` meint die Datei, die gezeigt wird.
         const ref = flag('ref')
-        this.emit('zeigen', { ...z, ref: ref && /^\d+$/.test(ref) && z.ref ? `${z.ref}:${ref}` : ref ?? z.ref } satisfies Zeigen)
+        this.emit('zeigen', { ...z, ref: ref && /^\d+$/.test(ref) && z.ref ? `${z.ref}:${ref}` : ref ?? z.ref, ...(s ? { sitzung: s.id, titel: s.titel } : {}) } satisfies Zeigen)
         return ok(t('befehl.geoeffnet', { ziel: rest[0] }))
       }
       case 'hinweis': {
         if (!rest[0]) throw new Error(t('befehl.hinweisText'))
-        const h = pk.hinweisAnlegen(p.pfad, { von, text: rest[0], artefakt: flag('artefakt'), ref: flag('ref') })
+        const h = pk.hinweisAnlegen(this.ablage(p), { von, text: rest[0], artefakt: flag('artefakt'), ref: flag('ref') })
         this.emit('hinweis', p.id, h)
         this.emit('eingang')
         return ok(t('befehl.hinweisGesetzt', { id: h.id }))
       }
       case 'frage': {
         if (rest[0] === 'zurueck' && rest[1]) {
-          const f = pk.fragen(p.pfad).find((x) => x.id === rest[1])
+          const f = pk.fragen(this.ablage(p)).find((x) => x.id === rest[1])
           if (!f) throw new Error(t('frage.fehlt', { id: rest[1] }))
-          pk.frageErledigen(p.pfad, f.id, 'zurueckgezogen')
+          pk.frageErledigen(this.ablage(p), f.id, 'zurueckgezogen')
           this.einstellungOffen.delete(`${p.id}:${f.id}`)
           this.emit('eingang')
           return ok(t('befehl.frageZurueck', { id: f.id }))
@@ -2169,7 +2343,9 @@ export class Deck extends EventEmitter {
           const [oid, titel, beschreibung] = o.split('::')
           return titel ? { id: oid.trim(), titel: titel.trim(), beschreibung: beschreibung?.trim() } : { id: String.fromCharCode(65 + i), titel: oid.trim() }
         })
-        const { frage, datei } = pk.frageAnlegen(p.pfad, { von, titel: rest[0], text: flag('text'), optionen, wartend: flag('warten') !== undefined })
+        const { frage, datei } = pk.frageAnlegen(this.ablage(p), { von, titel: rest[0], text: flag('text'), optionen, wartend: flag('warten') !== undefined })
+        // Eine gewollte Entscheidung: im Protokoll eigens, damit sie bei der Auswertung nicht als Lücke zählt.
+        if (s) ub.protokollieren({ projekt: p.id, sitzung: s.id, cli: s.cli, gespraech: s.cliSessionId, art: 'frage', frage: frage.id, wartend: flag('warten') !== undefined }, this.unterbrechungenDatei)
         this.emit('frage', p.id, frage)
         this.emit('eingang')
         return { code: 0, aus: t(flag('warten') !== undefined ? 'befehl.frageWartet' : 'befehl.frageGestellt', { id: frage.id }), warteAuf: flag('warten') !== undefined ? datei : undefined }
@@ -2255,28 +2431,28 @@ export class Deck extends EventEmitter {
         if (art !== 'foto' && art !== 'ton' && art !== 'beides') throw new Error(t('befehl.anfordernArt'))
         const wartend = flag('warten') !== undefined
         const a = this.anfrageNeu(p, { von, titel: rest[0], text: flag('text'), art, wartend })
-        return { code: 0, aus: t(wartend ? 'befehl.angefordertWartend' : 'befehl.angefordert', { id: a.id, name: nutzer(), adresse: this.mobilAdresse() }), warteAuf: wartend ? pk.anfrageDatei(p.pfad, a.id) : undefined }
+        return { code: 0, aus: t(wartend ? 'befehl.angefordertWartend' : 'befehl.angefordert', { id: a.id, name: nutzer(), adresse: this.mobilAdresse() }), warteAuf: wartend ? pk.anfrageDatei(this.ablage(p), a.id) : undefined }
       }
       case 'anfrage': {
         if (rest[0] === '_abgeholt' && rest[1]) {
-          pk.anfrageAendern(p.pfad, rest[1], (a) => { a.abgeholt = true })
+          pk.anfrageAendern(this.ablage(p), rest[1], (a) => { a.abgeholt = true })
           return ok('')
         }
         if (rest[0] === 'erledigt' && rest[1]) {
-          pk.anfrageAendern(p.pfad, rest[1], (a) => { a.status = 'erledigt' })
+          pk.anfrageAendern(this.ablage(p), rest[1], (a) => { a.status = 'erledigt' })
           this.emit('eingang')
           return ok(t('befehl.anfrageErledigt', { id: rest[1] }))
         }
         if (rest[0] === 'zeige' && rest[1]) {
-          const a = pk.anfrage(p.pfad, rest[1])
+          const a = pk.anfrage(this.ablage(p), rest[1])
           if (!a) throw new Error(t('anfrage.fehlt', { id: rest[1] }))
-          return ok(a.antwort ? pk.anfrageAlsText(p.pfad, a) : t('befehl.anfrageOffen', { id: a.id }))
+          return ok(a.antwort ? pk.anfrageAlsText(this.ablage(p), a) : t('befehl.anfrageOffen', { id: a.id }))
         }
-        const as = pk.anfragen(p.pfad)
+        const as = pk.anfragen(this.ablage(p))
         return ok(as.length ? as.map((a) => `${a.id}\t${a.status}\t${a.dateien.length}\t${a.titel}`).join('\n') : t('befehl.keineAnfragen'))
       }
       case 'antwort': {
-        const f = pk.fragen(p.pfad).find((x) => x.id === rest[0])
+        const f = pk.fragen(this.ablage(p)).find((x) => x.id === rest[0])
         if (!f) throw new Error(t('frage.fehlt', { id: rest[0] }))
         return ok(f.antwort || f.erledigt ? pk.antwortAlsText(f) : t('befehl.unbeantwortet'))
       }
@@ -2291,7 +2467,7 @@ export class Deck extends EventEmitter {
         // Das Deck selbst: wer an der Oberfläche arbeitet, sieht so, was der Mensch sieht.
         if (flag('fenster') !== undefined) {
           if (!this.fensterbild) throw new Error(t('befehl.bildOhneFenster'))
-          const ziel = path.join(coopDir(p), 'ansichten', `deck-${Date.now()}.png`)
+          const ziel = path.join(this.ablage(p), '.coop', 'ansichten', `deck-${Date.now()}.png`)
           const zeige = flag('zeige')
           const thema = flag('thema')
           if (zeige && !FENSTER_ZEIGE.includes(zeige)) throw new Error(t('befehl.bildZeige', { liste: FENSTER_ZEIGE.join(', ') }))
@@ -2312,6 +2488,8 @@ export class Deck extends EventEmitter {
         const vomDeck = a ? a.typ !== 'web' : !z.url
         const url = !vomDeck ? (a ? this.artefaktUrl(p, a) + anker : z.url!) : a ? this.mitToken(this.artefaktUrl(p, a) + anker) : this.mitToken(this.dateiUrl(p, z.datei!))
         if (!vomDeck && zeigtAufsDeck(url, this.port)) throw new Error(t('befehl.bildDeckAdresse'))
+        // Die Bildausgabe lädt nur diesen Rechner, nichts aus dem Netz (V5, SI-04); ohne diesen Satz kam ERR_BLOCKED_BY_CLIENT.
+        if (!vomDeck) { let h = ''; try { const u = new URL(url); h = /^https?:$/.test(u.protocol) ? u.hostname : '' } catch { /* loadURL meldet es */ } if (h && h !== '127.0.0.1' && h !== 'localhost' && h !== '[::1]') throw new Error(t('befehl.bildNurLokal', { host: h })) }
         // Ein dunkles Thema für dieses eine Bild: die Seite liest es beim Laden aus /lib/texte.js. Hell oder dunkel meldet das System.
         const dunkel = flag('thema')
         if (dunkel && !(DUNKLE_IDS as readonly string[]).includes(dunkel)) throw new Error(t('befehl.bildThemaSeite'))
@@ -2325,7 +2503,7 @@ export class Deck extends EventEmitter {
         // Eine Meldung des Fensters kann die geladene Adresse nennen; an die Session geht sie ohne den Schlüssel.
         catch (e) { throw new Error(ohneSchluessel(String((e as Error)?.message ?? e), this.seitenToken)) }
         finally { this.dunkelThema = vorher.dunkel; this.hellThema = vorher.hell; this.dichte = vorher.dichte }
-        const ziel = path.join(coopDir(p), 'ansichten', `${(a?.id ?? 'ansicht').replace(/[^a-z0-9-]/gi, '-')}-${Date.now()}.png`)
+        const ziel = path.join(this.ablage(p), '.coop', 'ansichten', `${(a?.id ?? 'ansicht').replace(/[^a-z0-9-]/gi, '-')}-${Date.now()}.png`)
         writeFileAtomic(ziel, png)
         return ok(ziel)
       }
@@ -2581,6 +2759,20 @@ async function erreichbar(url: string): Promise<boolean> {
 /** Was `coop bild --fenster --zeige …` für das Bild öffnet. */
 /** Verzeichnisse, die jünger sind, werden beim Öffnen und vor einem Start nicht neu erzeugt. */
 const INHALT_ALTER = 10 * 60 * 1000
+
+/**
+ * Was `coop` in einer Nutz-Session (R-101) darf: nichts davon schreibt ins `.coop/` des Werkzeugs. Hinweise, Fragen,
+ * Anfragen und Bilder legt das Deck unter `ablage(p)` ab, Thema und Ergebnis stehen im Register der Sessions, das
+ * Verzeichnis unter `inhalt/` im Zustand des Decks. Eine Übergabe nur an ein anderes Projekt (`--an`).
+ */
+const NUTZ_BEFEHLE = new Set(['zeigen', 'bild', 'hinweis', 'frage', 'antwort', 'sitzung', 'melden', 'sagen', 'anfordern', 'anfrage', 'dienst', 'inhalt', 'einstellung', 'design'])
+function nutzBefehl(was: string, rest: string[], an: string | undefined): boolean {
+  if (was === 'uebergabe') return !!an?.trim()
+  if (was === 'artefakt') return !rest[0] || rest[0] === 'liste'
+  if (was === 'roadmap') return !rest[0] || rest[0] === 'liste' || rest[0] === 'zeige'
+  if (was === 'rueckmeldung') return rest[0] !== 'erledigt'
+  return NUTZ_BEFEHLE.has(was)
+}
 
 export const FENSTER_ZEIGE = ['eingang', 'palette', 'einstellungen', 'artefakt', 'sitzung', 'projekt-neu', 'projekt', 'dienst', 'rueck', 'menue-sitzung', 'menue-artefakt', 'reiterliste', 'beenden', 'dienst-start', 'fehlerbericht', 'heimat']
 

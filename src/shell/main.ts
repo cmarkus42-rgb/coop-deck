@@ -22,6 +22,7 @@ import { KernVerbindung } from '../ui/kern'
 import { t, setzeSprache } from '../texte'
 import { Artefaktfenster, ARTEFAKT_FAEHIGKEITEN } from './artefaktfenster'
 import { MIN_ARTEFAKTE, MIN_HAUPT, type Rechteck } from '../core/andocken'
+import { WEB_PARTITION, WEB_VORLAGEN, istAnmeldung } from '../core/web-vorlagen'
 import { abbrechen, anfrageKopf, antwortKopf, fernAufSchleife, fernErlaubt, fernVerweis, FERN_PARTITION, herkunft, PDF_ANZEIGE } from './cookie-grenze'
 
 app.setName('Coop Deck')
@@ -226,6 +227,11 @@ const fragen: Record<string, (...args: any[]) => unknown> = {
   papierkorb: (pfad: string) => shell.trashItem(String(pfad)),
   /** Datei in ihrem Ordner zeigen, wo es keinen festen Texteditor gibt (Zugangsdaten im Dateibrowser). */
   ordnerZeigen: (pfad: string) => { shell.showItemInFolder(String(pfad)) },
+  /**
+   * Vor dem Tausch der App (R-99): das Fenster schließt sich, der Helfer öffnet die neue App danach wieder. Erst nach der
+   * Antwort, damit der Kern sie noch bekommt. Der Kern läuft weiter, bis der Helfer ihn beendet.
+   */
+  beenden: () => { fensterLog('Fenster endet für den Tausch der App'); setTimeout(() => app.quit(), 100); return true },
 }
 huelle.beantworten((ruf, args) => {
   const f = Object.hasOwn(fragen, ruf) ? fragen[ruf] : undefined
@@ -253,6 +259,27 @@ function fernSitzung(name: string): void {
   ses.setPermissionRequestHandler((_wc, _e, cb) => cb(false))
   ses.setPermissionCheckHandler(() => false)
   ses.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !fernErlaubt(d.url, name, deckPort()) }))
+  ses.webRequest.onBeforeSendHeaders((d, cb) => cb({ requestHeaders: anfrageKopf(d.requestHeaders, d.url, deckPort()) }))
+  ses.webRequest.onHeadersReceived((d, cb) => cb(d.responseHeaders ? { responseHeaders: antwortKopf(d.responseHeaders, d.url, deckPort()) } : {}))
+}
+
+/** Vorlage, deren Web-Session diese Sitzung ist (R-100); sonst nichts. */
+const webSitzungen = new Map<Electron.Session, string>()
+
+/**
+ * Partition der Web-Sessions einer Vorlage (R-100): eigene Cookies, über Neustarts gemerkt, getrennt von den Web-Reitern
+ * rechts. Das Netz gilt, nur nie das Deck und *.fern.localhost; keine Rechte außer Schreiben in die Zwischenablage.
+ * Der Name des Programms fehlt in der Kennung des Browsers: Google lehnt eine Anmeldung aus eingebetteten Browsern ab,
+ * die sich als solche zu erkennen geben.
+ */
+function webSitzung(vorlage: string): void {
+  const ses = session.fromPartition(`persist:sitzung-${vorlage}`)
+  if (webSitzungen.has(ses)) return
+  webSitzungen.set(ses, vorlage)
+  ses.setUserAgent(ses.getUserAgent().replace(/\s(?:Electron|coop-deck|Coop Deck)\/\S+/gi, ''))
+  ses.setPermissionRequestHandler((_wc, erlaubnis, cb) => cb(erlaubnis === 'clipboard-sanitized-write'))
+  ses.setPermissionCheckHandler((_wc, erlaubnis) => erlaubnis === 'clipboard-sanitized-write')
+  ses.webRequest.onBeforeRequest((d, cb) => cb({ cancel: abbrechen(d.url, deckPort()) || herkunft(d.url, deckPort()) === 'fern' }))
   ses.webRequest.onBeforeSendHeaders((d, cb) => cb({ requestHeaders: anfrageKopf(d.requestHeaders, d.url, deckPort()) }))
   ses.webRequest.onHeadersReceived((d, cb) => cb(d.responseHeaders ? { responseHeaders: antwortKopf(d.responseHeaders, d.url, deckPort()) } : {}))
 }
@@ -389,7 +416,9 @@ if (!app.requestSingleInstanceLock()) {
       prefs.contextIsolation = true
       delete (prefs as Record<string, unknown>).preloadURL
       const fern = FERN_PARTITION.exec(String(params.partition ?? ''))
+      const web = WEB_PARTITION.exec(String(params.partition ?? ''))
       if (fern) fernSitzung(fern[1])
+      else if (web && Object.hasOwn(WEB_VORLAGEN, web[1])) webSitzung(web[1])
       else if (params.partition !== 'persist:coop' && params.partition !== 'persist:web') params.partition = 'persist:web'
     })
     if (wc.getType() === 'webview') {
@@ -404,6 +433,12 @@ if (!app.requestSingleInstanceLock()) {
       wc.setWindowOpenHandler(({ url, referrer }) => {
         const name = fern()
         if (name !== undefined) { fernFolgen(url, name); return { action: 'deny' } }
+        // Anmeldung einer Web-Session (R-100): ein echtes Fenster in derselben Partition, weil sie über `window.opener`
+        // zur App zurückkehrt. Es hat keinen Vorspann des Decks und schließt sich, wenn die Anmeldung fertig ist.
+        const vorlage = webSitzungen.get(wc.session)
+        if (vorlage && istAnmeldung(WEB_VORLAGEN[vorlage], url)) {
+          return { action: 'allow', overrideBrowserWindowOptions: { width: 520, height: 680, parent: fenster ?? undefined, autoHideMenuBar: true, backgroundColor: grund, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } } }
+        }
         // Weiter geht nur eine geparste, normalisierte http(s)-Adresse; die Oberfläche öffnet sie als Adresse.
         let ziel: string | null = null
         try { const u = new URL(url); if (u.protocol === 'http:' || u.protocol === 'https:') ziel = u.href } catch { /* kein Ziel */ }

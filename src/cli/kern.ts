@@ -10,6 +10,7 @@ import { dienstEingerichtet, dienstEinrichten, dienstEntfernen, dienstPlan, einw
 import { FASSUNG } from '../core/fassung'
 import { FERN_PROTOKOLL } from '../core/fern/protokoll'
 import { signaturWert } from '../core/signatur'
+import { herkunftAus } from '../core/herkunft'
 import { t, type Schluessel } from '../texte'
 
 /** Was der laufende Kern über sich sagt (Fenster verbunden?). Ohne Antwort: `null`. */
@@ -48,10 +49,14 @@ export async function kernBefehl(argv: string[]): Promise<number> {
       const faehig = Array.isArray(i?.faehigkeiten) ? i.faehigkeiten.join(', ') : '—'
       // Art der Signatur (R-95): vom Kern selbst, sonst aus seinem Zugang; ein Kern davor nennt keine.
       const signatur = signaturWert(i?.signatur ?? l.zugang?.signatur)
+      // Commit, aus dem die App gebaut ist (R-99): vom Kern selbst, sonst aus seinem Zugang (dort ohne „sauber“).
+      const h = i?.herkunft ? herkunftAus(i.herkunft) : null
+      const ausZugang = herkunftAus({ commit: l.zugang?.commit }).commit
+      const commit = h?.commit ? t('cli.kern.commit', { commit: h.commit, sauber: t(h.sauber ? 'akt.sauber' : 'akt.unsauberKurz') }) : !h && ausZugang ? ausZugang : t('cli.kern.commitUnbekannt')
       aus(t('cli.kern.status', {
         rechner: r.name, kennung: r.kennung, faehigkeiten: faehig, pid: l.pid, seit: l.seit, port: l.zugang?.port ?? '—', fassung: l.zugang?.fassung ?? '—',
         fenster: i ? t(i.fenster ? 'cli.kern.fensterJa' : 'cli.kern.fensterNein') : t('cli.kern.antwortetNicht'),
-        signatur: t(`cli.kern.signatur.${signatur}` as Schluessel), dienst, log: KERN_LOG,
+        signatur: t(`cli.kern.signatur.${signatur}` as Schluessel), commit, dienst, log: KERN_LOG,
       }))
       return 0
     }

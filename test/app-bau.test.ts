@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { ausgabeOrdner, bautMac, builderArgumente, identitaetFinden, meldungFehlt, signatur } from '../scripts/app-einstellung.mjs'
+import { ausgabeOrdner, bautMac, builderArgumente, identitaetFinden, meldungFehlt, meldungGesperrt, schluesselbundBereit, schluesselbunde, signatur } from '../scripts/app-einstellung.mjs'
 
 const projekt = () => fs.mkdtempSync(path.join(os.tmpdir(), 'coop-app-bau-'))
 
@@ -109,4 +109,36 @@ test('Nach dem Bau: richtig signiert nur mit der eingestellten Identität und be
   assert.match(signaturPruefen(ADHOC_D, hash, true)!, /ad hoc/)
   assert.match(signaturPruefen('Executable=/x\n', hash, true)!, /keine Signatur/)
   assert.match(meldungUnsigniert('/a/X.app', 'grund', '/a.unsigniert'), /SSH/)
+})
+
+test('Schlüsselbund der Identität: offen, mit leerem Passwort entsperrt, gesperrt, Anmelde-Schlüsselbund nie versucht', () => {
+  const H = '0123456789ABCDEF0123456789ABCDEF01234567'
+  const liste = '    "/x/login.keychain-db"\n    "/x/eigen.keychain-db"\n'
+  assert.deepEqual(schluesselbunde(liste), ['/x/login.keychain-db', '/x/eigen.keychain-db'])
+  const welt = (wo: string, offen: boolean, leeresPasswort: boolean) => {
+    const rufe: string[][] = []
+    let auf = offen
+    const lauf = (a: string[]) => {
+      rufe.push(a)
+      if (a[0] === 'list-keychains') return { status: 0, stdout: liste }
+      if (a[0] === 'find-identity') return { status: 0, stdout: a[3] === wo ? `  1) ${H.toLowerCase()} "Probe"\n` : '     0 identities found\n' }
+      if (a[0] === 'show-keychain-info') return { status: auf ? 0 : 36, stdout: '' }
+      if (a[0] === 'unlock-keychain') { if (leeresPasswort) auf = true; return { status: leeresPasswort ? 0 : 51, stdout: '' } }
+      return { status: 1, stdout: '' }
+    }
+    return { lauf, rufe }
+  }
+  let w = welt('/x/eigen.keychain-db', true, true)
+  assert.deepEqual(schluesselbundBereit(H, w.lauf), { art: 'offen', pfad: '/x/eigen.keychain-db' })
+  assert.ok(!w.rufe.some((a) => a[0] === 'unlock-keychain'))
+  w = welt('/x/eigen.keychain-db', false, true)
+  assert.deepEqual(schluesselbundBereit(H, w.lauf), { art: 'entsperrt', pfad: '/x/eigen.keychain-db' })
+  w = welt('/x/eigen.keychain-db', false, false)
+  assert.deepEqual(schluesselbundBereit(H, w.lauf), { art: 'gesperrt', pfad: '/x/eigen.keychain-db' })
+  w = welt('/x/login.keychain-db', false, true)
+  assert.deepEqual(schluesselbundBereit(H, w.lauf), { art: 'gesperrt', pfad: '/x/login.keychain-db' })
+  assert.ok(!w.rufe.some((a) => a[0] === 'unlock-keychain'), 'am Anmelde-Schlüsselbund wird kein Passwort probiert')
+  w = welt('/nirgends', false, true)
+  assert.deepEqual(schluesselbundBereit(H, w.lauf), { art: 'unbekannt' })
+  assert.match(meldungGesperrt('Probe', '/x/eigen.keychain-db'), /security unlock-keychain "\/x\/eigen\.keychain-db"/)
 })

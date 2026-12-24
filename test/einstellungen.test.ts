@@ -330,3 +330,95 @@ test('Probe des Hilfsmodells und MCP-Tool: dieselbe Wirkung wie der Befehl', asy
     deck.stop()
   }
 })
+
+test('Aktualisierung (R-99): die Quelle setzt eine Session nicht ohne Klick im Fenster; das Fenster setzt sie direkt', async () => {
+  const projekt = neuesProjekt('p-aktualisierung')
+  const deck = new deckMod.Deck()
+  assert.ok(deck.projekte.hinzufuegen(projekt))
+  const k = { projektPfad: projekt }
+  try {
+    const r = await deck.befehl(['einstellung', 'setze', 'aktualisierung.quelle', 'rechner', 'aktualisierung.rechner', 'werkbank', 'aktualisierung.ordner', path.join(tmp, 'quelltext')], k)
+    assert.match(r.aus, /Wartet auf Bestätigung im Deck \(Frage ([^)]+)\), weil heikel: aktualisierung\.quelle, aktualisierung\.rechner, aktualisierung\.ordner/)
+    assert.equal(deck.aktualisierungSicht().quelle, undefined)
+    const fid = /Frage ([^)]+)\)/.exec(r.aus)![1]
+    const pid = deck.projekte.liste().find((p) => p.pfad === projekt)!.id
+    assert.throws(() => deck.frageBeantworten(pid, fid, { option: 'ja' }, 'handy'), /nur im Fenster des Decks/)
+    assert.equal(deck.aktualisierungSicht().quelle, undefined)
+    deck.frageBeantworten(pid, fid, { option: 'ja' }, 'deck')
+    await warte(() => !!pk.fragen(projekt).find((f) => f.id === fid)?.antwort)
+    assert.deepEqual(deck.aktualisierungSicht(), { quelle: 'rechner', rechner: 'werkbank', ordner: path.join(tmp, 'quelltext') })
+    // Die Automatik einzuschalten ist heikel, sie abzuschalten nicht.
+    assert.match((await deck.befehl(['einstellung', 'setze', 'aktualisierung.automatik', 'ja'], k)).aus, /Wartet auf Bestätigung/)
+    assert.match((await deck.befehl(['einstellung', 'setze', 'aktualisierung.automatik', 'nein'], k)).aus, /(Gesetzt|Schon so): aktualisierung\.automatik/)
+    // Das Fenster (vertraut) setzt direkt; Unsinn wird nicht übernommen.
+    deck.aktualisierungEinstellen({ quelle: 'github', rechner: 'nicht/erlaubt', ordner: 'relativ/pfad' })
+    assert.deepEqual(deck.aktualisierungSicht(), { quelle: 'github', rechner: 'werkbank', ordner: path.join(tmp, 'quelltext') })
+    deck.aktualisierungEinstellen({ quelle: 'keine' })
+    assert.equal(deck.aktualisierungSicht().quelle, undefined)
+  } finally { deck.stop() }
+})
+
+test('Aktualisierung (R-99): die Quelle bindet sich beim Wirksamwerden an die Kennung; eine Session setzt oder leert sie nicht', async () => {
+  const projekt = neuesProjekt('p-aktualisierung-kennung')
+  const deck = new deckMod.Deck()
+  assert.ok(deck.projekte.hinzufuegen(projekt))
+  const k = { projektPfad: projekt }
+  // Die Liste der Rechner, wie der Kernprozess sie anbindet: werkbank und nachbar waren schon verbunden, neuling nie.
+  const liste: Record<string, string | undefined> = { werkbank: 'a'.repeat(32), nachbar: 'b'.repeat(32), neuling: undefined }
+  deck.aktualisierungKennungVon = (n) => liste[n]
+  const pid = () => deck.projekte.liste().find((p) => p.pfad === projekt)!.id
+  const bestaetigen = async (aus: string) => {
+    const fid = /Frage ([^)]+)\)/.exec(aus)![1]
+    deck.frageBeantworten(pid(), fid, { option: 'ja' }, 'deck')
+    await warte(() => !!pk.fragen(projekt).find((f) => f.id === fid)?.antwort)
+  }
+  try {
+    // Bestand: Quelle ohne Kennung. Eine andere Änderung trägt sie nicht still nach.
+    deck.einstellungen.get().aktualisierung = { quelle: 'rechner', rechner: 'werkbank' }
+    deck.aktualisierungEinstellen({ automatik: false, ordner: path.join(tmp, 'quelltext') })
+    assert.equal(deck.aktualisierungSicht().kennung, undefined, 'kein stilles Nachtragen')
+    // „Quelle bestätigen“ im Fenster: derselbe Name noch einmal bindet die Kennung, die die Liste jetzt kennt.
+    deck.aktualisierungEinstellen({ quelle: 'rechner', rechner: 'werkbank' })
+    assert.equal(deck.aktualisierungSicht().kennung, 'a'.repeat(32))
+    // Eine Kennung im Patch zählt nicht.
+    deck.aktualisierungEinstellen({ kennung: 'c'.repeat(32) } as Parameters<typeof deck.aktualisierungEinstellen>[0])
+    assert.equal(deck.aktualisierungSicht().kennung, 'a'.repeat(32))
+
+    // Eine Session erreicht die Kennung nicht: weder setzen noch leeren noch lesen als Einstellung.
+    for (const wert of ['c'.repeat(32), '']) {
+      const x = await deck.befehl(['einstellung', 'setze', 'aktualisierung.kennung', wert], k)
+      assert.notEqual(x.code, 0)
+      assert.match(x.aus, /Unbekannte Einstellung „aktualisierung\.kennung“/)
+    }
+    assert.match((await deck.befehl(['einstellung', 'zeige', 'aktualisierung.kennung'], k)).aus, /Unbekannte Einstellung/)
+    assert.equal(pk.fragen(projekt).filter((f) => !f.antwort).length, 0, 'auch keine Frage im Eingang')
+    // Derselbe Name aus einer Session ist keine Änderung: nichts wird neu gebunden.
+    liste.werkbank = 'd'.repeat(32)
+    assert.match((await deck.befehl(['einstellung', 'setze', 'aktualisierung.rechner', 'werkbank'], k)).aus, /Schon so|unverändert|Nichts geändert/i)
+    assert.equal(deck.aktualisierungSicht().kennung, 'a'.repeat(32))
+    // Den Namen leeren oder ändern wartet auf den Klick; bis dahin bleibt die Kennung.
+    const leer = await deck.befehl(['einstellung', 'setze', 'aktualisierung.rechner', ''], k)
+    assert.match(leer.aus, /Wartet auf Bestätigung/)
+    assert.equal(deck.aktualisierungSicht().kennung, 'a'.repeat(32))
+    await bestaetigen(leer.aus)
+    assert.equal(deck.aktualisierungSicht().rechner, undefined)
+    assert.equal(deck.aktualisierungSicht().kennung, undefined, 'ohne Namen keine Kennung')
+
+    // Name geändert (bestätigt): die alte Kennung gilt nicht weiter, die neue ist die des neuen Namens.
+    deck.aktualisierungEinstellen({ rechner: 'werkbank' })
+    assert.equal(deck.aktualisierungSicht().kennung, 'd'.repeat(32))
+    const r = await deck.befehl(['einstellung', 'setze', 'aktualisierung.rechner', 'nachbar'], k)
+    assert.match(r.aus, /Wartet auf Bestätigung/)
+    assert.equal(deck.aktualisierungSicht().kennung, 'd'.repeat(32))
+    await bestaetigen(r.aus)
+    assert.deepEqual([deck.aktualisierungSicht().rechner, deck.aktualisierungSicht().kennung], ['nachbar', 'b'.repeat(32)])
+    // Ein nie verbundener Rechner: keine Kennung, die Quelle ist nicht eingerichtet.
+    deck.aktualisierungEinstellen({ rechner: 'neuling' })
+    assert.equal(deck.aktualisierungSicht().rechner, 'neuling')
+    assert.equal(deck.aktualisierungSicht().kennung, undefined)
+    // Eine andere Quelle löst die Bindung.
+    deck.aktualisierungEinstellen({ rechner: 'werkbank' })
+    deck.aktualisierungEinstellen({ quelle: 'github' })
+    assert.equal(deck.aktualisierungSicht().kennung, undefined)
+  } finally { deck.aktualisierungKennungVon = null; deck.einstellungen.get().aktualisierung = undefined; deck.einstellungen.save(); deck.stop() }
+})

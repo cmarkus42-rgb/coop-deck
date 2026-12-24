@@ -186,6 +186,8 @@ test('Grenze: zeigen von dort öffnet keine Adresse auf diesem Rechner, in keine
   // Nur bekannte Felder, nur Zeichenketten.
   const z = g.ereignis('zeigen', [{ projektId: 'p', artefakt: 'a', datei: 'x/y.md', ref: 3, fremd: 'x' }])![0]
   assert.deepEqual(z, { artefakt: 'a', datei: 'x/y.md', projektId: '@werkbank:p', rechner: 'werkbank' })
+  // Die Session, die zeigt, reist als Kennung mit; ihr Titel nicht.
+  assert.deepEqual(g.ereignis('zeigen', [{ projektId: 'p', artefakt: 'a', sitzung: 's1', titel: 'Text von dort' }])![0], { artefakt: 'a', projektId: '@werkbank:p', rechner: 'werkbank', sitzung: '@werkbank:s1' })
   // Adressen in Antworten und im Raum ebenso: Dienste dort auf 127.0.0.1 meinen den Rechner dort.
   assert.equal(g.adresse('http://127.0.0.1:3000/'), undefined)
   assert.deepEqual(g.dienste([{ name: 'd', url: 'http://127.0.0.1:3000' }]), [{ name: 'd', url: undefined }])

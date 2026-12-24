@@ -32,7 +32,7 @@ Typed artifacts separate data from presentation. The session changes the data fi
 | **{{typ.roadmap}}** | Milestones and items with state, acceptance criteria and dependencies. A session starts from every item. |
 | **{{typ.dokument}}** | A Markdown file of the project, set for reading. Every place can be addressed by file and line. |
 | **{{typ.fragebogen}}** | Several questions from the session at once, each with a proposal. The answers go back together. |
-| **{{typ.variantenwahl}}** | Two or three drafts side by side: choose and give a reason. |
+| **{{typ.variantenwahl}}** | Two or three drafts side by side: choose and give a reason. With sliders you set what must be seen rather than described (distance, speed, colour); the drafts follow as you drag, and the session gets the values with the choice. |
 | **{{typ.review}}** | Findings with severity, location and state. A session starts from every finding. |
 | **{{typ.uebergabe}}** | State, open points and next step at the end of a session. The next session reads the newest open one in the briefing; click away what is done with **{{typ.uebergabe.erledigt}}**. Handovers from other projects land here with their origin. Each open entry starts a session or goes to one already running. |
 | **{{typ.web}}** | A running page, such as a dev server, as a tab for marking and showing. |
@@ -68,6 +68,7 @@ Files whose name suggests credentials (`.env`, `secrets.yaml`, `*.pem`, `id_rsa`
 In the tree you work as in Finder:
 
 - The plus above the tree and the right mouse button offer **{{typ.dateien.neueDatei}}**, **{{typ.dateien.neuerOrdner}}** and **{{typ.dateien.hinzufuegen}}**; on an entry also **{{typ.dateien.umbenennen}}** (or F2) and **{{typ.dateien.loeschen}}** (or Delete, or ⌘⌫). New things are created in the selected folder.
+- **{{typ.dateien.pfadKopieren}}** puts the full path on the clipboard; **{{typ.dateien.imFinder}}** shows the entry selected in the Finder, on Linux in the file manager. This works for credentials too, since their content does not pass through the deck.
 - Drag an entry onto a folder to move it; without a mouse, **{{typ.dateien.verschiebenNach}}** does the same with the target path; dragged onto the empty area it lands in the project folder.
 - Drop files and folders from Finder into the tree. ⌘V pastes files or an image from the clipboard into the selected folder; a screenshot is then called “Image” with date and time.
 - Nothing is ever overwritten: if the name exists, “name 2” is created, and renaming to a name that is taken is refused.

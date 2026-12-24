@@ -76,6 +76,46 @@ export function builderArgumente(argumente, ausgabe, identitaet) {
   return r
 }
 
+/** Pfade aus `security list-keychains`: je Zeile ein Pfad in Anführungszeichen. */
+export function schluesselbunde(ausgabe) {
+  return String(ausgabe ?? '').split('\n').map((z) => /^\s*"(.+)"\s*$/.exec(z)?.[1]).filter(Boolean)
+}
+
+/**
+ * Sorgt dafür, dass der Schlüsselbund mit der Identität benutzbar ist, bevor gebaut wird. Ein gesperrter Schlüsselbund
+ * ließ den Bau sonst erst beim Signieren scheitern, nach Minuten und mit einer Meldung, die den Grund nicht nennt;
+ * ein Rechner, der sich selbst aktualisiert, blieb nach einem Neustart stehen.
+ *
+ * `lauf(argumente)` ruft `security` und liefert `{ status, stdout }`. Ergebnis:
+ * - `offen`: war schon entsperrt.
+ * - `entsperrt`: war gesperrt und hat ein leeres Passwort (ein eigener Schlüsselbund nur für diese Signatur).
+ * - `gesperrt`: gesperrt, und das leere Passwort passt nicht. Der Anmelde-Schlüsselbund wird gar nicht erst versucht.
+ * - `unbekannt`: Die Identität liegt in keinem Schlüsselbund der Suchliste; der Bau läuft weiter wie bisher.
+ */
+export function schluesselbundBereit(hash, lauf) {
+  const liste = lauf(['list-keychains', '-d', 'user'])
+  const pfade = liste.status === 0 ? schluesselbunde(liste.stdout) : []
+  const pfad = pfade.find((p) => {
+    const r = lauf(['find-identity', '-p', 'codesigning', p])
+    return r.status === 0 && String(r.stdout).toUpperCase().includes(String(hash).toUpperCase())
+  })
+  if (!pfad) return { art: 'unbekannt' }
+  if (lauf(['show-keychain-info', pfad]).status === 0) return { art: 'offen', pfad }
+  if (/(^|\/)login\.keychain(-db)?$/.test(pfad)) return { art: 'gesperrt', pfad }
+  if (lauf(['unlock-keychain', '-p', '', pfad]).status === 0 && lauf(['show-keychain-info', pfad]).status === 0) return { art: 'entsperrt', pfad }
+  return { art: 'gesperrt', pfad }
+}
+
+/** Meldung, wenn der Schlüsselbund der Identität gesperrt ist und sich nicht von selbst öffnen lässt. */
+export function meldungGesperrt(name, pfad) {
+  return [
+    `Der Schlüsselbund mit der Code-Signatur-Identität „${name}“ ist gesperrt: ${pfad}`,
+    'Der Bau bricht ab, bevor er beginnt; ohne den Schlüssel ließe sich die App nicht signieren.',
+    `Entsperren (fragt nach dem Passwort des Schlüsselbunds): security unlock-keychain "${pfad}"`,
+    'Ein eigener Schlüsselbund nur für diese Signatur mit leerem Passwort wird vor dem Bau von selbst entsperrt.',
+  ].join('\n')
+}
+
 /** Meldung, wenn die eingestellte Identität fehlt. Der Bau bricht ab: ein stiller Rückfall auf ad hoc verlöre die Freigaben. */
 export function meldungFehlt(name, quelle) {
   return [

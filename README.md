@@ -41,7 +41,9 @@ The screenshots show a demo project, with a plain terminal standing in for a CLI
 - **Reports where you are**: with `coop melden` a session that has waited for a build or a test run tells you through a Telegram bot you set up, or as a notification on the computer.
 - **Voice**: dictation with local speech recognition, reading notes aloud with the system voice or a Piper voice of your own, an optional Bluetooth remote.
 - **Several computers**: take another Mac or Linux machine in over SSH and work on its projects and sessions from here. Each project has one home computer, agreed in the window on both sides, so two machines never write the same files; move the home when you travel, and work offline at home.
-- **Tools on every computer**: mark a project as a tool, and each of its works gets its own home while the tool and its services run on every machine.
+- **Tools on every computer**: mark a project as a tool, and each of its works gets its own home while the tool and its services run on every machine. Sessions in a tool's folder start on any computer; away from where the tool is developed, the briefing says so.
+- **Updates from another computer**: a computer follows the app running on a connected one. It fetches that commit over the existing connection, builds it with its own signature and offers **Swap now**; one fallback version stays next to the app. `coop aktualisierung` does the same from the terminal.
+- **Web sessions**: besides the CLIs, a web app of an agent can stand on the left instead of a terminal, starting with Mammouth. It reaches the project through a connector you add in the app; the deck types nothing into the page.
 - **Two windows if you like**: detach the artifact area into a window of its own, move it to a second screen, and snap it back on. On a laptop, one button brings the other window to the front.
 - **Five colour schemes** from the NeonCipher design system: Night, Dusk, Ember, Day and Scuba, a yellow window around dark terminals. Tool projects carry a colour of their own in each.
 - **Compact display for small screens**, in every scheme: small headings, rows instead of cards, buttons as text. On by choice, or automatically while the window sits on a screen up to full HD.
@@ -66,7 +68,7 @@ The deck is a new code base, not a fork. It takes the tmux control-mode parser a
 
 ## Status
 
-Version 0.0.7, built and used daily by one person. It works for that person's projects; expect rough edges elsewhere.
+Version 0.0.8, built and used daily by one person. It works for that person's projects; expect rough edges elsewhere.
 
 - Developed on macOS. On Linux the core tests run in CI, but the window itself has not been tried by hand there yet. Windows only through WSL.
 - If the project lives in a synced folder (iCloud, Dropbox, OneDrive), put the output elsewhere: one build writes well over a thousand files at once. `COOP_DECK_RELEASE=<folder> npm run app` sets it for one run; to keep it, write the folder into the first line of a file `release.lokal` in the project, which stays out of the repository.

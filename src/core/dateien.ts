@@ -33,7 +33,7 @@ export const GRENZEN = {
   ablage: 100 * 1024 * 1024,
 }
 
-export type Grund = 'ausserhalb' | 'git' | 'geheim' | 'verwaltung' | 'fehlt' | 'keinOrdner' | 'keineDatei' | 'keinText' | 'kodierung' | 'zuGross' | 'name' | 'gibtEs' | 'hinein' | 'keinPapierkorb' | 'keinEditor' | 'enthaelt'
+export type Grund = 'ausserhalb' | 'git' | 'geheim' | 'verwaltung' | 'fehlt' | 'keinOrdner' | 'keineDatei' | 'keinText' | 'kodierung' | 'zuGross' | 'name' | 'gibtEs' | 'hinein' | 'keinPapierkorb' | 'keinEditor' | 'keinDateimanager' | 'enthaelt'
 export type Art = 'text' | 'bild' | 'audio' | 'video' | 'pdf' | 'binaer'
 
 export class DateiFehler extends Error {
@@ -532,6 +532,23 @@ export async function extern(wurzel: string, rel: string): Promise<{ ok: true; w
   return { ok: true, wo: await editor(hier.real) }
 }
 
+let zeiger: ((pfad: string) => Promise<void>) | null = null
+/** Das Programm nennt, wie ein Eintrag im Dateimanager des Systems gezeigt wird (Finder, unter Linux der Dateimanager). */
+export function zeigerSetzen(fn: ((pfad: string) => Promise<void>) | null): void { zeiger = fn }
+
+/**
+ * Zeigt Datei oder Ordner markiert in seinem Ordner im Dateimanager. Der Inhalt läuft dabei nicht durch das Deck,
+ * darum auch für Zugangsdaten; `.git/` bleibt zu.
+ */
+export async function zeigen(wurzel: string, rel: string): Promise<{ ok: true }> {
+  const hier = ort(wurzel, rel, false, true)
+  if (!gibtEsEintrag(hier.real)) throw new DateiFehler('fehlt')
+  if (!zeiger) throw new DateiFehler('keinDateimanager')
+  // Ohne offenes Fenster scheitert der Ruf; das ist kein Fehler des Kerns.
+  try { await zeiger(hier.real) } catch { throw new DateiFehler('keinDateimanager') }
+  return { ok: true }
+}
+
 let papierkorb: ((pfad: string) => Promise<void>) | null = null
 /** Das Programm nennt, wie etwas in den Papierkorb des Systems kommt. Ohne das löscht der Baustein nichts. */
 export function papierkorbSetzen(fn: ((pfad: string) => Promise<void>) | null): void { papierkorb = fn }
@@ -582,7 +599,7 @@ export function staende(wurzel: string, pfade: string[]): Record<string, { zeit:
 
 // --- Einbindung in den Server ----------------------------------------------
 
-const STATUS: Record<Grund, number> = { ausserhalb: 403, git: 403, geheim: 403, verwaltung: 403, fehlt: 404, keinOrdner: 400, keineDatei: 400, keinText: 415, kodierung: 422, zuGross: 413, name: 422, gibtEs: 409, hinein: 422, keinPapierkorb: 501, keinEditor: 501, enthaelt: 403 }
+const STATUS: Record<Grund, number> = { ausserhalb: 403, git: 403, geheim: 403, verwaltung: 403, fehlt: 404, keinOrdner: 400, keineDatei: 400, keinText: 415, kodierung: 422, zuGross: 413, name: 422, gibtEs: 409, hinein: 422, keinPapierkorb: 501, keinEditor: 501, keinDateimanager: 501, enthaelt: 403 }
 /** Rohdaten laufen in leerer Herkunft und laden nichts nach: ein SVG mit Skript führt nichts aus. */
 const ROH_CSP = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:"
 
@@ -632,7 +649,7 @@ function roh(req: http.IncomingMessage, res: http.ServerResponse, wurzel: string
 /**
  * Beantwortet eine Anfrage an den Dateibrowser eines Projekts. Der Server ruft das auf, nachdem er Zugang und
  * Herkunft geprüft hat: `teil` ist der Pfadteil hinter `…/dateien/` (`liste`, `inhalt`, `roh`, `suche`, `stand`, `neu`, `verschieben`,
- * `loeschen`, `ablage`, `extern`).
+ * `loeschen`, `ablage`, `extern`, `zeigen`).
  */
 export async function anfrage(req: http.IncomingMessage, res: http.ServerResponse, wurzel: string, teil: string, url: URL): Promise<void> {
   const methode = req.method ?? 'GET'
@@ -655,6 +672,7 @@ export async function anfrage(req: http.IncomingMessage, res: http.ServerRespons
       return antworten(res, 200, verschieben(wurzel, pfad, typeof b.nach === 'string' ? b.nach : '', b.name ?? undefined))
     }
     if (teil === 'extern' && methode === 'POST') return antworten(res, 200, await extern(wurzel, pfad))
+    if (teil === 'zeigen' && methode === 'POST') return antworten(res, 200, await zeigen(wurzel, pfad))
     if (teil === 'loeschen' && methode === 'POST') return antworten(res, 200, await loeschen(wurzel, pfad))
     if (teil === 'ablage' && methode === 'PUT') {
       if (Number(req.headers['content-length']) > GRENZEN.ablage) throw new DateiFehler('zuGross')

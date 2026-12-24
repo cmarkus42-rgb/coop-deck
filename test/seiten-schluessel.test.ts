@@ -235,7 +235,14 @@ test('coop bild: eine Adresse aus der Session lädt ohne Schlüssel, eigene Arte
     const aufsDeck = await deck.befehl(['bild', `${basis}/p/x/a/plan/`], k)
     assert.notEqual(aufsDeck.code, 0)
     assert.equal(auftraege.length, 0)
-    for (const adr of [`http://127.0.0.1:${port}@fremd.example/`, `http://127.0.0.1:${port}5/`, 'https://example.com/']) {
+    // Fremde Rechner lädt die Bildausgabe nicht: der Befehl sagt es, bevor die Hülle etwas lädt.
+    for (const adr of [`http://127.0.0.1:${port}@fremd.example/`, 'https://example.com/']) {
+      const r = await deck.befehl(['bild', adr], k)
+      assert.notEqual(r.code, 0)
+      assert.match(r.aus, /nicht auf diesem Rechner/)
+      assert.ok(!r.aus.includes(deck.seitenToken))
+    }
+    for (const adr of [`http://127.0.0.1:${port}5/`]) {
       const r = await deck.befehl(['bild', adr], k)
       assert.equal(r.code, 0, r.aus)
       assert.ok(!auftraege.at(-1)!.includes(deck.seitenToken), adr)

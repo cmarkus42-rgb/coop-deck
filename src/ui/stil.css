@@ -186,7 +186,10 @@ button.heimat:hover { color: var(--ink); }
 .ansichten { position: absolute; inset: 0; }
 .ansichten webview { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; background: var(--ground); }
 .ansichten webview.vorn { visibility: visible; }
-.ansichten.zieht webview { pointer-events: none; }
+.ansichten.zieht webview, .web-sitzungen.zieht webview { pointer-events: none; }
+.web-sitzungen { position: absolute; inset: 0; }
+.web-sitzungen webview { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; background: var(--ground); }
+.web-sitzungen webview.vorn { visibility: visible; }
 
 .werkzeugleiste {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2);
@@ -450,6 +453,18 @@ html[data-theme^='bc-'] .einst-nav-punkt[aria-current] { background: var(--cyan-
 /* Diktat (VO-03): der Zustand des Mikrofons ist immer zu sehen – als Füllung, ohne Blinken. */
 .sprachlage { padding: var(--space-2) var(--space-3); font-size: 13px; border-left: var(--stroke-xl) solid var(--line-strong); background: var(--well); }
 .sprachlage.gut { border-left-color: var(--success); } .sprachlage.fehlt { border-left-color: var(--warning); }
+.akt-mehrzeilig { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Aktualisierung (R-99): zwei Anzeigen nach dem Baustein Readout von NeonCipher. Gesund ist ruhig (ohne Balken, in
+   Tinte); weicht die Quelle ab, trägt ihre Anzeige den Balken der Warnung, arbeitet der Kern, den in Cyan. */
+.akt-stand { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.akt-anzeige { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: var(--space-2) var(--space-3); background: var(--well); box-shadow: var(--sunk, none); border: 2px solid var(--line); border-left: var(--stroke-xl) solid transparent; }
+.akt-anzeige-titel { color: var(--ink-muted); font-family: var(--font-mono); font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.akt-anzeige-wert { font-family: var(--font-mono); font-size: 22px; line-height: 30px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.akt-anzeige-unter { color: var(--ink-muted); font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
+.akt-anzeige.warnung { border-left-color: var(--warning); } .akt-anzeige.warnung .akt-anzeige-wert { color: var(--warning-ink, var(--warning)); }
+.akt-anzeige.aktiv { border-left-color: var(--cyan); } .akt-anzeige.aktiv .akt-anzeige-wert { color: var(--cyan-ink, var(--cyan)); }
+html[data-dichte='kompakt'] .akt-anzeige-wert { font-size: 18px; line-height: 24px; }
 
 /* Leisten (Kopf, Werkzeuge, Fuß): Neon ist rationiert. Tasten dort sind leise; die eingeschaltete
    trägt den Wash und eine cyane Seitenfläche, die Hauptaktion bleibt gefüllt. :where() hält die

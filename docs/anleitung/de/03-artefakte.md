@@ -34,7 +34,7 @@ Typisierte Artefakte trennen Daten und Darstellung. Die Session ändert die Date
 | **Roadmap** | Meilensteine und Punkte mit Zustand, Abnahmekriterien und Abhängigkeiten. Aus jedem Punkt startet eine Session. |
 | **Dokument** | Eine Markdown-Datei des Projekts, lesbar gesetzt. Jede Stelle ist mit Datei und Zeile ansprechbar. |
 | **Fragebogen** | Mehrere Fragen der Session auf einmal, jede mit Vorschlag. Die Antworten gehen gesammelt zurück. |
-| **Variantenwahl** | Zwei bis drei Entwürfe nebeneinander: wählen und begründen. |
+| **Variantenwahl** | Zwei bis drei Entwürfe nebeneinander: wählen und begründen. Mit Reglern stellst du ein, was man sehen muss statt beschreiben (Abstand, Tempo, Farbe); die Entwürfe folgen beim Ziehen, und die Session bekommt die Werte mit der Wahl. |
 | **Review** | Befunde mit Schwere, Fundstelle und Zustand. Aus jedem Befund startet eine Session. |
 | **Übergabe** | Stand, Offenes und nächster Schritt am Ende einer Session. Die nächste Session liest die neueste offene im Briefing; was sich erledigt hat, klickst du mit **Erledigt** weg. Übergaben aus anderen Projekten landen hier mit ihrer Herkunft. Jeder offene Eintrag startet eine Session oder geht an eine, die schon läuft. |
 | **Web-Vorschau** | Eine laufende Seite, etwa ein Dev-Server, als Reiter zum Markieren und Zeigen. |
@@ -70,6 +70,7 @@ Dateien, deren Name auf Zugangsdaten deutet (`.env`, `secrets.yaml`, `*.pem`, `i
 Im Baum arbeitest du wie im Finder:
 
 - Das Plus über dem Baum und die rechte Maustaste bieten **Neue Datei**, **Neuer Ordner** und **Dateien hinzufügen**; auf einem Eintrag dazu **Umbenennen** (auch F2) und **In den Papierkorb** (auch Entf oder ⌘⌫). Neues entsteht im gewählten Ordner.
+- **Pfad kopieren** legt den vollen Pfad in die Zwischenablage; **Im Finder zeigen** zeigt den Eintrag markiert im Finder, unter Linux im Dateimanager. Das geht auch bei Zugangsdaten, denn ihr Inhalt läuft dabei nicht durch das Deck.
 - Ziehst du einen Eintrag auf einen Ordner, wird er verschoben; ohne Maus geht dasselbe über **Verschieben nach** mit dem Zielpfad; auf die freie Fläche gezogen landet er im Projektordner.
 - Dateien und Ordner aus dem Finder legst du durch Ziehen in den Baum ab. ⌘V fügt Dateien oder ein Bild aus der Zwischenablage in den gewählten Ordner ein; ein Bildschirmfoto heißt dann „Bild“ mit Datum und Uhrzeit.
 - Überschrieben wird dabei nie: gibt es den Namen schon, entsteht „name 2“, und Umbenennen auf einen vergebenen Namen wird abgelehnt.

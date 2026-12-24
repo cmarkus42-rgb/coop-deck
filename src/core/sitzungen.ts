@@ -9,6 +9,7 @@ import type { CliId, Projekt } from './projekte'
 import { claudeSettings, codexHookArgs, codexVertrauen, opencodePlugin, piErweiterung } from './melder'
 import { anmeldeShell, findeProgramm } from './plattform'
 import { t, sprache } from '../texte'
+import { WEB_RUHE_MS, WEB_VORLAGEN } from './web-vorlagen'
 
 /**
  * Tasten, mit denen ein Mensch eine Freigabefrage beantwortet. Pfeile, Maus und getippter Text zählen nicht.
@@ -31,8 +32,10 @@ const STARTNAME = /^Claude Code \d+$/
 export interface Sitzung {
   id: string
   projektId: string
-  art: 'cli' | 'terminal'
+  art: 'cli' | 'terminal' | 'web'
   cli: CliId | null
+  /** Web-Session (R-100): welche App links steht. Ohne tmux; den Agenten erreicht das Deck nur über den Connector. */
+  web?: { vorlage: string; adresse: string }
   titel: string
   /** Von Hand benannt: die Session ändert den Namen des Reiters dann nicht mehr. */
   titelFest?: boolean
@@ -75,6 +78,8 @@ interface Laufzeit {
   stelltZu: boolean
   /** Zeitpunkte, zu denen die Anbindung zuletzt verloren ging. */
   verloren?: number[]
+  /** Web-Session: letzter Aufruf des Connectors. */
+  webZuletzt?: number
 }
 
 // --- Adapter --------------------------------------------------------------
@@ -167,8 +172,10 @@ export function verfuegbareClis(): CliId[] {
 
 export interface StartOpts {
   projekt: Projekt
-  art?: 'cli' | 'terminal'
+  art?: 'cli' | 'terminal' | 'web'
   cli?: CliId
+  /** Vorlage einer Web-Session (`web-vorlagen.ts`). */
+  vorlage?: string
   titel?: string
   zweck?: string
   roadmap?: Sitzung['roadmap']
@@ -208,6 +215,11 @@ export class Sitzungen extends EventEmitter {
     for (const s of Object.values(this.reg.get().sitzungen)) {
       // Jeder Eintrag einzeln und defensiv: ein defekter darf die anderen nicht mitreißen (NF-04).
       try {
+        // Eine Web-Session hat kein tmux: offen bleibt sie, bis der Mensch sie schließt.
+        if (s.art === 'web') {
+          if (s.zustand !== 'beendet') { s.zustand = 'ruhig'; s.achtung = undefined; this.laufzeit(s.id) }
+          continue
+        }
         // Was in tmux noch läuft, ist nicht beendet, auch wenn das Register es so führt
         // (etwa nach einer verlorenen Anbindung). Die ursprüngliche Session geht einer Kopie vor.
         const name = [`cd-${s.id}`, s.tmux].find((n) => leben.has(n))
@@ -332,6 +344,7 @@ export class Sitzungen extends EventEmitter {
 
   async starten(o: StartOpts): Promise<Sitzung> {
     const art = o.art ?? 'cli'
+    if (art === 'web') return this.webStarten(o)
     const cli = art === 'cli' ? (o.cli ?? o.projekt.cli) : null
     const sid = id(10)
     // Nicht die Anzahl allein: nach dem Entfernen einer Session käme dieselbe Nummer ein zweites Mal.
@@ -349,6 +362,58 @@ export class Sitzungen extends EventEmitter {
     this.reg.get().sitzungen[sid] = s
     this.speichern(s)
     return s
+  }
+
+  /**
+   * Web-Session (R-100): kein Prozess, nur Register, Briefing im Laufordner und die Schlange. Den Auftrag bekommt der
+   * Agent mit dem ersten Abholen über den Connector, wie eine CLI ihn beim Start bekäme.
+   */
+  private webStarten(o: StartOpts): Sitzung {
+    const v = WEB_VORLAGEN[o.vorlage ?? '']
+    if (!v) throw new Error(t('fehler.webVorlage', { vorlage: o.vorlage ?? '—', liste: Object.keys(WEB_VORLAGEN).join(', ') }))
+    const sid = id(10)
+    const bisher = this.liste(o.projekt.id)
+    const nummer = Math.max(bisher.length, ...bisher.map((x) => x.nummer ?? 0)) + 1
+    const s: Sitzung = {
+      id: sid, projektId: o.projekt.id, art: 'web', cli: null, web: { vorlage: v.id, adresse: v.adresse },
+      nummer,
+      titel: o.titel?.trim() || (o.zweck?.trim() ? kurz(o.zweck, 40) : '') || `${v.name} ${nummer}`,
+      zweck: o.zweck, roadmap: o.roadmap, tmux: '',
+      erstellt: Date.now(), aktiv: Date.now(), zustand: 'ruhig',
+    }
+    this.briefingAblegen(s, o.briefing(s))
+    this.reg.get().sitzungen[sid] = s
+    const l = this.laufzeit(sid)
+    if (o.auftrag?.trim()) l.schlange.push({ text: o.auftrag.trim(), kennung: 'auftrag' })
+    this.speichern(s)
+    return s
+  }
+
+  private briefingAblegen(s: Sitzung, briefing: string): string {
+    const ordner = this.laufOrdner(s.id)
+    ensureDir(ordner)
+    const datei = path.join(ordner, 'briefing.md')
+    writeFileAtomic(datei, briefing)
+    return datei
+  }
+
+  /** Briefing einer Web-Session, wie der Connector es dem Agenten gibt. */
+  webBriefing(sid: string): string {
+    try { return fs.readFileSync(path.join(this.laufOrdner(sid), 'briefing.md'), 'utf-8') } catch { return '' }
+  }
+
+  /**
+   * Was für eine Web-Session in der Schlange liegt, holt der Connector ab: es geht mit seiner nächsten Antwort an den
+   * Agenten. Danach ist die Schlange leer; jede Kennung gilt als zugestellt.
+   */
+  abholen(sid: string): string[] {
+    const s = this.get(sid)
+    const l = this.lauf.get(sid)
+    if (!s || s.art !== 'web' || !l?.schlange.length) return []
+    const raus = l.schlange.splice(0)
+    this.emit('schlange', sid, 0)
+    for (const n of raus) if (n.kennung && n.kennung !== 'auftrag') this.emit('zugestellt', sid, n.kennung)
+    return raus.map((n) => n.text)
   }
 
   /**
@@ -370,6 +435,14 @@ export class Sitzungen extends EventEmitter {
     const s = this.get(sid)
     if (!s) throw new Error(t('fehler.sitzungUnbekannt'))
     if (s.zustand !== 'beendet') return s
+    if (s.art === 'web') {
+      this.briefingAblegen(s, briefing(s))
+      s.zustand = 'ruhig'
+      s.aktiv = Date.now()
+      this.laufzeit(s.id)
+      this.speichern(s)
+      return s
+    }
     // Läuft sie in tmux doch noch, wird sie angebunden: ein zweiter Start ließe zwei Prozesse im selben Gespräch schreiben.
     if (await lebt(s.tmux)) {
       this.wiederDa(s)
@@ -479,7 +552,8 @@ export class Sitzungen extends EventEmitter {
   async beenden(sid: string): Promise<void> {
     const s = this.get(sid)
     if (!s) return
-    await killSession(s.tmux)
+    if (s.art !== 'web') await killSession(s.tmux)
+    else this.lauf.get(sid)?.schlange.splice(0)
     s.zustand = 'beendet'
     s.achtung = undefined
     s.freigabe = undefined
@@ -564,6 +638,7 @@ export class Sitzungen extends EventEmitter {
     const s = this.get(sid)
     const l = this.lauf.get(sid)
     if (!s || !l || s.zustand === 'beendet') return
+    if (s.art === 'web' && was === 'arbeitet') { l.webZuletzt = Date.now(); s.aktiv = Date.now() }
     const vorher = s.achtung
     const freigabe = s.freigabe
     const bekannt = l.hookBekannt
@@ -662,6 +737,8 @@ export class Sitzungen extends EventEmitter {
     for (const [sid, l] of this.lauf) {
       const s = this.get(sid)
       if (!s || s.zustand === 'beendet') continue
+      // Eine Web-App meldet kein Ende ihres Zugs: nach einer Weile ohne Aufruf des Connectors gilt sie als fertig.
+      if (s.art === 'web' && l.hookArbeitet && Date.now() - (l.webZuletzt ?? 0) > WEB_RUHE_MS) this.ereignis(sid, 'ruhig')
       const vorher = s.achtung
       this.neuBewerten(s, l)
       if (s.achtung !== vorher) this.speichern(s)

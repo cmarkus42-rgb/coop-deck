@@ -36,6 +36,7 @@ coop — Verbindung einer Session zum Coop Deck
   coop uebergabe "<Stand>" [--offen "…"]… [--naechster "…"] [--an <projekt>]   --an: an ein anderes Projekt (Name, Kennung, Pfad); entsteht dort
   coop kern start | stop | status              der Kern des Decks, der auch ohne Fenster läuft
   coop kern dienst ein | aus                   Kern beim Anmelden starten (LaunchAgent, systemd)
+  coop aktualisierung stand | sehen | holen | tauschen   neue Fassung von der Quelle holen, bauen, tauschen (Einstellungen → Aktualisierung)
   coop einstellung liste [--json] | zeige <schlüssel>      Einstellungen des Decks
   coop einstellung setze <schlüssel> <wert> [<schlüssel> <wert> …] [--warten]   heikle erst nach Bestätigung im Deck
   coop einstellung probe helfer                Antwortet das Hilfsmodell?
@@ -55,10 +56,10 @@ In einer Session des Decks wirkt `coop` immer in ihrem Projekt, gleich in welche
 
 | Befehl | Was geschieht bei dir |
 |---|---|
-| `coop zeigen` | Rechts öffnet sich ein Reiter und springt an die genannte Stelle. Mit einer Datei des Projekts öffnet sich der Dateibrowser, `--ref 12` springt an die Zeile. |
+| `coop zeigen` | Rechts öffnet sich ein Reiter und springt an die genannte Stelle. Mit einer Datei des Projekts öffnet sich der Dateibrowser, `--ref 12` springt an die Zeile. Hast du gerade ein anderes Projekt offen, wechselt das Deck nicht von selbst: unten erscheint ein Hinweis mit **Ansehen**, und erst der Klick öffnet das Projekt, mit der Session vorn, die gezeigt hat. |
 | `coop hinweis` | Ein Band erscheint über der Ansicht, der Hinweis steht im Eingang. |
 | `coop frage` | Eine Frage mit Optionen steht im Eingang. Mit `--warten` wartet die Session auf deine Antwort. |
-| `coop bild` | Die Session sieht eine Ansicht als Bild, bevor sie sie dir zeigt. Artefakte und Dateien des Projekts rendert das Deck wie bei dir. Eine Adresse, die die Session selbst nennt (etwa ein Dienst auf `127.0.0.1`), lädt ohne Cookies und ohne Anmeldung, auch ohne die aus deinen Reitern; eine Adresse, die auf das Deck selbst zeigt, lehnt das Deck ab und nennt Artefakt oder Datei als Weg. |
+| `coop bild` | Die Session sieht eine Ansicht als Bild, bevor sie sie dir zeigt. Artefakte und Dateien des Projekts rendert das Deck wie bei dir. Eine Adresse, die die Session selbst nennt (etwa ein Dienst auf `127.0.0.1`), lädt ohne Cookies und ohne Anmeldung, auch ohne die aus deinen Reitern; eine Adresse, die auf das Deck selbst zeigt, lehnt das Deck ab und nennt Artefakt oder Datei als Weg. Adressen anderer Rechner und aus dem Netz lädt `coop bild` nicht und sagt das. |
 | `coop melden` | Eine Meldung über Telegram oder als Mitteilung am Rechner. |
 | `coop anfordern` | Eine Anfrage nach Fotos oder Ton auf dem Handy. |
 | `coop roadmap` | Die Roadmap wird gelesen und fortgeschrieben. |
@@ -103,13 +104,19 @@ Eine Session kann mit ihrer Shell Dateien schreiben wie du auch, also auch die E
 
 ## Der Kern
 
-Der Kern läuft auch ohne Fenster (siehe [Erste Schritte](01-start.md)). `coop kern status` sagt, ob er läuft, mit Name und Kennung des Rechners, Port, Fassung, Signatur der App und ob ein Fenster verbunden ist. `coop kern start` startet ihn, `coop kern stop` hält ihn an; Sessions laufen dabei in tmux weiter, Dienste ebenso, und der nächste Kern übernimmt sie.
+Der Kern läuft auch ohne Fenster (siehe [Erste Schritte](01-start.md)). `coop kern status` sagt, ob er läuft, mit Name und Kennung des Rechners, Port, Fassung, dem Commit, aus dem die App gebaut ist, Signatur der App und ob ein Fenster verbunden ist. `coop kern start` startet ihn, `coop kern stop` hält ihn an; Sessions laufen dabei in tmux weiter, Dienste ebenso, und der nächste Kern übernimmt sie.
 
 `coop kern dienst ein` richtet den Kern als Dienst beim Anmelden ein: unter macOS als LaunchAgent (`~/Library/LaunchAgents/dev.coopdeck.kern.plist`), unter Linux als systemd-Unit des Benutzers (`~/.config/systemd/user/coop-deck-kern.service`). Er startet dann beim Anmelden und nach einem Absturz wieder, nicht nach `coop kern stop`. Den Suchpfad trägt der Befehl beim Einrichten ein, damit der Kern die CLIs findet; richte ihn aus einem Terminal ein, in dem sie gefunden werden. Liegen die CLIs später woanders, richte ihn neu ein. `coop kern dienst aus` entfernt ihn, `--trocken` zeigt nur, was geschähe. Als Dienst wartet ein Kern, solange schon ein anderer läuft, und übernimmt, wenn dieser endet.
+
+`coop aktualisierung stand | sehen | holen | tauschen` bringt diesen Rechner auf den Stand seiner Quelle (siehe [Mehrere Rechner](12-mehrere-rechner.md), Abschnitt „Aktualisieren“).
 
 `coop rechner liste | neu <ssh-ziel> | aendern <name> | test <name> | verbinden <name> [--kern-neu] | trennen <name> | entfernen <name> | projekt <name> <pfad>` bindet andere Rechner über SSH an (siehe [Mehrere Rechner](12-mehrere-rechner.md)). Der Befehl spricht den Kern mit dem Schlüssel des Fensters an, nicht mit dem Token der Sessions. In einer Session von Claude Code mit eingeschalteter Sandbox geht er deshalb nicht (siehe [Daten und Sicherheit](11-daten-und-sicherheit.md)); du rufst ihn in deinem eigenen Terminal auf.
 
 Unter Linux ohne Fenster läuft der Kern mit einem gewöhnlichen Node (ab 20), ohne Electron, aus dem Quelltext: `npm ci && npm run build`, dann `node dist/kern/coop-deck-kern.js`, oder `node dist/cli/coop.js kern dienst ein`. tmux braucht er in jedem Fall.
+
+## Für den Connector einer Web-Session
+
+Drei Befehle sind für Programme gedacht, nicht für dich, und antworten mit JSON (siehe [Sessions](02-sessions.md), Abschnitt „Web-Sessions“). `coop _web liste` nennt die offenen Web-Sessions mit Projekt und Pfad, nur in Projekten, deren Heimat dieser Rechner ist. Mit `COOP_SITZUNG` einer Web-Session gibt `coop _web briefing` ihr Briefing; `coop _web abholen` meldet, dass sie arbeitet, und gibt einmal heraus, was das Deck ihr zustellen wollte. Alle anderen Befehle wirken mit `COOP_SITZUNG` auf ihr Projekt, wie bei einer CLI.
 
 ## Dieselben Wörter in beiden Sprachen
 

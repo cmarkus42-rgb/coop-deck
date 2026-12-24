@@ -15,12 +15,10 @@ Die Adresse enthält den Schlüssel. Wer sie kennt, kann liefern und Fragen bean
 
 Oben wechselst du zwischen **Eingang**, **Sessions** und **Artefakte**.
 
-- **Was auf dich wartet:** Fragen mit ihren Optionen zum Antippen, fertige und wartende Sessions, Hinweise zum Abhaken. Zu einer Frage kannst du einen eigenen Text schreiben oder diktieren: als Zusatz zur Option, die du antippst, oder mit **Nur Text senden** allein. Eine Frage ohne Optionen beantwortest du so mit **Antwort senden**. Fragen zu heiklen Einstellungen bestätigst du nur am Deck.
-- **Fotos und Ton:** Anfragen der Sessions. Du nimmst auf oder wählst aus der Mediathek, schreibst oder diktierst auf Wunsch eine Notiz und sendest. Ohne Anfrage kannst du von dir aus etwas an ein Projekt liefern.
+- **Was auf dich wartet:** Fragen mit ihren Optionen zum Antippen, fertige und wartende Sessions, Hinweise zum Abhaken. Zu einer Frage kannst du einen eigenen Text schreiben (diktieren kannst du mit der Tastatur des Geräts): als Zusatz zur Option, die du antippst, oder mit **Nur Text senden** allein. Eine Frage ohne Optionen beantwortest du so mit **Antwort senden**. Fragen zu heiklen Einstellungen bestätigst du nur am Deck.
+- **Fotos und Ton:** Anfragen der Sessions. Du nimmst auf oder wählst aus der Mediathek, schreibst auf Wunsch eine Notiz und sendest. Ohne Anfrage kannst du von dir aus etwas an ein Projekt liefern.
 - **Artefakte:** Roadmap, Projektblatt, Dokumente, Übergaben und Reviews deiner Projekte, nur zum Lesen. In der Roadmap sind erledigte und verworfene Punkte zunächst verborgen; ein Punkt klappt mit Tippen auf und zeigt Beschreibung, Abnahme und letzte Notiz. Freie Artefakte, Web-Seiten und andere Projektdateien erscheinen hier nicht, weil sie fremder Inhalt sind. Auf dem Tablet ist die Lesefläche breiter.
 - **Sessions:** die laufenden Sessions deiner Projekte. Tippst du eine an, siehst du ihren Bildschirm als Text, alle drei Sekunden erneuert. Das ist nur Mitlesen: von dieser Seite geht nichts in die Session. Bedenke, dass dabei alles, was im Terminal sichtbar ist, dieses Gerät erreicht, auch was ein Agent gerade aus einer Datei gelesen hat.
-
-**Diktieren** nimmt auf, bis du **Diktat beenden** tippst. Der Rechner wandelt den Ton in Text (dafür muss das Diktat eingerichtet sein, siehe [Diktat und Vorlesen](08-diktat-und-vorlesen.md)) und hängt ihn an das Feld. Du prüfst ihn dort, abgeschickt wird erst mit dem Knopf. Der Ton wird danach gelöscht.
 
 Vom Gerät wird nichts in eine Session getippt. Dein eigener Text zu einer Frage landet in einer Datei neben der Frage (`.coop/fragen/<kennung>.antwort.md`), eine Notiz zu einer Lieferung ebenso in einer Datei. Die Session bekommt nur die gewählte Option und den Pfad, nie den Text selbst. Was dort steht, liest sie als Mitteilung von dir, nicht als Befehl.
 

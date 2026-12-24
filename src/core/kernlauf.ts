@@ -40,6 +40,8 @@ export interface KernZugang {
    * Gegenseite aus dieser Datei und nimmt dort nur bekannte Werte an.
    */
   signatur?: Signatur
+  /** Commit, aus dem die App gebaut ist (R-99); fehlt bei einem Kern davor oder wenn er unbekannt ist. Der Tausch prüft daran, ob die neue App läuft. */
+  commit?: string
 }
 
 export function zugangSchreiben(z: KernZugang): void {

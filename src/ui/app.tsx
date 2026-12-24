@@ -12,13 +12,16 @@ import { MAC, befehl, kuerzel } from './plattform'
 import { angemeldet, aufrufPruefen, ruecksprung, type Verknuepfung } from '../core/konnektor'
 import { ausId, dichteAus, inhaltId, istKompakt, seitenThemen, themaId, themen, type Dichte, type Gestaltung, type Thema, type ThemaId } from '../core/thema'
 import { mitSchluessel } from '../core/seitenadresse'
-import { leisteOrdnen } from '../core/heimat-regeln'
+import { WEB_VORLAGEN, webPartition } from '../core/web-vorlagen'
+import { leisteOrdnen, werkzeugDort as werkzeugAnHeimat } from '../core/heimat-regeln'
 import { arbeitenZuordnen, zeilenSchluessel } from '../core/werkzeug-regeln'
 import { nachNeustart, type KernStand } from './adressen'
 import { ArtefaktKopf, FensterSicht, NUR_ARTEFAKTE, ereignisHier, useAusklinken, type AnArtefakte, type AnHaupt, type Abgleich, type FeldHier } from './ausklinken'
 import { ansichtMeldung, type AnsichtSchrift } from '../core/diktat-feld'
+import type { AktualisierungLage } from '../core/aktualisierung'
+import type { Bereich } from './einstellungen'
 
-interface Reiter { key: string; art: 'artefakt' | 'web' | 'datei'; id?: string; titel: string; adresse: string; partition: string }
+interface Reiter { key: string; art: 'artefakt' | 'web' | 'datei'; id?: string; titel: string; adresse: string; partition: string; /** Im Dateibrowser offene Datei, aus dem Titel der Seite (U-56). */ offen?: string }
 /**
  * Wohin Gesprochenes geht: in ein Textfeld des Decks, in ein Feld einer Ansicht (R-94; `fremd`: im Artefaktfenster)
  * oder in eine Session.
@@ -121,6 +124,35 @@ function Ansichten(p: { reiter: Reiter[]; aktiv: string | null; zieht: boolean }
   // Geht der Bereich in ein eigenes Fenster (R-81), gehen die Ansichten hier mit; zurückgeholt entstehen sie neu.
   useEffect(() => () => { for (const wv of ansichten.values()) wv.remove(); ansichten.clear(); ladeStatus.clear(); feldInAnsicht.clear() }, [])
   return <div ref={host} class={`ansichten${p.zieht ? ' zieht' : ''}`} />
+}
+
+/**
+ * Web-Sessions (R-100): die App steht links statt eines Terminals. Wie die Ansichten rechts leben sie außerhalb von
+ * Preact und bleiben stehen, solange die Session offen ist, auch beim Wechsel des Reiters oder des Projekts: sonst lüde
+ * die App neu, und ein laufender Chat wäre weg.
+ */
+const webAnsichten = new Map<string, any>()
+
+function WebSitzungen(p: { liste: Sitzung[]; aktiv: string | null; zieht: boolean }) {
+  const host = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = host.current!
+    for (const s of p.liste) {
+      if (webAnsichten.has(s.id) || !s.web) continue
+      const wv = document.createElement('webview') as any
+      wv.setAttribute('partition', webPartition(s.web.vorlage))
+      wv.setAttribute('src', s.web.adresse)
+      wv.setAttribute('allowpopups', '')
+      webAnsichten.set(s.id, wv)
+      el.append(wv)
+    }
+    for (const [sid, wv] of webAnsichten) {
+      if (!p.liste.some((s) => s.id === sid)) { wv.remove(); webAnsichten.delete(sid) }
+      else wv.classList.toggle('vorn', sid === p.aktiv)
+    }
+    if (p.aktiv) { try { webAnsichten.get(p.aktiv)?.focus() } catch { /* lädt noch */ } }
+  }, [p.liste, p.aktiv])
+  return <div ref={host} class={`web-sitzungen${p.zieht ? ' zieht' : ''}`} style={{ visibility: p.aktiv ? 'visible' : 'hidden' }} />
 }
 
 /** Dichte ans Fenster: `data-dichte="kompakt"` am Wurzelelement, sonst nichts. `auto` misst den Bildschirm des Fensters. */
@@ -367,6 +399,7 @@ function App() {
   const [raum, setRaum] = useState<Raum | null>(null)
   const [aktivS, setAktivS] = useState<string | null>(null)
   const [versteckt, setVersteckt] = useState<string[]>([])
+  const [webOffen, setWebOffen] = useState<Sitzung[]>([])
   const [reiter, setReiter] = useState<Reiter[]>([])
   const [aktivR, setAktivR] = useState<string | null>(null)
   const [adresse, setAdresse] = useState('')
@@ -386,6 +419,9 @@ function App() {
   const [fernClis, setFernClis] = useState<Record<string, Cli[]>>({})
   /** Hinweis zum Anklicken, wenn ein anderer Rechner etwas zeigen will, dessen Projekt hier nicht offen ist. */
   const [angebot, setAngebot] = useState<{ text: string; los: () => void } | null>(null)
+  /** Neue Fassung gebaut und bereit (R-99): Hinweis mit „Jetzt tauschen“, bis getauscht oder für diesen Stand „Später“ gesagt. */
+  const [aktBereit, setAktBereit] = useState<{ commit: string; version?: string } | null>(null)
+  const aktSpaeter = useRef('')
   const fernSeiten = useRef<FernSeiten[]>([])
   const [alleOffen, setAlleOffen] = useState(true)
   const [ausgeblendetOffen, setAusgeblendetOffen] = useState(false)
@@ -501,6 +537,20 @@ function App() {
     } catch (e) { melde((e as Error)?.message ?? String(e)) }
   }
   const melde = (text: string) => { setMeldungRuhig(false); setMeldung(text); clearTimeout(meldeUhr.current); meldeUhr.current = setTimeout(() => setMeldung((m) => (m === text ? null : m)), 6000) }
+  /** Lage der Aktualisierung (R-99): der Hinweis „Neue Fassung bereit“ steht, solange eine bereitliegt und kein Tausch läuft. */
+  const aktLage = (l: AktualisierungLage | null | undefined) => {
+    const b = l?.bereit
+    setAktBereit(b && l.arbeit !== 'tauscht' && b.commit !== aktSpaeter.current ? { commit: b.commit, version: b.version } : null)
+  }
+  // Wann das Fenster zuletzt bedient wurde (R-99): Die Automatik tauscht erst nach zehn Minuten Ruhe. Höchstens alle 30 s.
+  useEffect(() => {
+    let zuletzt = 0
+    const bedient = () => { const j = Date.now(); if (j - zuletzt < 30000) return; zuletzt = j; void ruf('bedient').catch(() => undefined) }
+    addEventListener('keydown', bedient, true)
+    addEventListener('pointerdown', bedient, true)
+    addEventListener('wheel', bedient, { capture: true, passive: true })
+    return () => { removeEventListener('keydown', bedient, true); removeEventListener('pointerdown', bedient, true); removeEventListener('wheel', bedient, true) }
+  }, [])
   const versuche = async <R,>(fn: () => Promise<R>): Promise<R | undefined> => {
     try { return await fn() } catch (e) { melde(fehlerText(e)); return undefined }
   }
@@ -840,6 +890,7 @@ function App() {
     // Hinweis der Hülle nach dem Abgleich der Fassung mit dem Kern (R-84): beim Öffnen und wenn sie ihn meldet.
     const kernHinweis = () => { if (!NUR_ARTEFAKTE) void fenster<string | null>('kernHinweis').then((h) => { if (h) meldeRuhig(h) }).catch(() => undefined) }
     kernHinweis()
+    if (!NUR_ARTEFAKTE) void ruf<AktualisierungLage>('aktualisierungLage').then(aktLage).catch(() => undefined)
     deck.bei((name, ...a) => {
       if (!ereignisHier(name)) return
       if (name === 'kern-hinweis') return kernHinweis()
@@ -870,6 +921,7 @@ function App() {
       }
       if (name === 'rechner') return setZ((zz) => { if (!zz) return zz; const n = { ...zz, kern: { ...zz.kern, rechner: a[0] } }; stand.current.z = n; return n })
       if (name === 'einstellungen') return void einstellungenNeu()
+      if (name === 'aktualisierung') return aktLage(a[0] as AktualisierungLage)
       // Heimat eines Projekts (R-63) geändert: Leiste und Eingang lesen neu; ein offenes Projekt, das hier nicht mehr
       // Heimat ist, schließt sich beim nächsten Öffnen von selbst (der Kern verweigert es).
       if (name === 'heimat') { void ruf<Projekt[]>('projekteSuchen').then((ps) => setZ((alt) => (alt ? { ...alt, projekte: ps } : alt))).catch(() => undefined); ladeEingang(); return }
@@ -944,6 +996,7 @@ function App() {
         else if (o.zeige === 'fehlerbericht') dispatchEvent(new KeyboardEvent('keydown', { key: 'b', metaKey: true, shiftKey: true }))
         else if (o.zeige === 'beenden') { const s = r?.sitzungen.find((x) => x.id === stand.current.aktivS) ?? r?.sitzungen[0]; if (s) setDialog({ art: 'beenden', sitzung: s }) }
         else if (o.zeige === 'heimat') { if (r) setDialog({ art: 'heimat', pid: r.rechner ? undefined : r.projekt.id, kennung: r.projekt.kennung, name: r.projekt.name, ...(r.projekt.art === 'werkzeug' ? { werkzeug: true } : {}) }) }
+        else if (o.zeige?.startsWith('einstellungen:')) setDialog({ art: 'einstellungen', bereich: o.zeige.slice(14) as Bereich })
         else if (o.zeige === 'dienst-start') { const d = r?.dienste[0]; if (d && r) setDialog({ art: 'dienst-start', dienst: d, projektId: r.projekt.id }) }
         else if (o.zeige && r) setDialog({ art: o.zeige } as DialogArt)
         return
@@ -951,21 +1004,24 @@ function App() {
       // Nur Adressen (die Hülle reicht geprüfte http(s)-Adressen), kein Freitext: sie gehen nicht durch den Auflöser für Pfade.
       if (name === 'neuer-reiter') return void (typeof a[0] === 'string' && /^https?:\/\//i.test(a[0]) && oeffneAdresse(a[0]))
       if (name === 'zeigen') {
-        const zg = a[0] as { projektId: string; artefakt?: string; url?: string; datei?: string; ref?: string; rechner?: string }
-        const folgen = () => void (async () => {
+        const zg = a[0] as { projektId: string; artefakt?: string; url?: string; datei?: string; ref?: string; rechner?: string; sitzung?: string; titel?: string }
+        const folgen = (wechsel = false) => void (async () => {
           if (!await waehleProjekt(zg.projektId)) return
           const rr = await ruf<Raum>('projektOeffnen', zg.projektId)
           if (stand.current.raum?.projekt.id !== zg.projektId) return
+          // Nach dem Wechsel des Projekts steht die Session vorn, die gezeigt hat, nicht die zuletzt gestartete.
+          if (wechsel && zg.sitzung && rr.sitzungen.some((x) => x.id === zg.sitzung && x.zustand !== 'beendet')) { setVersteckt((v) => v.filter((x) => x !== zg.sitzung)); setAktivS(zg.sitzung) }
           const art = zg.artefakt ? rr.artefakte.find((x) => x.id === zg.artefakt) : null
           if (art) oeffneArtefakt(art, zg.ref)
           else if (zg.url) oeffneAdresse(zg.url)
           else if (zg.datei) oeffneAdresse(await ruf<string>('dateiAdresse', zg.projektId, zg.datei), zg.datei.split('/').pop())
         })()
-        // Ein anderer Rechner wechselt hier nie von sich aus Projekt oder Reiter (R-62): ist sein Projekt nicht offen,
-        // steht ein Hinweis da, und erst ein Klick folgt.
-        if (zg.rechner && stand.current.raum?.projekt.id !== zg.projektId) {
-          const projekt = stand.current.fern.projekte.find((p) => p.id === zg.projektId)?.name ?? ''
-          setAngebot({ text: t('ui.fern.zeigenAngebot', { name: zg.rechner, projekt }), los: folgen })
+        // Keine Session wechselt hier von sich aus das Projekt, weder eine von hier noch eine eines anderen Rechners (R-62):
+        // ist ihr Projekt nicht offen, steht ein Hinweis da, und erst ein Klick folgt.
+        if (stand.current.raum?.projekt.id !== zg.projektId) {
+          const projekt = (zg.rechner ? stand.current.fern.projekte : stand.current.z?.projekte ?? []).find((p) => p.id === zg.projektId)?.name ?? ''
+          const text = zg.rechner ? t('ui.fern.zeigenAngebot', { name: zg.rechner, projekt }) : zg.titel ? t('ui.zeigenAngebot', { sitzung: zg.titel, projekt }) : t('ui.zeigenAngebotOhne', { projekt })
+          setAngebot({ text, los: () => folgen(true) })
           return
         }
         folgen()
@@ -1241,7 +1297,7 @@ function App() {
     if (name === 'coop-konnektor') return void konnektorAufruf(key, daten)
     if (name === 'adresse' && key === stand.current.aktivR) setAdresse(ohneToken(daten))
     if (name === 'adresse') setReiter((rs) => rs.map((r) => (r.key === key && r.art === 'web' ? { ...r, adresse: daten } : r)))
-    if (name === 'titel') setReiter((rs) => rs.map((r) => (r.key === key && r.art === 'web' && daten ? { ...r, titel: String(daten).slice(0, 40) } : r)))
+    if (name === 'titel') setReiter((rs) => rs.map((r) => (r.key === key && r.art === 'web' && daten ? { ...r, titel: String(daten).slice(0, 40) } : r.key === key && r.id === 'dateien' ? { ...r, offen: daten && daten !== t('typ.dateien.titel') ? String(daten).slice(0, 80) : undefined } : r)))
     if (name === 'bereit' && key === stand.current.aktivR && stand.current.werkzeug) ansichten.get(key)?.send('coop-werkzeug', stand.current.werkzeug)
   }
   const ohneToken = (u: string) => String(u).replace(/([?&])t=[a-f0-9]{16,}&?/, '$1').replace(/[?&]$/, '')
@@ -1309,14 +1365,30 @@ function App() {
 
   // --- Darstellung -------------------------------------------------------
 
+  // Offene Web-Sessions aller Projekte, die dieses Fenster gesehen hat: ihre Ansichten bleiben beim Projektwechsel stehen.
+  useEffect(() => {
+    if (!raum || raum.rechner) return
+    const pid = raum.projekt.id
+    setWebOffen((alt) => {
+      const neu = [...alt.filter((s) => s.projektId !== pid), ...raum.sitzungen.filter((s) => s.art === 'web' && s.zustand !== 'beendet')]
+      return neu.length === alt.length && neu.every((s, i) => s.id === alt[i].id) ? alt : neu
+    })
+  }, [raum])
+
+  // Endet die Session im Blick, geht er zur zuletzt laufenden; keine Zwischenseite.
+  useEffect(() => {
+    const ss = raum?.sitzungen ?? []
+    if (ss.find((s) => s.id === aktivS)?.zustand === 'beendet') setAktivS(ss.filter((s) => s.zustand !== 'beendet').at(-1)?.id ?? null)
+  }, [raum, aktivS])
   if (!z) return <div class="leer"><h2>{t('ui.startet')}</h2></div>
   /** Rechner des offenen Projekts, wenn es auf einem anderen liegt (R-62), und ob er gerade getrennt ist. */
   const fernName = raum?.rechner
   const fernLage = fernName ? fern.rechner.find((x) => x.name === fernName) : undefined
   const fernGetrennt = !!fernName && fernLage?.zustand !== 'verbunden'
   const aktiveSitzung = raum?.sitzungen.find((s) => s.id === aktivS) ?? null
-  const reiterS = (raum?.sitzungen ?? []).filter((s) => (s.zustand !== 'beendet' || s.id === aktivS) && !versteckt.includes(s.id))
-  const abgelegt = (raum?.sitzungen ?? []).filter((s) => s.zustand === 'beendet')
+  // Eine beendete Session verschwindet aus der Leiste, ohne Zwischenseite; fortgesetzt wird sie über „+“.
+  const reiterS = (raum?.sitzungen ?? []).filter((s) => s.zustand !== 'beendet' && !versteckt.includes(s.id))
+  const abgelegt = (raum?.sitzungen ?? []).filter((s) => s.zustand === 'beendet' && s.art !== 'terminal')
   const aktiverReiter = reiter.find((r) => r.key === aktivR) ?? null
   const achtungJe = (pid: string) => eingang.filter((p) => p.projektId === pid && p.art !== 'schlange').length
   // Projektleiste: immer in Sicht ist, was läuft, und was Favorit ist. Alles andere steht in einer Liste, die sich
@@ -1368,6 +1440,8 @@ function App() {
     if (p.heimat?.lage && p.heimat.lage !== 'hier') return []
     return verbunden.map((rechner) => ({ titel: t('ui.wechsel.gebenMenue', { name: rechner }), aktion: () => setDialog({ art: 'wechsel', richtung: 'geben', rechner, pid: p.id, kennung: p.kennung, name: p.name }) }))
   }
+  /** Das Werkzeug an seiner Entwicklungs-Heimat (R-101), wenn der Rechner verbunden ist; Regel in `heimat-regeln.ts`. */
+  const werkzeugDort = (p: Projekt | undefined): Projekt | undefined => werkzeugAnHeimat(p, fern.projekte, fern.rechner)
   const projektSetzen = (pid: string, patch: Partial<Pick<Projekt, 'favorit' | 'ausgeblendet'>>) => {
     void ruf('projektAendern', pid, patch)
     setZ((zz) => zz && { ...zz, projekte: zz.projekte.map((x) => (x.id === pid ? { ...x, ...patch } : x)) })
@@ -1426,7 +1500,8 @@ function App() {
     const heimatWeg = p.marke?.heimatGetrennt
     const nurDort = p.rechner ? t('ui.pm.nurDort', { name: p.rechner }) : ''
     // Liegt die Heimat anderswo, schreibt der Kern hier nichts in das Projekt: Name und Angaben gehen dann nur dort.
-    // Ein Werkzeug, dessen Entwicklungs-Heimat anderswo ist (R-74): hier nur benutzen, Name und Angaben ändert die Heimat.
+    // Ein Werkzeug, dessen Entwicklungs-Heimat anderswo ist (R-74): hier benutzen, auch mit Sessions (R-101); Name und
+    // Angaben ändert die Entwicklungs-Heimat.
     const nurNutzen = !p.rechner && p.art === 'werkzeug' && p.heimat?.lage === 'anderswo' ? t('ui.werkzeug.nurNutzenTitel', { name: p.heimat.heimatName ?? '' }) : ''
     const schreibSperre = nurDort || (heimatWeg !== undefined ? t('ui.heimat.heimatGetrenntTitel', { name: heimatWeg }) : '') || nurNutzen
     const gesperrt = (titel: string, hilfe: string): MenuePunkt => ({ titel, gesperrt: true, neben: p.rechner ?? heimatWeg ?? (nurNutzen ? p.heimat?.heimatName : undefined), hilfe })
@@ -1435,6 +1510,8 @@ function App() {
     const vorn = p.favorit || !!laeuft
     const punkte: MenuePunkt[] = [{ abschnitt: p.rechner ? `${p.name} · ${p.rechner}` : p.name }]
     punkte.push({ titel: t('ui.pm.oeffnen'), aktion: () => void projektWaehlen(p), gesperrt: offen, neben: offen ? t('ui.pm.offen') : undefined })
+    const dort = werkzeugDort(p)
+    if (dort) punkte.push({ titel: t('ui.werkzeug.dortOeffnen', { name: dort.rechner ?? '' }), hilfe: t('ui.werkzeug.dortOeffnenHilfe'), aktion: () => void waehleProjekt(dort.id) })
     punkte.push(schreibSperre ? gesperrt(t('ui.pm.umbenennen'), schreibSperre) : { titel: t('ui.pm.umbenennen'), aktion: () => { offenesProjektFeld.current = p.id; setBenenneP(p.id) } })
     punkte.push(schreibSperre ? gesperrt(t('ui.pm.einstellungen'), schreibSperre) : {
       titel: t('ui.pm.einstellungen'), neben: offen ? undefined : t('ui.pm.oeffnetEs'),
@@ -1476,7 +1553,9 @@ function App() {
     ...clisDa.map((c) => ({ titel: c.name, neben: c.id === raum!.projekt.cli ? t('ui.menue.vorgabe') : '', aktion: () => void starteSitzung({ projektId: raum!.projekt.id, cli: c.id }) })),
     { titel: t('ui.menue.mitTitel'), aktion: () => setDialog({ art: 'sitzung' }) },
     { titel: t('ui.terminalOhneCli'), aktion: () => void starteSitzung({ projektId: raum!.projekt.id, art: 'terminal' }) },
-    ...(abgelegt.length ? [{ trenner: true }, { abschnitt: t('ui.menue.abgelegt') }, ...abgelegt.slice(-12).reverse().map((s) => ({ titel: s.titel, neben: new Date(s.aktiv).toLocaleDateString(gebiet()), aktion: () => { setVersteckt((v) => v.filter((x) => x !== s.id)); setAktivS(s.id) } }))] : []),
+    // Web-Apps (R-100) nur für Projekte auf diesem Rechner: die Ansicht steht in diesem Fenster, der Connector hier.
+    ...(raum!.rechner ? [] : Object.values(WEB_VORLAGEN).map((v) => ({ titel: t('ui.sitzung.web', { name: v.name }), neben: t('ui.sitzung.webNeben'), aktion: () => void starteSitzung({ projektId: raum!.projekt.id, art: 'web', vorlage: v.id }) }))),
+    ...(abgelegt.length ? [{ trenner: true }, { abschnitt: t('ui.menue.abgelegt') }, ...abgelegt.slice(-12).reverse().map((s) => ({ titel: s.titel, neben: new Date(s.aktiv).toLocaleDateString(gebiet()), aktion: () => { setVersteckt((v) => v.filter((x) => x !== s.id)); void versuche(() => ruf<Sitzung>('sitzungFortsetzen', s.id)).then((n) => n && setAktivS(n.id)) } }))] : []),
   ])
   /** Menü an einer Stelle (Zeiger); unten im Fenster öffnet es sich nach oben, damit es nicht hinausragt. */
   const menueAn = (x: number, y: number, punkte: MenuePunkt[]) => {
@@ -1971,34 +2050,25 @@ function App() {
                 </div>
               )}
               <div class="inhalt">
-                {aktiveSitzung && aktiveSitzung.zustand !== 'beendet' && <TerminalFlaeche key={aktiveSitzung.id} sid={aktiveSitzung.id} projektId={raum.projekt.id} fern={raum.rechner} eingefroren={fernGetrennt} sichtbar={sicht !== 'rechts'} melde={meldeRuhig} />}
-                {aktiveSitzung && aktiveSitzung.zustand === 'beendet' && (
-                  <div class="leer">
-                    <h2>{t('ui.sitzung.istBeendet', { titel: aktiveSitzung.titel })}</h2>
-                    {aktiveSitzung.ergebnis && <p style={{ color: 'var(--text)' }}>{aktiveSitzung.ergebnis}</p>}
-                    <p>{aktiveSitzung.art === 'terminal' ? t('ui.sitzung.terminalNichtFortsetzen') : clisJetzt.find((c) => c.id === aktiveSitzung.cli)?.fortsetzenGenau ? t('ui.sitzung.fortsetzenGenau') : t('ui.sitzung.fortsetzenLetzte')}</p>
-                    <div class="reihe">
-                      {aktiveSitzung.art === 'cli' && <button class="knopf haupt" onClick={() => void versuche(() => ruf('sitzungFortsetzen', aktiveSitzung.id))}>{t('ui.sitzung.fortsetzen')}</button>}
-                      <button class="knopf" onClick={async () => { await ruf('sitzungEntfernen', aktiveSitzung.id); T.vergessen(aktiveSitzung.id); setAktivS(laufende.at(-1)?.id ?? null); void auffrischen() }}>{t('ui.sitzung.loeschen')}</button>
+                <WebSitzungen liste={webOffen} aktiv={aktiveSitzung?.art === 'web' && aktiveSitzung.zustand !== 'beendet' ? aktiveSitzung.id : null} zieht={zieht || !!menue || !!dialog || eingangOffen} />
+                {aktiveSitzung && aktiveSitzung.zustand !== 'beendet' && aktiveSitzung.art !== 'web' && <TerminalFlaeche key={aktiveSitzung.id} sid={aktiveSitzung.id} projektId={raum.projekt.id} fern={raum.rechner} eingefroren={fernGetrennt} sichtbar={sicht !== 'rechts'} melde={meldeRuhig} />}
+                {(!aktiveSitzung || aktiveSitzung.zustand === 'beendet') && (() => {
+                  // Ein Werkzeug zum Benutzen (R-101): dieselben Knöpfe, ein Satz zur Entwicklungs-Heimat und der Weg dorthin.
+                  const hier = raum.nurNutzen ? z.projekte.find((x) => x.id === raum.projekt.id) : undefined
+                  const dort = werkzeugDort(hier)
+                  return (
+                    <div class="leer">
+                      <h2>{t(raum.nurNutzen ? 'ui.werkzeug.nurNutzen' : 'ui.sitzung.keine')}</h2>
+                      <p>{raum.nurNutzen ? t('ui.werkzeug.nurNutzenText', { name: hier?.heimat?.heimatName ?? '' }) : t('ui.sitzung.keineText')}</p>
+                      <div class="reihe">
+                        {clisDa.map((c) => <button class={`knopf${c.id === raum.projekt.cli ? ' haupt' : ''}`} onClick={() => void starteSitzung({ projektId: raum.projekt.id, cli: c.id })}>{t('ui.sitzung.starten', { name: c.name })}</button>)}
+                        {!raum.rechner && Object.values(WEB_VORLAGEN).map((v) => <button class="knopf" title={t('ui.sitzung.webStartenHilfe', { name: v.name })} onClick={() => void starteSitzung({ projektId: raum.projekt.id, art: 'web', vorlage: v.id })}>{t('ui.sitzung.starten', { name: v.name })}</button>)}
+                        {!clisDa.length && <p>{t('ui.sitzung.keineCli')}</p>}
+                        {dort && <button class="knopf" title={t('ui.werkzeug.dortOeffnenHilfe')} onClick={() => void waehleProjekt(dort.id)}>{t('ui.werkzeug.dortOeffnen', { name: dort.rechner ?? '' })}</button>}
+                      </div>
                     </div>
-                  </div>
-                )}
-                {!aktiveSitzung && raum.nurNutzen && (
-                  <div class="leer">
-                    <h2>{t('ui.werkzeug.nurNutzen')}</h2>
-                    <p>{t('ui.werkzeug.nurNutzenText')}</p>
-                  </div>
-                )}
-                {!aktiveSitzung && !raum.nurNutzen && (
-                  <div class="leer">
-                    <h2>{t('ui.sitzung.keine')}</h2>
-                    <p>{t('ui.sitzung.keineText')}</p>
-                    <div class="reihe">
-                      {clisDa.map((c) => <button class={`knopf${c.id === raum.projekt.cli ? ' haupt' : ''}`} onClick={() => void starteSitzung({ projektId: raum.projekt.id, cli: c.id })}>{t('ui.sitzung.starten', { name: c.name })}</button>)}
-                      {!clisDa.length && <p>{t('ui.sitzung.keineCli')}</p>}
-                    </div>
-                  </div>
-                )}
+                  )
+                })()}
               </div>
             </section>}
 
@@ -2008,7 +2078,7 @@ function App() {
               <Leiste aktiv={aktivR} menue={menueBei} listeTitel={t('ui.leiste.alleReiter')}
                 liste={() => reiter.map((r) => ({ titel: `${r.key === aktivR ? '▸ ' : ''}${r.titel}`, neben: t(`ui.leiste.art.${r.art}` as Schluessel), aktion: () => setAktivR(r.key) }))}
                 plus={<>
-                  {(() => { const db = raum.artefakte.find((a) => a.typ === 'dateien'); return db ? <button class={`knopf dateien icon${aktivR === artKey(raum.projekt.id, db.id) ? ' an' : ''}`} title={t('ui.reiter.dateienTitel')} aria-label={t('ui.reiter.dateienTitel')} onClick={() => oeffneArtefakt(db)}><I n="folder" /></button> : null })()}
+                  {(() => { const db = raum.artefakte.find((a) => a.typ === 'dateien'); const offen = db && reiter.find((r) => r.key === artKey(raum.projekt.id, db.id))?.offen; const titel = offen ? t('ui.reiter.dateienOffen', { name: offen }) : t('ui.reiter.dateienTitel'); return db ? <button class={`knopf dateien icon${aktivR === artKey(raum.projekt.id, db.id) ? ' an' : ''}`} title={titel} aria-label={titel} onClick={() => oeffneArtefakt(db)}><I n="folder" /></button> : null })()}
                   <button class="knopf plus icon" title={t('ui.reiter.plusTitel')} aria-label={t('ui.reiter.plusTitel')} onClick={artefaktMenue}><I n="plus" /></button>
                   {NUR_ARTEFAKTE ? null : <button class="knopf loesen icon" title={t('ui.ausklinken.loesenTitel')} aria-label={t('ui.ausklinken.loesenTitel')} onClick={() => void aus.loesen({ pid: raum.projekt.id, reiter, aktivNr: reiter.findIndex((r) => r.key === aktivR) }, async () => { const l = layoutJetzt(); if (l) await ruf('layoutSpeichern', raum.projekt.id, l) })}><I n="external" /></button>}
                 </>}>
@@ -2263,6 +2333,14 @@ function App() {
       {palette && z && <Palette fest={paletteFest()} hier={raum?.projekt.id} waehle={(tr) => void waehleTreffer(tr)} zu={() => setPalette(false)} />}
 
       {meldung && <div class={`meldung${meldungRuhig ? ' ruhig' : ''}`} onClick={() => setMeldung(null)}>{meldung}</div>}
+      {/* In den Einstellungen steht dasselbe mit Knopf; der Hinweis verdeckte dort den Fuß des Dialogs. */}
+      {aktBereit && !angebot && !NUR_ARTEFAKTE && dialog?.art !== 'einstellungen' && (
+        <div class="meldung angebot" role="status">
+          <span><b>{t('ui.akt.bereit')}</b> · {t('ui.akt.bereitHinweis', { commit: aktBereit.commit.slice(0, 12), version: aktBereit.version ? ` (${aktBereit.version})` : '' })}</span>
+          <button class="knopf haupt" onClick={() => { setAktBereit(null); void ruf<string>('aktualisierungTauschen').then((r) => meldeRuhig(r)).catch((e) => melde((e as Error).message)) }}>{t('ui.akt.tauschen')}</button>
+          <button class="knopf flach" onClick={() => { aktSpaeter.current = aktBereit.commit; setAktBereit(null) }}>{t('ui.akt.spaeter')}</button>
+        </div>
+      )}
       {angebot && (
         <div class="meldung angebot" role="status">
           <span>{angebot.text}</span>

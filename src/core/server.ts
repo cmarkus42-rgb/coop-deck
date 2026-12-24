@@ -208,8 +208,9 @@ async function handle(deck: Deck, sse: Map<string, Set<http.ServerResponse>>, re
       return datei(res, ziel, cspFremd(deck))
     }
     const [, kennung, , pid, art, ...rest] = teile
-    // Ein Projekt, dessen Heimat anderswo ist (R-63), liefert dieser Kern nicht aus: keine lesende Kopie.
-    const p = pid ? deck.projektFrei(pid) : null
+    // Ein Projekt, dessen Heimat anderswo ist (R-63), liefert dieser Kern nicht aus: keine lesende Kopie. Ein Werkzeug
+    // zum Benutzen (R-101) schon: hier geht nur GET, und dabei schreibt nichts.
+    const p = pid ? deck.projektZumAnsehen(pid) : null
     if (!p || teile[2] !== 'p' || !sicherGleich(String(kennung), leseKennung(deck, p.id))) return senden(res, 403, t('server.keinZugriff'))
     if (art === 'f') return datei(res, innerhalb(p.pfad, rest.join('/')), cspFremd(deck))
     if (art === 'a') {
@@ -260,11 +261,19 @@ async function handle(deck: Deck, sse: Map<string, Set<http.ServerResponse>>, re
   if (weg[0] !== 'p' || !weg[1]) return senden(res, 404, t('server.nichtGefunden'))
   const roh = deck.projekte.get(weg[1])
   if (!roh) return senden(res, 404, t('fehler.projektUnbekannt'))
-  // Heimat anderswo (R-63): weder Seiten noch Daten noch Schreiben, auch nicht über die Schnittstelle der Seiten.
-  const sperre = deck.heimatSperre(roh)
-  if (sperre) return api ? json(res, 409, { fehler: [sperre] }) : senden(res, 409, sperre)
-  const p = roh
   const [, , art, ...rest] = weg
+  // Heimat anderswo (R-63): weder Seiten noch Daten noch Schreiben, auch nicht über die Schnittstelle der Seiten.
+  // Ein Werkzeug zum Benutzen (R-101): Seiten, Daten, Dateien und Ereignisse zum Lesen; der Dateibrowser ganz (er
+  // schreibt nie unter .coop/); eine Session aus einer Seite starten oder ihr eine Übergabe geben. Alles andere, was
+  // Daten, Marken oder Antworten festhielte, nennt die Entwicklungs-Heimat.
+  const sperre = deck.heimatSperre(roh)
+  if (sperre) {
+    const lesend = methode === 'GET' || methode === 'HEAD'
+    const frei = deck.nurNutzen(roh) && (!api || lesend || art === 'dateien' || art === 'aktion')
+    if (!frei) return api ? json(res, 409, { fehler: [sperre] }) : senden(res, 409, sperre)
+  }
+  const p = roh
+  const nurLesen = !!sperre
 
   if (!api) {
     if (art === 'a') {
@@ -315,6 +324,7 @@ async function handle(deck: Deck, sse: Map<string, Set<http.ServerResponse>>, re
     // Seiten nennen nur, was geschehen soll, und Kennungen. Den Text für die Session
     // setzt der Kern selbst zusammen: nichts, was eine Seite schickt, wird wörtlich getippt.
     const b = JSON.parse(await koerper(req)) as { art?: string; artefakt?: string; punkt?: string; sitzung?: string }
+    if (nurLesen && b.art !== 'sitzung-starten' && b.art !== 'sitzung-geben') return json(res, 409, { fehler: [sperre!] })
     const aktion = deck.aktionAusSeite(p, { art: String(b.art ?? ''), artefakt: String(b.artefakt ?? ''), punkt: b.punkt === undefined ? undefined : String(b.punkt), sitzung: b.sitzung === undefined ? undefined : String(b.sitzung) })
     if (!aktion) return json(res, 400, { fehler: [t('server.aktionFehlt')] })
     deck.emit('aktion', p.id, aktion)

@@ -11,7 +11,7 @@ import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import fs from 'node:fs'
-import { ausgabeOrdner, bautMac, builderArgumente, identitaetFinden, meldungFehlt, meldungUnsigniert, signatur, signaturPruefen } from './app-einstellung.mjs'
+import { ausgabeOrdner, bautMac, builderArgumente, identitaetFinden, meldungFehlt, meldungGesperrt, meldungUnsigniert, schluesselbundBereit, signatur, signaturPruefen } from './app-einstellung.mjs'
 
 const wurzel = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const argumente = process.argv.slice(2)
@@ -31,6 +31,13 @@ if (sig && bautMac(argumente)) {
   // Der Fingerabdruck ist eindeutig, auch wenn zwei Zertifikate denselben Namen tragen.
   identitaet = gefunden.hash
   console.error(`Code-Signatur: „${gefunden.name}“ (${gefunden.hash}, aus ${sig.quelle})`)
+  // Der Schlüsselbund muss offen sein, sonst scheitert das Signieren erst am Ende des Baus und ohne klaren Grund.
+  const bund = schluesselbundBereit(gefunden.hash, (a) => spawnSync('/usr/bin/security', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
+  if (bund.art === 'gesperrt') {
+    console.error(meldungGesperrt(gefunden.name, bund.pfad))
+    process.exit(2)
+  }
+  if (bund.art === 'entsperrt') console.error(`Schlüsselbund entsperrt: ${bund.pfad}`)
 }
 
 const cli = path.join(wurzel, 'node_modules', 'electron-builder', 'cli.js')

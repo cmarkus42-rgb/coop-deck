@@ -14,7 +14,6 @@ import * as th from './thema'
 import { HOME, ensureDir, readJson, writeJson, writeFileAtomic, stempel, innerhalb } from './basis'
 import type { Deck } from './deck'
 import type { Mobil } from './mobil'
-import { coopDir } from './projekte'
 import * as pk from './protokoll'
 import * as sp from './sprache'
 import { Silero, Zuhoerer, type HoerMeldung } from './zuhoeren'
@@ -234,19 +233,20 @@ export function kernMethoden(k: OberflaecheKontext): { methoden: Methoden; fernE
     },
     projektOeffnen: async (pid: string) => {
       const p = deck.oeffnen(pid)
-      // Ein Werkzeug, dessen Entwicklungs-Heimat anderswo ist (R-74): hier nur benutzen. Was in seinem .coop/ steht
-      // (Artefakte, Hinweise, Rückmeldungen), gehört der Entwicklung und bleibt dort; Sessions starten hier nicht.
+      // Ein Werkzeug, dessen Entwicklungs-Heimat anderswo ist (R-74, R-101): hier benutzen. Seine Artefakte stehen da,
+      // aus der Kopie hier und nur zum Lesen (der Server liefert sie per GET, jeder schreibende Weg ist gesperrt).
+      // Hinweise kommen aus der Ablage im Zustand des Decks; Rückmeldungen gehören der Entwicklung und bleiben dort.
       const nurNutzen = !!deck.heimatSperre(p)
       return {
         projekt: deck.projekte.get(pid) ?? p,
-        artefakte: nurNutzen ? [] : (() => {
-          // Was an einem Artefakt aufzuräumen ist (R-88): die Artefaktliste zeigt es neben dem Typ.
-          const vermerk = deck.hygieneVermerke(p)
+        artefakte: (() => {
+          // Was an einem Artefakt aufzuräumen ist (R-88): die Artefaktliste zeigt es neben dem Typ. Aufräumen ändert.
+          const vermerk = nurNutzen ? {} : deck.hygieneVermerke(p)
           return deck.projekte.artefakteMitEingebauten(p).map((a) => ({ ...a, adresse: deck.artefaktUrl(p, a), ...(vermerk[a.id] ? { faellig: vermerk[a.id] } : {}) }))
         })(),
         sitzungen: deck.sitzungen.liste(pid).map((s) => ({ ...s, schlange: deck.sitzungen.schlangenlaenge(s.id) })),
         dienste: await deck.dienste(pid),
-        hinweise: p.hatCoop && !nurNutzen ? pk.hinweise(p.pfad).filter((h) => !h.gesehen) : [],
+        hinweise: p.hatCoop ? pk.hinweise(deck.ablage(p)).filter((h) => !h.gesehen) : [],
         rueckmeldungen: p.hatCoop && !nurNutzen ? pk.rueckmeldungen(p.pfad).slice(-30) : [],
         layout: lesen().layout[pid] ?? null,
         ...(nurNutzen ? { nurNutzen: true } : {}),
@@ -301,7 +301,7 @@ export function kernMethoden(k: OberflaecheKontext): { methoden: Methoden; fernE
     auftragSenden: (sid: string, text: string) => deck.sitzungen.zustellen(sid, text),
     suche: (frage: string, hier?: string) => deck.suche(frage, hier),
     briefingVorschau: (pid: string, s: { titel: string; zweck?: string; roadmap?: { artefakt: string; punkt: string } }) =>
-      deck.briefing(deck.projekt(pid), { id: 'vorschau', titel: s.titel || t('sitzung.neu'), zweck: s.zweck, roadmap: s.roadmap }),
+      deck.briefing(deck.projektZumArbeiten(pid), { id: 'vorschau', titel: s.titel || t('sitzung.neu'), zweck: s.zweck, roadmap: s.roadmap }),
 
     artefaktNeu: (pid: string, o: Parameters<Deck['neuesArtefakt']>[1]) => {
       const p = deck.projekt(pid)
@@ -311,12 +311,12 @@ export function kernMethoden(k: OberflaecheKontext): { methoden: Methoden; fernE
     designsysteme: () => deck.designsysteme().map((s) => ({ id: s.id, name: s.name, version: s.version, pfad: s.pfad })),
     designOrdner: () => deck.designOrdner(),
     designOrdnerSetzen: (o: string[]) => { const ordner = deck.designOrdnerSetzen(Array.isArray(o) ? o.map(String) : []); return { ordner, systeme: deck.designsysteme().length } },
-    dateiAdresse: (pid: string, rel: string) => deck.dateiUrl(deck.projekt(pid), rel),
+    dateiAdresse: (pid: string, rel: string) => deck.dateiUrl(deck.projektZumArbeiten(pid), rel),
     /** Wo der Inhalt eines Projekts abgeschottet liegt (`/u/<Lesekennung>/p/<Projekt>`): die Lesekennung folgt aus dem Token und ist nach einem Neustart eine andere. */
-    lesebasis: (pid: string) => deck.fremdUrl(deck.projekt(String(pid)), '').replace(/\/$/, ''),
+    lesebasis: (pid: string) => deck.fremdUrl(deck.projektZumArbeiten(String(pid)), '').replace(/\/$/, ''),
     /** Wohin ein Pfad aus Terminal oder Adresszeile führt: Markdown und HTML als Seite, alles andere in den Dateibrowser (R-47). `datei.ts:12` meint die Zeile. */
     pfadZiel: (pid: string, pfad: string): { adresse?: string; ref?: string } | null => {
-      const p = deck.projekt(pid)
+      const p = deck.projektZumArbeiten(pid)
       const finde = (x: string) => { const abs = innerhalb(p.pfad, path.isAbsolute(x) ? path.relative(p.pfad, x) : x); return abs && fs.existsSync(abs) ? abs : null }
       let zeile = ''
       let abs = finde(pfad)
@@ -328,7 +328,7 @@ export function kernMethoden(k: OberflaecheKontext): { methoden: Methoden; fernE
       return { ref: rel ? `datei:${rel}${zeile ? `:${zeile}` : ''}` : '' }
     },
     pfadZuAdresse: (pid: string, pfad: string) => {
-      const p = deck.projekt(pid)
+      const p = deck.projektZumArbeiten(pid)
       const abs = innerhalb(p.pfad, path.isAbsolute(pfad) ? path.relative(p.pfad, pfad) : pfad)
       return abs && fs.existsSync(abs) && fs.statSync(abs).isFile() ? deck.dateiUrl(p, path.relative(p.pfad, abs)) : null
     },
@@ -349,7 +349,7 @@ export function kernMethoden(k: OberflaecheKontext): { methoden: Methoden; fernE
     frageAbraeumen: (pid: string, fid: string) => deck.frageAbraeumen(pid, fid),
     /** Frage zur Heimat (R-63) beantworten. Nur hier, im Fenster dieses Decks; andere Rechner erreichen die Methode nicht. */
     heimatAntworten: (fid: string, ja: boolean) => deck.heimatAntworten(String(fid), ja === true, 'deck'),
-    hinweisGesehen: (pid: string, hid: string) => { pk.hinweisGesehen(deck.projekt(pid).pfad, hid); melden('eingang') },
+    hinweisGesehen: (pid: string, hid: string) => { pk.hinweisGesehen(deck.ablage(deck.projektZumArbeiten(pid)), hid); melden('eingang') },
     anfrageGesehen: (pid: string, aid: string) => deck.anfrageGesehen(pid, aid),
     anfrageZurueckziehen: (pid: string, aid: string) => deck.anfrageZurueckziehen(pid, aid),
     zeigeDatei: (pid: string, rel: string) => { deck.emit('zeigen', { projektId: pid, datei: String(rel) }) },
@@ -381,15 +381,16 @@ export function kernMethoden(k: OberflaecheKontext): { methoden: Methoden; fernE
     ablageBildSpeichern: (pid: string, typ: string, daten: Uint8Array) => {
       if (typeof typ !== 'string' || !typ.startsWith('image/') || !(daten instanceof Uint8Array)) return null
       const endung = typ === 'image/jpeg' ? 'jpg' : typ.split('/')[1].replace(/[^a-z0-9]/g, '') || 'png'
-      const ziel = path.join(coopDir(deck.projekt(pid)), 'ablage', `${stempel()}.${endung}`)
+      // Bei einem Werkzeug zum Benutzen (R-101) in der Ablage im Zustand des Decks, nicht in seinem .coop/.
+      const ziel = path.join(deck.ablage(deck.projektZumArbeiten(pid)), '.coop', 'ablage', `${stempel()}.${endung}`)
       writeFileAtomic(ziel, Buffer.from(daten))
       return ziel
     },
     /** Hineingezogene Datei: liegt sie schon im Projekt, genügt der Pfad; sonst Kopie in die Ablage (QL-03). */
     ablageDatei: (pid: string, quelle: string) => {
-      const p = deck.projekt(pid)
+      const p = deck.projektZumArbeiten(pid)
       if (path.resolve(quelle).startsWith(path.resolve(p.pfad) + path.sep)) return quelle
-      const ziel = path.join(coopDir(p), 'ablage', `${stempel()}-${path.basename(quelle)}`)
+      const ziel = path.join(deck.ablage(p), '.coop', 'ablage', `${stempel()}-${path.basename(quelle)}`)
       ensureDir(path.dirname(ziel))
       fs.copyFileSync(quelle, ziel)
       return ziel

@@ -4,7 +4,7 @@ A session is a CLI running in the project directory. It keeps running in tmux wh
 
 ## Starting
 
-- The **+** in the tab bar on the left opens the menu: one of the CLIs, **{{ui.menue.mitTitel}}** or **{{ui.terminalOhneCli}}**.
+- The **+** in the tab bar on the left opens the menu: one of the CLIs, **{{ui.menue.mitTitel}}**, **{{ui.terminalOhneCli}}** or a web app such as **Web: Mammouth** (see below).
 - **{{ui.menue.mitTitel}}** asks for a title, a purpose and a first task. The purpose appears in the briefing and on the tab. **{{ui.sd.briefing}}** shows beforehand what the session will read.
 - From a roadmap item or a finding, a session starts directly with that task (see [Artifacts](03-artefakte.md)).
 - In the footer you set which CLI new sessions in the project use and whether a session starts when the project opens.
@@ -30,13 +30,25 @@ What you send from the deck to a session (feedback, an answer) is typed when the
 
 ## Ending and resuming
 
-The **×** on the tab ends the session after a confirmation. It stays in the register: via the **+** you find it under “{{ui.menue.abgelegt}}” and resume it. With Claude Code it is exactly that session; the other CLIs pick up their last session in this directory. A terminal cannot be resumed.
+The **×** on the tab ends the session after a confirmation. Its tab then disappears at once, as it does when the session ends by itself; the view moves to the session that ran last. It stays in the register: via the **+** you find it under “{{ui.menue.abgelegt}}”, and one click resumes it. With Claude Code it is exactly that session; the other CLIs pick up their last session in this directory. A terminal cannot be resumed.
 
 If the deck only loses its connection to a session that is still running, it reconnects by itself and fetches the screen afresh. A session counts as ended only when it has ended.
 
+## Web sessions
+
+A web session shows the web app of an agent on the left instead of a terminal, for example Mammouth. The agent runs at the provider, on your subscription there; the deck stays the workspace. The session has a tab like any other, with its light, topic and inbox.
+
+- **Starting:** via **+** in the session area (“Web: Mammouth”) or, while no session is open, with the “Start Mammouth” button next to those of the CLIs.
+- **Signing in:** The first time, you sign in within the app. Sign-in windows from Google or Apple open as a small window of their own and close afterwards. The sign-in survives restarts; it is kept in a storage area of its own per app, which the web tabs on the right cannot see.
+- **It stays put:** When you switch tab or project, the app stays as it is; a running chat is not lost. Only **×** closes it.
+- **The app reaches the project through a connector:** an MCP server you add in the app (in Mammouth under connectors, with address and key). It opens exactly the projects in which a web session is open; once you close it, the project is closed to the app again. Such a connector is a program of its own next to the deck. All it needs from the deck is `coop _web liste` (open web sessions), `coop _web briefing` and `coop _web abholen` (see [The coop command](10-befehl-coop.md)).
+- **Briefing and tasks:** The deck types nothing into the page. The app fetches its briefing with the tool `projekt_start`, as a CLI reads it at start. What you send to the session from the deck (feedback, a handover, a task from the roadmap) waits in the queue and reaches it with the next call to the connector. Write something like “Start” in the app so that it fetches it.
+- **State:** While the app calls the connector, the tab shows “working”; after 20 seconds without a call it counts as done.
+- Web sessions exist only for projects on this machine.
+
 ## What the session knows about the deck
 
-The briefing names the project sheet, the artifacts, the last handover and the `coop` command. The list of all commands is in [The coop command](10-befehl-coop.md). The deck does not write to `CLAUDE.md` or `AGENTS.md` of your project for this.
+The briefing names the project sheet, the artifacts, the last handover and the `coop` command. It also asks the session to consider whether a way to check its own work would pay off in the project (a simulation, an artifact with sliders, a service); it proposes it to you, and it gets built on your word. The list of all commands is in [The coop command](10-befehl-coop.md). The deck does not write to `CLAUDE.md` or `AGENTS.md` of your project for this.
 
 In addition there is a table of contents for each project folder, the main folder and the further folders. The session reads it before it searches and needs less context. The table is generated mechanically: tree, headings of Markdown files, size and date, from `git ls-files` for git projects. It stays below about 16,000 characters. Whatever does not fit is shown as a collapsed folder with count, size and file types. It is generated when the project opens and before a session starts if it is older than ten minutes, and shortly after a session finishes a turn. `coop inhalt` lists the paths, `coop inhalt neu` regenerates the tables. Files such as `.env` and keys are left out.
 

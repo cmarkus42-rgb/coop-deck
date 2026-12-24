@@ -3,6 +3,7 @@ import fs from 'fs'
 import path from 'path'
 import { VERBINDUNG, readJson, verpasstDatei } from '../core/basis'
 import { antwortAlsText, type Frage } from '../core/protokoll'
+import { werkzeugKurz } from '../core/unterbrechungen'
 import { mcpLaufen } from './mcp'
 import { kernBefehl } from './kern'
 import { rechnerBefehl } from './rechner'
@@ -53,10 +54,14 @@ async function hookAngaben(): Promise<string[]> {
     process.stdin.on('error', ende)
   })
   try {
-    const d = JSON.parse(text) as { session_id?: unknown; session_title?: unknown }
+    const d = JSON.parse(text) as { session_id?: unknown; session_title?: unknown; tool_name?: unknown; tool_input?: unknown }
+    // Werkzeug und Befehl einer Freigabefrage gehen ins Protokoll der Unterbrechungen (gekürzt, ohne Gesprächsinhalt).
+    const was = werkzeugKurz(d.tool_input)
     return [
       ...(typeof d.session_id === 'string' && d.session_id ? [`--cli-session=${d.session_id}`] : []),
       ...(typeof d.session_title === 'string' ? [`--cli-titel=${d.session_title}`] : []),
+      ...(typeof d.tool_name === 'string' && d.tool_name ? [`--werkzeug=${d.tool_name.slice(0, 80)}`] : []),
+      ...(was ? [`--was=${was}`] : []),
     ]
   } catch {
     return []

@@ -161,15 +161,17 @@ export class Grenze {
    * `zeigen` von dort. `datei` ist relativ zum Projekt dort und wird über `dateiAdresse` dort aufgelöst; `url` bleibt
    * nur, wenn sie aus der Basis der Seiten dort umgeschrieben wurde oder eine offene Adresse ist (`offeneAdresse`).
    *
-   * Vorgabe für Stufe 2 (Oberfläche): Einem `zeigen` mit `rechner` folgt die Oberfläche nur, wenn dieses entfernte
-   * Projekt schon offen ist; sonst zeigt sie einen Hinweis zum Anklicken. Ein anderer Rechner wechselt nie von sich aus
-   * das Projekt hier.
+   * Einem `zeigen` folgt die Oberfläche nur, wenn das Projekt schon offen ist; sonst zeigt sie einen Hinweis zum
+   * Anklicken. Das gilt für Sessions hier wie dort: keine wechselt von sich aus das Projekt.
    */
   zeigen(z: unknown): unknown {
     if (!obj(z)) return z
     const aus: Obj = { ...nur(z, ['artefakt', 'datei', 'ref']), projektId: this.id(z.projektId), rechner: this.name }
     const url = this.adresse(z.url)
     if (url) aus.url = url
+    // Die Session, die zeigt: als Kennung mit Rechner davor, ohne ihren Titel.
+    const sitzung = this.id(z.sitzung)
+    if (sitzung) aus.sitzung = sitzung
     return aus
   }
 

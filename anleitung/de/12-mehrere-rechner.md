@@ -82,7 +82,7 @@ coop rechner projekt <name> '~/pfad/dort'
 
 Der Pfad gilt am anderen Rechner: absolut oder mit `~/`, im Terminal dann in Anführungszeichen, sonst setzt die Shell hier ihr eigenes Heimatverzeichnis ein. Aufgenommen wird nur ein Ordner, den es dort schon gibt. Das Deck legt nichts an und schreibt nichts in den Ordner, nur den Eintrag in die Projektliste dort, so wie wenn du ihn dort im Fenster hinzufügst. Das Heimatverzeichnis und Ordner darüber, der Zustandsordner des Decks dort und `~/.ssh` gehen nicht. Das Projekt erscheint gleich in der Projektleiste. Eine Heimat legt das nicht fest: Liegt derselbe Ordner auch hier, zeigt die Leiste das wie sonst an.
 
-Zeigt eine Session dort etwas (`coop zeigen`), während du ein anderes Projekt offen hast, wechselt das Deck nicht von selbst: Es bietet an, hinzusehen ({{ui.fern.zeigenOeffnen}}). Ist das Projekt dort schon offen, folgt es wie bei einer Session hier.
+Zeigt eine Session dort etwas (`coop zeigen`), während du ein anderes Projekt offen hast, wechselt das Deck nicht von selbst: Es bietet an, hinzusehen ({{ui.fern.zeigenOeffnen}}), wie bei einer Session hier. Ist das Projekt dort schon offen, öffnet sich der Reiter sofort.
 
 ### Was nur am Rechner dort geht
 
@@ -198,11 +198,77 @@ Ein Werkzeug kennzeichnest du in seiner `.coop/project.json`:
 `arbeiten` ist ein Muster oder eine Liste von Mustern, relativ zum Werkzeugordner: Ordnernamen, mit `/` getrennt, `*` steht für einen beliebigen Namen. Jeder passende Unterordner ist eine Arbeit. Versteckte Ordner, `node_modules` und Ähnliches zählen nicht, ebenso wenig Pfade mit `..`. Ohne `art` ist ein Projekt ein gewöhnliches Projekt wie bisher.
 
 - **Arbeiten** sind Projekte mit eigener Kennung in ihrem eigenen `.coop/` (sie entsteht beim ersten Öffnen mit `.coop/` oder beim Festlegen der Heimat). Artefakte, Rückmeldungen und Roadmap einer Arbeit liegen dort. Jede Arbeit hat höchstens eine Heimat, festgelegt und gewechselt wie bei jedem Projekt, mit Zustimmung an beiden Rechnern. Eine Session zu einer Arbeit startet im Ordner der Arbeit, an ihrer Heimat; Claude Code liest die Anweisungen des Werkzeugs im Ordner darüber selbst mit, und das Briefing nennt das Werkzeug und seine Dienste.
-- **Das Werkzeug** hat keine Heimat zum Benutzen: Es öffnet sich an jedem Rechner, auf dem es liegt, und seine Dienste starten dort. Legst du für ein Werkzeug eine Heimat fest (**{{ui.pm.entwicklungsHeimat}}**), ist das seine Entwicklungs-Heimat: nur dort laufen Sessions im Werkzeugordner, die das Werkzeug selbst ändern, und nur ihr Kern schreibt sein `.coop/` (Artefakte, Dienste hinterlegen, bearbeiten und entfernen). An den anderen Rechnern steht **{{ui.werkzeug.nurNutzen}}**; Dienste starten, anhalten und schalten geht dort.
+- **Das Werkzeug** hat keine Heimat zum Benutzen: Es öffnet sich an jedem Rechner, auf dem es liegt, seine Dienste starten dort, und Sessions im Werkzeugordner laufen dort auch. Legst du für ein Werkzeug eine Heimat fest (**{{ui.pm.entwicklungsHeimat}}**), ist das seine Entwicklungs-Heimat: Nur dort wird das Werkzeug geändert, und nur ihr Kern schreibt sein `.coop/` (Name und Angaben, Artefakte, Roadmap, Übergaben, Rückmeldungen, Dienste hinterlegen, bearbeiten und entfernen).
+
+### Ein Werkzeug an einem anderen Rechner benutzen
+
+An den anderen Rechnern steht in der leeren Sessionfläche **{{ui.werkzeug.nurNutzen}}**, mit dem Namen der Entwicklungs-Heimat und denselben Knöpfen zum Starten wie bei jedem Projekt. Eine Session dort ist eine Nutz-Session: Sie arbeitet mit dem Werkzeug, ändert es aber nicht. Ihr Briefing sagt das, nennt die Entwicklungs-Heimat und die Muster der Arbeiten. Was du am Werkzeug selbst änderst (Skripte, Anweisungen, `.coop/`), gehört an die Entwicklungs-Heimat; hier geht es beim nächsten Abgleich verloren.
+
+- Rechts stehen die Artefakte des Werkzeugs aus der Kopie hier, zum Lesen. Wer sie ändern will (Daten, Marken, Rückmeldungen, Antworten, Roadmap), bekommt den Hinweis, das Werkzeug an seiner Entwicklungs-Heimat zu öffnen. Dateibrowser und Dienste gehen wie gewohnt; der Dateibrowser schreibt ohnehin nie unter `.coop/`.
+- `coop` geht in einer Nutz-Session für `zeigen`, `bild`, `hinweis`, `frage`, `antwort`, `sitzung thema` und `sitzung ergebnis`, `melden`, `sagen`, `anfordern`, `anfrage`, `dienst`, `inhalt`, `einstellung`, `design`, `uebergabe --an <anderes Projekt>` und zum Lesen `artefakt liste`, `roadmap liste`, `roadmap zeige`, `rueckmeldung liste`. Hinweise, Fragen, Anfragen, Bilder und die Ablage legt das Deck dabei im eigenen Zustandsordner ab (`nutzen/` darin), nicht im Werkzeug. Was das Werkzeug ändert (`artefakt neu`, `roadmap neu`, `roadmap status`, `roadmap notiz`, die eigene `uebergabe`, `rueckmeldung erledigt`, `aufraeumen erledigen`), lehnt `coop` ab und nennt die Entwicklungs-Heimat.
+- Ist die Entwicklungs-Heimat verbunden, öffnet der Punkt „An *Rechner* öffnen“ mit dem Namen der Entwicklungs-Heimat (im Projektmenü des Werkzeugs und in der leeren Sessionfläche) das Werkzeug dort, über die Verbindung: Sessions laufen dort, Artefakte kommen von dort, alles ist beschreibbar. In der Projektleiste steht das Werkzeug trotzdem nur einmal, hier, mit seinen Arbeiten darunter.
+
+Im Wechsel der Entwicklungs-Heimat und im Widerspruch ist das Werkzeug gesperrt wie jedes Projekt.
 
 Ein Werkzeug hat in der Projektleiste eine eigene Hintergrundfarbe, in jedem Thema eine passende (Violett in Nacht, Dämmerung und Tag, Bernstein in Glut, Bojen-Orange auf dem Gelb des Tauchgangs, ein helles Gelb in BlueCollar). Seine Arbeiten sind zunächst zugeklappt; der Pfeil neben dem Namen nennt, wie viele es sind, und klappt sie auf und wieder zu, gemerkt je Werkzeug. Die geöffnete Arbeit bleibt auch zugeklappt sichtbar. Aufgeklappt stehen die Arbeiten eingerückt unter ihrem Werkzeug, auch Arbeiten, deren Heimat ein anderer Rechner ist; diese tragen dessen Namen und öffnen sich über die Verbindung. Läuft eine Session einer Arbeit oder ist sie Favorit, steht sie wie jedes Projekt vorn. Ein neuer Unterordner erscheint nach wenigen Sekunden, spätestens beim Öffnen des Werkzeugs. Nimmst du das Werkzeug aus der Liste, gehen seine Arbeiten mit.
 
 Wie der Ordner auf beide Rechner kommt (ein abgeglichener Ordner, Git), ist dem Deck gleich: Es erkennt Werkzeug und Arbeiten an ihren Kennungen.
+
+## Aktualisieren
+
+Es gibt keine fertigen Pakete: Jeder Rechner baut seine App aus dem Quelltext und signiert sie mit seiner eigenen Identität (siehe [Einrichtung](00-einrichtung.md)). Das Deck kann diesen Weg für dich gehen: Quelltext holen, bauen, die Signatur prüfen, die App tauschen und den Kern neu starten. Sessions laufen dabei in tmux weiter.
+
+Einstellen kannst du das unter **{{ui.einstellungen}} → {{ui.einst.b.aktualisierung}}**. Oben stehen zwei Anzeigen: **{{ui.akt.hier}}** nennt den Commit, aus dem die laufende App gebaut ist, **{{ui.akt.quelleStand}}** den der Quelle. Denselben Commit nennt `coop kern status` in der Zeile „Gebaut aus“.
+
+### Die Quelle
+
+- **{{ui.akt.q.keine}}**: Das Deck sieht nur nach, wenn der **{{ui.akt.ordner}}** gesetzt ist, und vergleicht die laufende App mit `main` dieses Repositories. Ist `main` neuer, bietet es den Bau an. So bringst du den Rechner auf den Stand, den du dort entwickelst.
+- **{{ui.akt.q.rechner}}**: Dieser Rechner folgt dem Stand, der **dort gerade läuft**, nicht `main`. Er holt den Quelltext dieses Commits als git-Bündel über die bestehende Verbindung, prüft, dass genau dieser Commit darin steckt, und baut ihn. Die Quelle muss ein Rechner aus deiner Liste unter **{{ui.einst.b.rechner}}** sein, und die Verbindung muss stehen.
+- **{{ui.akt.q.github}}**: Das Deck vergleicht die eigene Fassung mit dem neuesten Tag des Repositories aus `package.json` (`git ls-remote --tags`) und sagt, ob eine neuere veröffentlicht ist. Gebaut wird nichts. Ins Netz geht das Deck dafür nur, wenn GitHub gewählt ist und du nachsehen lässt.
+
+Die Quelle festzulegen ist eine heikle Einstellung: Aus einer Session (`coop einstellung setze aktualisierung.quelle …`) wirkt sie erst nach deiner Bestätigung im Fenster. Dasselbe gilt für den Rechner, den Ordner des Quelltexts und das Einschalten der Automatik.
+
+Ein Rechner als Quelle ist an seine feste Kennung gebunden (siehe „Ein anderer Rechner unter demselben Namen“ unten), nicht nur an seinen Namen. In dem Moment, in dem du ihn im Fenster wählst oder die Frage einer Session bestätigst, merkt sich das Deck die Kennung, die es für diesen Rechner kennt; die Einstellungen zeigen sie gekürzt an („{{ui.akt.kennung}}“). Vor jedem Nachsehen und vor jedem Holen prüft es, dass unter dem Namen noch genau dieser Rechner steht. Hast du den Eintrag gelöscht und unter demselben Namen neu angelegt, oder steht ein anderer Rechner dahinter, holt und baut das Deck nichts, auch die Automatik nicht, und sagt, dass die Quelle neu bestätigt werden muss. Prüfe dann, ob es der richtige Rechner ist, und klicke **{{ui.akt.bestaetigen}}**. Einen anderen Namen zu wählen bindet die Quelle an dessen Kennung; die alte gilt nicht weiter.
+
+- War der Rechner noch nie verbunden, kennt das Deck seine Kennung nicht: Die Quelle ist dann nicht eingerichtet. Verbinde ihn erst, dann bestätige die Quelle.
+- Eine Quelle, die du vor dieser Bindung gewählt hast, hat noch keine Kennung. Das Deck trägt sie nicht still nach, sondern holt nichts, bis du sie an diesem Rechner einmal mit **{{ui.akt.bestaetigen}}** bestätigst.
+- Die gebundene Kennung kann eine Session weder setzen noch leeren; sie steht nicht unter `coop einstellung`.
+
+### Der Ordner des Quelltexts
+
+Das ist das git-Repository dieses Rechners, aus dem du die App gebaut hast. Er gehört zu diesem Rechner und steht nur hier.
+
+- **Am Rechner, der folgt**, holt und baut das Deck dort hinein: Es holt den Commit unter `refs/coop-deck/quelle`, checkt ihn für den Bau losgelöst aus und stellt danach den vorigen Zweig wieder her. Gibt es dort ungesicherte Änderungen an verfolgten Dateien, bricht es ab, bevor es etwas holt, und nennt die Dateien. Laufende Arbeit überschreibt es nie. `npm ci` läuft nur, wenn sich `package-lock.json` geändert hat; dafür braucht der Rechner Netz.
+- **Am Quellrechner** gibt das Deck nur dann Quelltext heraus, wenn dieser Ordner gesetzt ist, und nur den Commit der dort laufenden App. Ist sie aus einem Baum mit ungesicherten Änderungen gebaut oder ohne bekannten Commit (etwa aus dem Quelltext gestartet), sagt der andere Rechner „nicht übertragbar“ und baut nichts.
+
+### Nach Updates sehen, holen, tauschen
+
+**{{ui.akt.sehen}}** fragt die Quelle nach ihrem Stand und sagt, ob es Neues gibt. Bei einem Rechner als Quelle sieht das Deck außerdem alle 15 Minuten selbst nach. Gibt es Neues, baut **{{ui.akt.holen}}** die neue Fassung in einen eigenen Ordner, ohne die laufende App anzufassen. Erst wenn sie fertig gebaut, fest signiert und aus genau dem erwarteten Commit ist, steht „{{ui.akt.bereit}}“ mit dem Knopf **{{ui.akt.tauschen}}** im Fenster.
+
+Beim Tausch schließt sich das Fenster, die alte App wird beiseitegelegt, die neue tritt an ihre Stelle, und der neue Kern startet; danach öffnet sich das Fenster wieder. Die vorige App bleibt als **genau eine** Rückfallfassung daneben liegen (`Coop Deck.app.vorige`); eine noch ältere löscht das Deck erst, wenn die neue läuft. Startet die neue App nicht oder meldet einen anderen Commit, stellt das Deck die vorige wieder an ihren Platz und startet sie. Der Tausch läuft in einem eigenen Prozess, der ein Tagebuch führt; endet er mittendrin, stellt der nächste Kern anhand des Tagebuchs den vorigen Zustand her.
+
+Schlägt der Bau oder die Signatur fehl, läuft die bisherige App weiter, und die Einstellungen sagen unter **{{ui.akt.fehler}}**, woran es lag: etwa eine fehlende Signatur-Identität im Schlüsselbund, ein gescheiterter Bau (mit dem Ende des Protokolls) oder ein Bündel, das nicht den angekündigten Commit enthält.
+
+Bauen geht nur unter macOS, tauschen nur aus der gebauten App, nicht wenn das Deck aus dem Quelltext gestartet ist.
+
+### Automatik
+
+Mit **{{ui.akt.automatik}}** baut das Deck im Hintergrund, sobald die Quelle einen neuen Stand hat, aber nur am Netzteil. Die fertige Fassung tauscht es ein, wenn das Fenster zu ist oder zehn Minuten nicht bedient wurde. Wird es bedient, erscheint „{{ui.akt.bereit}}“ mit **{{ui.akt.tauschen}}** und **{{ui.akt.spaeter}}**. Ohne Automatik (die Vorgabe) bekommst du nur den Hinweis auf einen neuen Stand und tauschst selbst.
+
+### Ein Rechner ohne diese Funktion
+
+Kennt das Deck am Quellrechner die Aktualisierung noch nicht, bleibt die Verbindung stehen, und das Deck sagt „… kann das noch nicht“ mit der Fassung dort. Bring dann zuerst den Quellrechner einmal von Hand auf den neuen Stand.
+
+### Im Terminal
+
+```
+coop aktualisierung stand
+coop aktualisierung sehen
+coop aktualisierung holen
+coop aktualisierung tauschen
+```
+
+`stand` zeigt den Commit hier, die Quelle mit der gebundenen Kennung und was zuletzt gesehen wurde. Nach einem Tausch steht dort kein Vergleich mit der vorigen App mehr, bis wieder nachgesehen wird. Aus einer Session tauscht `tauschen` nur, wenn das Fenster zu ist oder zehn Minuten Ruhe war; sonst sagt es, dass jemand am Fenster arbeitet.
 
 ## Was die Zustände heißen
 

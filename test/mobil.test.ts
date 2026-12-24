@@ -370,13 +370,6 @@ test('Eingang auf dem Gerät: Option wählen, eigener Text als Datei (R-89), Hin
     assert.match(fs.readFileSync(pk.frageAntwortDatei(p.pfad, offen.kennung), 'utf8'), /Wetterfrosch/)
     assert.ok(!pk.antwortAlsText(zweite).includes('Wetterfrosch'))
 
-    // Diktat: ohne Modell kommt eine Begründung zurück, und nichts bleibt liegen.
-    const d = await fetch(basis + '/api/diktat', { method: 'POST', headers: { ...kopf, 'content-type': 'audio/mp4' }, body: Buffer.from('kein ton') })
-    assert.equal(d.status, 422)
-    assert.ok(((await d.json()) as { fehler: string }).fehler.length > 0)
-    assert.equal((await fetch(basis + '/api/diktat', { method: 'POST', headers: { cookie: kopf.cookie, 'content-type': 'audio/mp4' }, body: 'x' })).status, 403, 'ohne den eigenen Kopf')
-    assert.deepEqual(fs.readdirSync(path.join(process.env.COOP_DECK_HOME!, 'diktat')), [])
-
     assert.equal((await sende('/api/gesehen', hinweis.kennung, { art: 'hinweis' })).status, 200)
     assert.equal((await sende('/api/gesehen', 'gibt-es-nicht', { art: 'hinweis' })).status, 404)
     assert.equal((await sende('/api/gesehen', hinweis.kennung, { art: 'frage' })).status, 400)

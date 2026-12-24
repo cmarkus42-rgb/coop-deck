@@ -89,6 +89,13 @@ export const ABDRUCK: Record<number, { grund: Required<Teile>; ergaenzungen: Erg
         methoden: ['wechselAbgleich', 'wechselManifest', 'wechselLesen', 'wechselUebergeben', 'wechselBeginnen', 'wechselSchreiben', 'wechselPruefen', 'wechselAnnehmen', 'wechselAbbrechen', 'fensterOffen'],
         nurAlsErsatz: ['wechselAbgleich', 'wechselManifest', 'wechselLesen', 'wechselUebergeben', 'wechselBeginnen', 'wechselSchreiben', 'wechselPruefen', 'wechselAnnehmen', 'wechselAbbrechen', 'fensterOffen'],
       },
+      // Aktualisierung: nur neue Methoden, alle in eigener Fassung. Ein älterer Rechner kennt sie nicht; als Quelle sagt
+      // das Deck dann „kann das noch nicht“, die Verbindung bleibt (`kann` in `aktualisierung.ts`).
+      {
+        was: 'R-99',
+        methoden: ['aktualisierungStand', 'aktualisierungBuendel', 'aktualisierungLesen'],
+        nurAlsErsatz: ['aktualisierungStand', 'aktualisierungBuendel', 'aktualisierungLesen'],
+      },
     ],
   },
 }

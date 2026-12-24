@@ -89,43 +89,6 @@
     } catch (e) { melde(a, t('keinMikrofon'), 'warn') }
   }
 
-  // --- Diktat (R-89): aufnehmen, auf dem Rechner in Text umsetzen, ans Textfeld anhängen. Abgeschickt wird erst mit dem Knopf.
-  async function diktat(feld, knopf, melde, merken) {
-    if (aufnahme) { if (aufnahme.knopf === knopf) aufnahme.rekorder.stop(); return }
-    let strom
-    try { strom = await navigator.mediaDevices.getUserMedia({ audio: true }) } catch (e) { melde(t('keinMikrofon'), 'warn'); return }
-    const rekorder = new MediaRecorder(strom), teile = []
-    rekorder.ondataavailable = (e) => teile.push(e.data)
-    rekorder.onstop = async () => {
-      strom.getTracks().forEach((s) => s.stop())
-      knopf.textContent = t('diktat')
-      knopf.classList.remove('laeuft')
-      knopf.disabled = true
-      melde(t('diktatWirdText'))
-      try {
-        const typ = (rekorder.mimeType || 'audio/mp4').split(';')[0]
-        const r = await fetch('api/diktat', { method: 'POST', credentials: 'same-origin', body: new Blob(teile, { type: typ }), headers: { 'x-coop-handy': '1', 'content-type': typ } })
-        const j = await r.json().catch(() => ({}))
-        if (!r.ok) throw new Error(j.fehler || String(r.status))
-        const text = String(j.text || '').trim()
-        if (text) { feld.value = feld.value.trim() ? feld.value.trimEnd() + ' ' + text : text; merken(feld.value) }
-        melde(text ? t('diktatFertig') : t('diktatLeer'), text ? '' : 'warn')
-      } catch (e) { melde(t('diktatFehler', { grund: e.message }), 'warn') }
-      finally { aufnahme = null; knopf.disabled = false }
-    }
-    rekorder.start()
-    aufnahme = { rekorder, knopf }
-    knopf.textContent = t('diktatBeenden')
-    knopf.classList.add('laeuft')
-    melde(t('nimmtAuf'), 'warn')
-  }
-  const diktatKnopf = (feld, melde, merken) => {
-    if (!kannAufnehmen) return null
-    const b = el('button', { class: 'knopf', type: 'button' }, t('diktat'))
-    b.addEventListener('click', () => diktat(feld, b, melde, merken))
-    return b
-  }
-
   function karte(a) {
     const k = schluessel(a)
     const z = merk[k] || (merk[k] = {})
@@ -162,14 +125,13 @@
     notiz.value = z.notiz !== undefined ? z.notiz : a.notiz
     notiz.addEventListener('input', () => { z.notiz = notiz.value })
     c.append(notiz)
-    const dk = diktatKnopf(notiz, (text, art) => melde(a, text, art), (w) => { z.notiz = w })
-    const s = el('button', { class: 'knopf' + (dk ? '' : ' haupt'), type: 'button' }, geliefert ? t('nochmal') : t('senden'))
+    const s = el('button', { class: 'knopf haupt', type: 'button' }, geliefert ? t('nochmal') : t('senden'))
     s.addEventListener('click', async () => {
       s.disabled = true
       try { await api('api/senden?' + ziel(a), JSON.stringify({ notiz: notiz.value })); melde(a, t(a.frei && !a.sitzung ? 'gesendetOhne' : 'gesendet'), 'gut'); laden(true) }
       catch (e) { melde(a, t('sendenFehler'), 'warn'); s.disabled = false }
     })
-    c.append(el('div', { class: 'knoepfe' }, dk, s))
+    c.append(el('div', { class: 'knoepfe' }, s))
     c.append(el('div', { class: 'stand ' + (z.standArt || ''), 'data-stand': k, role: 'status' }, z.stand || ''))
     return c
   }
@@ -215,9 +177,8 @@
       const nurText = el('button', { class: 'knopf', type: 'button' }, t(e.optionen.length ? 'nurText' : 'textSenden'))
       nurText.addEventListener('click', () => { if (feld.value.trim()) schicke(null, t('eigenerText')); else { melde(t('textFehlt'), 'warn'); feld.focus() } })
       alle.push(nurText)
-      const dk = diktatKnopf(feld, melde, (w) => { z.text = w })
-      c.append(el('div', { class: 'knoepfe' }, dk, nurText))
-      if (!dk) nurText.classList.add('haupt')
+      nurText.classList.add('haupt')
+      c.append(el('div', { class: 'knoepfe' }, nurText))
       c.append(el('p', { class: 'text leise klein' }, t('alsDatei')))
     } else {
       const b = el('button', { class: 'knopf', type: 'button' }, t('gesehen'))

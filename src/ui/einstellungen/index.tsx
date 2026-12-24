@@ -18,14 +18,15 @@ import { Ordner } from './ordner'
 import { Stimme } from './stimme'
 import { Hilfsmodell } from './hilfsmodell'
 import { Handy, Telegram } from './verbindungen'
+import { Aktualisierung } from './aktualisierung'
 
-export type Bereich = 'allgemein' | 'darstellung' | 'ordner' | 'stimme' | 'helfer' | 'handy' | 'telegram' | 'rechner'
+export type Bereich = 'allgemein' | 'darstellung' | 'ordner' | 'stimme' | 'helfer' | 'aktualisierung' | 'handy' | 'telegram' | 'rechner'
 
 const GRUPPEN: { titel: Schluessel; bereiche: Bereich[] }[] = [
-  { titel: 'ui.einst.g.deck', bereiche: ['allgemein', 'darstellung', 'ordner', 'stimme', 'helfer'] },
+  { titel: 'ui.einst.g.deck', bereiche: ['allgemein', 'darstellung', 'ordner', 'stimme', 'helfer', 'aktualisierung'] },
   { titel: 'ui.einst.g.verbindungen', bereiche: ['handy', 'telegram', 'rechner'] },
 ]
-const ICON: Record<Bereich, string> = { allgemein: 'user', darstellung: 'eye', ordner: 'folder', stimme: 'mic', helfer: 'chip', handy: 'link', telegram: 'send', rechner: 'server' }
+const ICON: Record<Bereich, string> = { allgemein: 'user', darstellung: 'eye', ordner: 'folder', stimme: 'mic', helfer: 'chip', aktualisierung: 'refresh', handy: 'link', telegram: 'send', rechner: 'server' }
 const ALLE = GRUPPEN.flatMap((g) => g.bereiche)
 const GEMERKT = 'coop-deck.einstellungen.bereich'
 
@@ -110,6 +111,7 @@ export function Einstellungen(p: Omit<BereichProps, 'entwurf'> & { bereich?: Ber
           {bereich === 'darstellung' && <Darstellung {...bp} />}
           {bereich === 'ordner' && <Ordner {...bp} />}
           {bereich === 'stimme' && <Stimme {...bp} lage={lagen.sprache} neu={neu('sprache') as (l: SprachLage) => void} />}
+          {bereich === 'aktualisierung' && <Aktualisierung {...bp} />}
           {bereich === 'helfer' && <Hilfsmodell {...bp} lage={lagen.helfer} neu={neu('helfer') as (l: HelferLage) => void} />}
           {bereich === 'handy' && <Handy {...bp} lage={lagen.mobil} neu={neu('mobil') as (l: MobilLage) => void} />}
           {bereich === 'telegram' && <Telegram {...bp} lage={lagen.telegram} neu={neu('telegram') as (l: TelegramLage) => void} />}

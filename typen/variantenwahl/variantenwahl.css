@@ -6,6 +6,12 @@
 .variante img { width: 100%; border: 2px solid var(--kante); }
 .variante iframe { width: 100%; height: 340px; border: 2px solid var(--kante); background: var(--wanne); }
 .variante p { margin: 0; flex: 1; }
+.regler { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); align-items: start; gap: 8px 18px; margin-top: 12px; }
+.regel { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; }
+.regel .name { grid-column: 1 / -1; font-weight: 600; }
+.regel input[type='range'] { width: 100%; accent-color: var(--akzent); }
+.regel output { font-variant-numeric: tabular-nums; min-width: 5ch; text-align: right; }
+.regel small { grid-column: 1 / -1; }
 footer.senden { display: flex; gap: 12px; align-items: flex-end; margin-top: 18px; }
 footer.senden .knopf { flex: none; }
 
@@ -16,4 +22,5 @@ html[data-dichte='kompakt'] .variante.gewaehlt { border-color: var(--mint); box-
 html[data-dichte='kompakt'] .variante h2 { font-size: 14px; margin: 0; }
 html[data-dichte='kompakt'] .variante :is(img, iframe) { border-width: 1px; }
 html[data-dichte='kompakt'] .variante iframe { height: 260px; }
+html[data-dichte='kompakt'] .regler { gap: 4px 12px; margin-top: 8px; }
 html[data-dichte='kompakt'] footer.senden { margin-top: 12px; gap: 8px; }

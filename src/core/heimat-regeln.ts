@@ -378,3 +378,16 @@ export function leisteOrdnen<P extends LeisteProjekt>(lokal: P[], fern: P[], rec
     })
   return { lokal: lokalAus, fern: fernAus }
 }
+
+/**
+ * Das Werkzeug an seiner Entwicklungs-Heimat (R-101): die Zeile des anderen Rechners zu einem Werkzeug hier, dessen
+ * Entwicklungs-Heimat dieser Rechner ist und der gerade verbunden ist. In der Leiste steht sie nicht (`leisteOrdnen`:
+ * das Werkzeug steht einmal da, hier, und seine Arbeiten darunter); geöffnet wird sie über Projektmenü und Nutz-Fläche.
+ */
+export function werkzeugDort<P extends LeisteProjekt>(p: P | undefined, fern: P[], rechner: LeisteRechner[]): P | undefined {
+  const h = p?.heimat
+  if (!p || p.rechner || p.art !== 'werkzeug' || h?.lage !== 'anderswo' || !p.kennung) return undefined
+  const r = rechner.find((x) => x.zustand === 'verbunden' && ((h.heimat && x.kennung === h.heimat) || (!!h.heimatName && x.name === h.heimatName)))
+  if (!r) return undefined
+  return fern.find((f) => f.rechner === r.name && f.kennung === p.kennung && f.art === 'werkzeug')
+}

@@ -25,7 +25,9 @@ Das Deck hält diese Dinge als **Artefakte**: lesbare Dateien im Projekt unter `
 Dazu, seit Kurzem:
 
 - **Mehrere Rechner.** Einen anderen Mac oder Linux-Rechner über SSH anbinden und an seinen Projekten und Sessions von hier aus arbeiten. Jedes Projekt hat einen Heimatrechner, an beiden Fenstern vereinbart, damit nie zwei Rechner dieselben Dateien schreiben; auf Reisen zieht die Heimat mit, und an der Heimat geht alles auch ohne Netz.
-- **Werkzeuge auf jedem Rechner.** Ein Projekt als Werkzeug kennzeichnen: Jede seiner Arbeiten bekommt eine eigene Heimat, das Werkzeug und seine Dienste laufen auf jedem Rechner.
+- **Werkzeuge auf jedem Rechner.** Ein Projekt als Werkzeug kennzeichnen: Jede seiner Arbeiten bekommt eine eigene Heimat, das Werkzeug und seine Dienste laufen auf jedem Rechner. Sessions im Ordner eines Werkzeugs starten an jedem Rechner; abseits des Rechners, an dem es entwickelt wird, sagt das Briefing es.
+- **Aktualisierung von einem anderen Rechner.** Ein Rechner folgt der App, die auf einem verbundenen läuft: Er holt deren Commit über die bestehende Verbindung, baut ihn mit eigener Signatur und bietet **Jetzt tauschen** an; eine Rückfallfassung bleibt neben der App. `coop aktualisierung` tut dasselbe aus dem Terminal.
+- **Web-Sessions.** Neben den CLIs kann links statt eines Terminals die Web-App eines Agenten stehen, zuerst Mammouth. Sie erreicht das Projekt über einen Konnektor, den man in der App einträgt; das Deck tippt nichts in die Seite.
 - **Unterwegs am Handy.** Fragen einer Session mit einer Option, eigenem Text oder Diktat beantworten, Artefakte eines Projekts lesen, eine laufende Session mitlesen.
 - **Zwei Fenster, wenn du willst.** Den Artefaktbereich als eigenes Fenster lösen, auf einen zweiten Bildschirm ziehen und wieder magnetisch andocken. Am Notebook holt ein Knopf das andere Fenster nach vorn.
 - **Fünf Farbschemen** aus dem Designsystem NeonCipher: Nacht, Dämmer, Glut, Tag und Tauchgang, ein gelbes Fenster um dunkle Terminals. Werkzeugprojekte tragen in jedem eine eigene Farbe.
@@ -47,7 +49,7 @@ Das Deck ist eine neue Codebasis, kein Fork. Aus cipher-mux stammen der Parser f
 
 ## Stand
 
-Version 0.0.7, gebaut und täglich benutzt von einer Person. Entwickelt unter macOS; unter Linux laufen die Kerntests in der CI, das Fenster selbst ist dort noch nicht von Hand ausprobiert. Die App ist nicht mit einer Entwickler-Kennung signiert, einen Download gibt es noch nicht: gebaut wird aus dem Quelltext.
+Version 0.0.8, gebaut und täglich benutzt von einer Person. Entwickelt unter macOS; unter Linux laufen die Kerntests in der CI, das Fenster selbst ist dort noch nicht von Hand ausprobiert. Die App ist nicht mit einer Entwickler-Kennung signiert, einen Download gibt es noch nicht: gebaut wird aus dem Quelltext.
 
 ## Starten
 

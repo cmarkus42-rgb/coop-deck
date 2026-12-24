@@ -13,7 +13,7 @@ import { cliZugangSchreiben, serverStarten } from './server'
 import { buendelOeffnen, eigenesBuendel, wacheStarten } from './fenstersperre'
 import { kanalAnbinden, type Kanal } from './kanal'
 import { lesen as oberflaecheLesen, kernMethoden, themaSetzen } from './oberflaeche'
-import { editorSetzen, papierkorbSetzen } from './dateien'
+import { editorSetzen, papierkorbSetzen, zeigerSetzen } from './dateien'
 import { Mobil } from './mobil'
 import * as sp from './sprache'
 import { FASSUNG } from './fassung'
@@ -32,6 +32,8 @@ import { Wechselfahrer } from './fern/wechsel'
 import { beweisAntwort, seitenSchluessel } from './fern/beweis'
 import { t, sprache as anzeigesprache, type Schluessel } from '../texte'
 import { eigeneSignatur, eigeneSignaturSetzen, signaturBestimmen } from './signatur'
+import { eigeneHerkunft } from './herkunft'
+import { Aktualisierung } from './aktualisierung'
 import fs from 'fs'
 
 const warte = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -119,20 +121,35 @@ export async function kernProzess(o: { warten: boolean }): Promise<void> {
   deck.heimatWeg = heimat
   // Heimat wechseln (R-72): Kopie über dieselbe Verbindung, Zustimmung an beiden Rechnern.
   const wechsel = new Wechselfahrer(deck, ferne)
+  // Aktualisierung (R-99): nach Updates sehen, holen, bauen, tauschen. Die Quelle ist ein anderer Rechner über dieselbe Verbindung.
+  const aktualisierung = new Aktualisierung({
+    einstellung: () => deck.aktualisierungSicht(),
+    mitteilen: (titel, text) => { void deck.mitteilen(titel, text) },
+    oberflaeche: () => kanal.verbunden(),
+    huelle: () => kanal.fensterDa(),
+    fensterBeenden: async () => { await kanal.fensterRuf('beenden', [], { ms: 5000, ohneFenster: '' }) },
+  }, ferne)
+  deck.aktualisierungWeg = aktualisierung
+  // Die Quelle bindet sich an die Kennung, die die Liste der Rechner für diesen Namen kennt (R-60, bei jedem Verbinden geprüft).
+  deck.aktualisierungKennungVon = (name) => ferne.lage().find((l) => l.name === name)?.kennung
   let methoden: ReturnType<typeof kernMethoden>['methoden'] | null = null
   // Andere Rechner kommen mit eigenem Schlüssel und nur an die freigegebenen Methoden dieses Kerns (R-62), nie an die
   // Rechner dieses Decks: über B erreicht A keinen dritten.
   const fernSchluessel = crypto.randomBytes(32).toString('hex')
   let fernMethoden: ReturnType<typeof fernTabelle> | null = null
   // Die Oberfläche hier erreicht Projekte und Sessions der anderen Rechner über dieselben Methoden (`fern/weiche.ts`).
-  const kanal = kanalAnbinden(server, deck, () => (methoden ??= weiche({ ...kern!.methoden, ...ferne.methoden(), ...heimat.methoden(), ...wechsel.methoden() }, {
+  const kanal = kanalAnbinden(server, deck, () => (methoden ??= weiche({ ...kern!.methoden, ...ferne.methoden(), ...heimat.methoden(), ...wechsel.methoden(), ...aktualisierung.methoden(),
+    aktualisierungEinstellen: (patch: unknown) => { deck.aktualisierungEinstellen(patch && typeof patch === 'object' ? patch : {}); return aktualisierung.lage() } }, {
     ferne, port: () => deck.port, melden: (name, ...a) => kanal.meldenHier(name, ...a), seitenToken: (name) => seitenToken(deck.seitenToken, name),
-  }).methoden), { schluessel: fernSchluessel, methoden: () => (fernMethoden ??= fernTabelle(kern!.methoden, { ...kern!.fernErsatz, ...wechsel.fernMethoden() })) })
+  }).methoden), { schluessel: fernSchluessel, methoden: () => (fernMethoden ??= fernTabelle(kern!.methoden, { ...kern!.fernErsatz, ...wechsel.fernMethoden(), ...aktualisierung.fernMethoden() })) })
   deck.seitenWeiche = (req, res) => seitenAnfrage({ ferne, port: () => deck.port, token: () => deck.seitenToken }, req, res)
   // Zustimmungen gibt es nur im Fenster (V14): ein anderer Rechner fragt, ob hier eins offen ist (`fensterOffen`).
   wechsel.fensterDa = () => kanal.verbunden()
   // Ereignisse anderer Rechner nur, solange hier eine Oberfläche sie braucht; ohne sie auch kein Terminalstrom.
-  kanal.beiOberflaeche((da) => { ferne.abo(da); if (!da) ferne.terminalsAus() })
+  kanal.beiOberflaeche((da) => { ferne.abo(da); if (!da) ferne.terminalsAus(); aktualisierung.oberflaecheGeaendert(da) })
+  // Lage der Aktualisierung an die Oberfläche: Einstellungen und der Hinweis „Neue Fassung bereit“.
+  aktualisierung.on('lage', (l: unknown) => kanal.melden('aktualisierung', l))
+  deck.on('einstellungen', (k: string[]) => { if (Array.isArray(k) && k.includes('aktualisierung')) kanal.melden('aktualisierung', aktualisierung.lage()) })
   // Eigener Name: `rechner` meldet Kennung und Namen dieses Rechners (R-60), `fernrechner` die Lage der angebundenen.
   ferne.on('rechner', (lage: unknown) => deck.emit('fernrechner', lage))
   kern = kernMethoden({
@@ -155,10 +172,12 @@ export async function kernProzess(o: { warten: boolean }): Promise<void> {
   editorSetzen(editor ?? (async (pfad) => { await kanal.fensterRuf('ordnerZeigen', [pfad], { ms: 30000, ohneFenster: t('kern.editorOhneFenster') }); return 'ordner' }))
   // „Im Finder zeigen“ aus der Projektleiste (R-82): dieselbe Fähigkeit des Fensters.
   deck.ordnerZeiger = async (pfad) => { await kanal.fensterRuf('ordnerZeigen', [pfad], { ms: 30000, ohneFenster: t('kern.ordnerOhneFenster') }) }
+  // Und aus dem Kontextmenü des Dateibrowsers für einzelne Dateien und Ordner.
+  zeigerSetzen(deck.ordnerZeiger)
   // Die Hülle erfährt bei der Anmeldung Fassung, Sprache und welche Dienste der Kern führt (sie überstehen einen Neustart, R-84).
   kanal.beiHuelle(() => ({ fassung: FASSUNG, pid: process.pid, sprache: anzeigesprache(), dienste: deck.eigeneDienste() }))
   deck.kernInfo = () => ({
-    ...rechner(), pid: process.pid, fassung: FASSUNG, seit, ordner: HOME, fenster: kanal.fensterDa(), oberflaeche: kanal.verbunden(), dienste: deck.eigeneDienste(), signatur: eigeneSignatur(),
+    ...rechner(), pid: process.pid, fassung: FASSUNG, seit, ordner: HOME, fenster: kanal.fensterDa(), oberflaeche: kanal.verbunden(), dienste: deck.eigeneDienste(), signatur: eigeneSignatur(), herkunft: eigeneHerkunft(),
     faehigkeiten: [`plattform:${process.platform}`, ...(kanal.fensterDa() ? ['fenster'] : [])],
   })
 
@@ -185,8 +204,9 @@ export async function kernProzess(o: { warten: boolean }): Promise<void> {
   let geschrieben = eigeneSignatur()
   const zugaengeSchreiben = () => {
     const signatur = geschrieben = eigeneSignatur()
-    zugangSchreiben({ pid: process.pid, port: deck.port, schluessel: kanal.schluessel, fassung: FASSUNG, protokoll: FERN_PROTOKOLL, seit, ort: APP_ROOT, signatur })
-    fernZugangSchreiben({ pid: process.pid, port: deck.port, schluessel: fernSchluessel, fassung: FASSUNG, protokoll: FERN_PROTOKOLL, seit, ort: APP_ROOT, signatur })
+    const commit = eigeneHerkunft().commit ?? undefined
+    zugangSchreiben({ pid: process.pid, port: deck.port, schluessel: kanal.schluessel, fassung: FASSUNG, protokoll: FERN_PROTOKOLL, seit, ort: APP_ROOT, signatur, commit })
+    fernZugangSchreiben({ pid: process.pid, port: deck.port, schluessel: fernSchluessel, fassung: FASSUNG, protokoll: FERN_PROTOKOLL, seit, ort: APP_ROOT, signatur, commit })
   }
   zugaengeSchreiben()
   log(t('kern.bereit', { port: deck.port }))
@@ -212,6 +232,7 @@ export async function kernProzess(o: { warten: boolean }): Promise<void> {
   ferne.start()
   heimat.start()
   wechsel.start()
+  aktualisierung.start()
   // Tunnel enden mit dem Kern, auch wenn er nicht über `beenden` endet.
   process.on('exit', () => ferne.stop())
 
@@ -223,7 +244,7 @@ export async function kernProzess(o: { warten: boolean }): Promise<void> {
     wache.stop()
     zugangEntfernen()
     try { fern.stop(); kern?.zuhoeren.stop(); sp.schweigen() } catch { /* weiter */ }
-    try { heimat.stop(); wechsel.stop(); ferne.stop() } catch { /* weiter */ }
+    try { heimat.stop(); wechsel.stop(); aktualisierung.stop(); ferne.stop() } catch { /* weiter */ }
     try { await mobil.stop() } catch { /* weiter */ }
     // Sessions laufen in tmux weiter, Dienste ebenso (R-84): sie stehen in `dienst-prozesse.json`, der nächste Kern
     // übernimmt sie. Das gilt für jedes Ende, auch für `coop kern stop`: ein Dienst (Druckschlange, Messfoto) ist auch

@@ -34,7 +34,7 @@ Typed artifacts separate data from presentation. The session changes the data fi
 | **Roadmap** | Milestones and items with state, acceptance criteria and dependencies. A session starts from every item. |
 | **Document** | A Markdown file of the project, set for reading. Every place can be addressed by file and line. |
 | **Questionnaire** | Several questions from the session at once, each with a proposal. The answers go back together. |
-| **Variant choice** | Two or three drafts side by side: choose and give a reason. |
+| **Variant choice** | Two or three drafts side by side: choose and give a reason. With sliders you set what must be seen rather than described (distance, speed, colour); the drafts follow as you drag, and the session gets the values with the choice. |
 | **Review** | Findings with severity, location and state. A session starts from every finding. |
 | **Handover** | State, open points and next step at the end of a session. The next session reads the newest open one in the briefing; click away what is done with **Done**. Handovers from other projects land here with their origin. Each open entry starts a session or goes to one already running. |
 | **Web preview** | A running page, such as a dev server, as a tab for marking and showing. |
@@ -70,6 +70,7 @@ Files whose name suggests credentials (`.env`, `secrets.yaml`, `*.pem`, `id_rsa`
 In the tree you work as in Finder:
 
 - The plus above the tree and the right mouse button offer **New file**, **New folder** and **Add files**; on an entry also **Rename** (or F2) and **Move to trash** (or Delete, or ⌘⌫). New things are created in the selected folder.
+- **Copy path** puts the full path on the clipboard; **Show in Finder** shows the entry selected in the Finder, on Linux in the file manager. This works for credentials too, since their content does not pass through the deck.
 - Drag an entry onto a folder to move it; without a mouse, **Move to** does the same with the target path; dragged onto the empty area it lands in the project folder.
 - Drop files and folders from Finder into the tree. ⌘V pastes files or an image from the clipboard into the selected folder; a screenshot is then called “Image” with date and time.
 - Nothing is ever overwritten: if the name exists, “name 2” is created, and renaming to a name that is taken is refused.

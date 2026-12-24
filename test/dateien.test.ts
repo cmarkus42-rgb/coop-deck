@@ -640,3 +640,20 @@ test('Zugangsdaten: anlegen geht, leer und nur für den Besitzer; geöffnet wird
     assert.equal(auf.length, 1)
   } finally { dt.editorSetzen(null) }
 })
+
+test('Im Dateimanager zeigen: Datei, Ordner und Zugangsdaten gehen, .git und Pfade außerhalb nicht', async () => {
+  const p = projekt('zeigen', { 'a/b.txt': 'x', '.env': 'GEHEIM=1', '.git/config': 'x' })
+  const z = async (rel: string) => { try { return await dt.zeigen(p, rel) } catch (f) { return (f as { grund?: string }).grund } }
+  assert.equal(await z('a/b.txt'), 'keinDateimanager')
+  const auf: string[] = []
+  dt.zeigerSetzen(async (pfad) => { auf.push(pfad) })
+  try {
+    for (const rel of ['a/b.txt', 'a', '.env']) assert.deepEqual(await z(rel), { ok: true }, rel)
+    assert.deepEqual(auf, ['a/b.txt', 'a', '.env'].map((r) => fs.realpathSync(path.join(p, r))))
+    for (const [rel, g] of [['.git/config', 'git'], ['../x', 'ausserhalb'], ['fehlt.txt', 'fehlt']] as const) assert.equal(await z(rel), g, rel)
+    assert.equal(auf.length, 3)
+    // Ohne Fenster scheitert der Ruf: das ist ein Grund, kein Absturz.
+    dt.zeigerSetzen(async () => { throw new Error('kein Fenster') })
+    assert.equal(await z('a/b.txt'), 'keinDateimanager')
+  } finally { dt.zeigerSetzen(null) }
+})

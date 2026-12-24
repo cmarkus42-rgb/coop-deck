@@ -79,6 +79,13 @@ export const FERN_METHODEN = [
   // - Die Ausgabe ist das Ende der Protokolldatei des Dienstes, als reiner Text; kein Pfad, kein anderer Inhalt des
   //   Zustandsordners.
   'dienstAusgabe', 'dienstStoppen', 'dienstAktiv', 'dienstEntfernen',
+  // Aktualisierung (R-99), nur als eigene Fassungen (`aktualisierung.ts`, `fernMethoden`). Ein Rechner, der diesem als
+  // Quelle folgt, liest hier, aus welchem Commit die laufende App stammt, und holt genau diesen Commit als `git bundle`.
+  // Warum das hinein darf: Es schreibt hier nichts außer einer vorübergehenden Datei im Zustandsordner und einem eigenen
+  // Verweis im Repository, den es gleich wieder löscht. Herausgegeben wird nur, wenn hier der Ordner des Quelltexts
+  // gesetzt ist (der Mensch hier hat es so gewollt), und nur der Commit der laufenden App. Wer sich per SSH anmelden
+  // kann, um diese Verbindung aufzubauen, könnte das Repository ohnehin lesen.
+  'aktualisierungStand', 'aktualisierungBuendel', 'aktualisierungLesen',
 ] as const
 
 /**
@@ -90,6 +97,7 @@ export const NUR_ALS_ERSATZ: readonly FernMethode[] = [
   // R-72: `wechselAbbrechen` gibt es auch für die Oberfläche, mit anderer Bedeutung (der Mensch hier bricht ab).
   'wechselAbgleich', 'wechselManifest', 'wechselLesen', 'wechselUebergeben',
   'wechselBeginnen', 'wechselSchreiben', 'wechselPruefen', 'wechselAnnehmen', 'wechselAbbrechen', 'fensterOffen',
+  'aktualisierungStand', 'aktualisierungBuendel', 'aktualisierungLesen',
 ]
 
 export type FernMethode = typeof FERN_METHODEN[number]

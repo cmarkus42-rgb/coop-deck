@@ -24,6 +24,8 @@ import { rechner, type RechnerDatei } from './rechner'
 import * as th from './thema'
 import { SCHRIFT_MIN, SCHRIFT_MAX, type Oberflaeche } from './oberflaeche'
 import { t, type Schluessel } from '../texte'
+import { NAME_MUSTER } from './fern/eingabe'
+import type { AktualisierungEinstellung } from './aktualisierung'
 
 export type Art = 'ja-nein' | 'text' | 'zahl' | 'adresse' | 'auswahl' | 'pfad' | 'liste' | 'tasten'
 export type Wert = string | number | boolean | string[] | Record<string, string> | undefined
@@ -159,6 +161,12 @@ export const VERZEICHNIS: readonly Eintrag[] = [
   // Ordner für Projekte, die hierher wechseln (R-72): die Vorgabe für den Zielordner; jeder Wechsel zeigt ihn vor dem
   // Klick. Heikel wie die Designordner: dort legt das Deck Ordner an.
   { schluessel: 'heimatOrdner', art: 'pfad', heikel: true, lesen: (d) => kern(d).heimatOrdner, setzen: (d, w) => { d.kernEinstellen({ heimatOrdner: leerZu(w) }) } },
+  // Aktualisierung (R-99). Heikel: Die Quelle bringt Code zur Ausführung (gebaut und getauscht wird, was von dort kommt),
+  // im Ordner baut das Deck, und die Automatik tauscht die App ohne Klick.
+  { schluessel: 'aktualisierung.quelle', art: 'auswahl', werte: ['keine', 'rechner', 'github'], heikel: true, lesen: (d) => d.aktualisierungSicht().quelle ?? 'keine', setzen: (d, w) => { d.aktualisierungEinstellen({ quelle: w }) } },
+  { schluessel: 'aktualisierung.rechner', art: 'text', max: 32, muster: NAME_MUSTER, heikel: true, lesen: (d) => d.aktualisierungSicht().rechner, setzen: (d, w) => { d.aktualisierungEinstellen({ rechner: leerZu(w) }) } },
+  { schluessel: 'aktualisierung.ordner', art: 'pfad', heikel: true, lesen: (d) => d.aktualisierungSicht().ordner, setzen: (d, w) => { d.aktualisierungEinstellen({ ordner: leerZu(w) }) } },
+  { schluessel: 'aktualisierung.automatik', art: 'ja-nein', heikel: (w) => w === true, heikelWann: 'einst.wann.ein', lesen: (d) => d.aktualisierungSicht().automatik === true, setzen: (d, w) => { d.aktualisierungEinstellen({ automatik: w === true }) } },
   { schluessel: 'wurzeln', art: 'liste', lesen: (d) => d.projekte.wurzeln(), setzen: (d, w) => { d.wurzelnSetzen(w as string[]) } },
   { schluessel: 'designOrdner', art: 'liste', heikel: true, lesen: (d) => d.designOrdner(), setzen: (d, w) => { d.designOrdnerSetzen(w as string[]) } },
 
@@ -211,12 +219,15 @@ export const VERZEICHNIS: readonly Eintrag[] = [
 type Felder<T> = { [K in keyof Required<T>]: string | null }
 
 export const FELDER = {
-  kern: { ohneRueckfragen: 'ohneRueckfragen', name: 'name', anzeigesprache: 'anzeigesprache', designOrdner: 'designOrdner', heimatOrdner: 'heimatOrdner', sprache: 'sprache.*', mobil: 'mobil.*', telegram: 'telegram.*', helfer: 'helfer.*' } satisfies Felder<KernEinstellungen>,
+  kern: { ohneRueckfragen: 'ohneRueckfragen', name: 'name', anzeigesprache: 'anzeigesprache', designOrdner: 'designOrdner', heimatOrdner: 'heimatOrdner', aktualisierung: 'aktualisierung.*', sprache: 'sprache.*', mobil: 'mobil.*', telegram: 'telegram.*', helfer: 'helfer.*' } satisfies Felder<KernEinstellungen>,
   sprache: { modell: 'sprache.modell', sprache: 'sprache.sprache', ausgabe: 'sprache.ausgabe', sagen: 'sprache.sagen', stimme: 'sprache.stimme', piper: 'sprache.piper', lautstaerke: 'sprache.lautstaerke', bruecke: 'sprache.bruecke', tasten: 'sprache.tasten', kurzbefehle: 'sprache.kurzbefehle', selbstSenden: 'sprache.selbstSenden' } satisfies Felder<SprachEinstellung>,
   mobil: { an: 'mobil.an', port: 'mobil.port', adresse: 'mobil.adresse', schluessel: 'mobil.schluessel' } satisfies Felder<MobilEinstellung>,
   telegram: { an: 'telegram.an', token: 'telegram.token', chat: 'telegram.chat' } satisfies Felder<TelegramEinstellung>,
   helfer: { an: 'helfer.an', jeLauf: 'helfer.jeLauf', lokal: 'helfer.lokal.*', gateway: 'helfer.gateway.*' } satisfies Felder<HelferEinstellung>,
   quelle: { url: 'url', modell: 'modell', schluessel: 'schluessel' } satisfies Felder<Quelle>,
+  // Die Kennung der Quelle (R-99) steht mit Absicht nicht im Verzeichnis: Sie entsteht nur, wenn Quelle oder Rechner im
+  // Fenster gewählt oder dort bestätigt werden (`Deck.aktualisierungEinstellen`); eine Session kann sie weder setzen noch leeren.
+  aktualisierung: { quelle: 'aktualisierung.quelle', rechner: 'aktualisierung.rechner', ordner: 'aktualisierung.ordner', automatik: 'aktualisierung.automatik', kennung: null } satisfies Felder<AktualisierungEinstellung>,
   // Letztes Projekt, Aufklappen der Projektliste, Layout und Fenster merkt sich die Oberfläche selbst; kein Dialog setzt sie.
   oberflaeche: { gestaltung: 'oberflaeche.gestaltung', thema: 'oberflaeche.thema', dichte: 'oberflaeche.dichte', terminalFarben: 'oberflaeche.terminalFarben', terminalSchrift: 'oberflaeche.terminalSchrift', kopfBeschriftet: 'oberflaeche.kopfBeschriftet', leisteBeschriftet: 'oberflaeche.leisteBeschriftet', letztesProjekt: null, alleProjekteOffen: null, layout: null, fenster: null, artefaktFenster: null } satisfies Felder<Oberflaeche>,
   projekt: { veroeffentlichung: 'projekt.veroeffentlichung', lizenz: 'projekt.lizenz', ort: 'projekt.ort', grundregel: 'projekt.grundregel' } satisfies Felder<ProjektMeta>,

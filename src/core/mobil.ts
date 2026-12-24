@@ -19,7 +19,6 @@ import crypto from 'crypto'
 import { APP_ROOT, HOME, TYPEN, ensureDir, nutzer, innerhalb, kurz, readJson, writeFileAtomic, writeJson } from './basis'
 import type { Deck } from './deck'
 import * as pk from './protokoll'
-import { erkennenDatei } from './sprache'
 import * as rm from './roadmap'
 import { tmux } from './tmux/manager'
 import { t, sprache, mobilTexte } from '../texte'
@@ -34,8 +33,6 @@ const CSP = "default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; s
 export const GRENZE = 300 * 1024 * 1024
 /** So lange bleibt Abgeschicktes auf dem Handy sichtbar, um etwas nachzureichen. */
 const SICHTBAR_MS = 12 * 60 * 60 * 1000
-/** Größte Diktataufnahme: einige Minuten Sprache in jedem Format, das ein Handy aufnimmt. */
-export const DIKTAT_GRENZE = 25 * 1024 * 1024
 /** Längster eigener Text zu einer Frage. */
 const TEXT_GRENZE = 8000
 /**
@@ -45,7 +42,6 @@ const TEXT_GRENZE = 8000
 export const LESBAR = ['roadmap', 'projektblatt', 'dokument', 'uebergabe', 'review'] as const
 /** Größte Markdown-Datei, die das Gerät bekommt. */
 const LESEN_GRENZE = 1024 * 1024
-const DIKTAT_ENDUNG: Record<string, string> = { 'audio/mp4': '.m4a', 'audio/x-m4a': '.m4a', 'audio/aac': '.aac', 'audio/webm': '.webm', 'audio/ogg': '.ogg', 'audio/mpeg': '.mp3', 'audio/wav': '.wav', 'audio/x-wav': '.wav' }
 
 /** Wann und von welchem Gerät der Zugang zuletzt benutzt wurde (R-92): ein verlorenes Gerät soll auffallen. */
 export interface Benutzung { zeit: string; geraet: string }
@@ -177,7 +173,7 @@ export class Mobil {
         const d = ziel?.a.dateien.find((x) => x.name === url.searchParams.get('name') && x.art === 'bild')
         if (!ziel || !d) return senden(404, t('server.nichtGefunden'))
         // Nur Bilder, und als eigenes Dokument geöffnet ohne jedes Recht.
-        return senden(200, fs.readFileSync(path.join(pk.anfrageOrdner(ziel.p.pfad, ziel.a.id), d.name)), MIME[path.extname(d.name)] ?? 'application/octet-stream', { 'content-security-policy': "sandbox; default-src 'none'" })
+        return senden(200, fs.readFileSync(path.join(pk.anfrageOrdner(this.deck.ablage(ziel.p), ziel.a.id), d.name)), MIME[path.extname(d.name)] ?? 'application/octet-stream', { 'content-security-policy': "sandbox; default-src 'none'" })
       }
       return senden(404, t('server.nichtGefunden'))
     }
@@ -195,48 +191,22 @@ export class Mobil {
 
     if (url.pathname === '/api/neu') {
       const b = JSON.parse(await text(req)) as { projekt?: string; sitzung?: string; titel?: string }
-      const p = this.deck.projektFrei(String(b.projekt ?? ''))
+      const p = this.deck.projektZumAnsehen(String(b.projekt ?? ''))
       if (!p) return json(404, { fehler: t('fehler.projektUnbekannt') })
       const s = b.sitzung ? this.deck.sitzungen.get(String(b.sitzung)) : undefined
       const a = this.deck.anfrageNeu(p, { von: 'handy', an: s && s.projektId === p.id ? s.id : undefined, titel: String(b.titel ?? '').trim() || t('mobil.ohneTitel'), art: 'beides' })
       return json(200, { id: a.id, projekt: p.id })
     }
 
-    // --- Diktat (R-89): eine Aufnahme wird Text und geht an die Seite zurück, die ihn vor dem Absenden zeigt.
-    // Nichts davon bleibt liegen, und nichts erreicht eine Session, bevor der Mensch es abschickt.
-    if (url.pathname === '/api/diktat') {
-      if (Number(req.headers['content-length'] ?? 0) > DIKTAT_GRENZE) return verwerfen(413, t('server.zuGross'))
-      const typ = String(req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase()
-      const ordner = fs.mkdtempSync(path.join((ensureDir(path.join(HOME, 'diktat')), path.join(HOME, 'diktat')), 'd-'))
-      const datei = path.join(ordner, `aufnahme${DIKTAT_ENDUNG[typ] ?? '.m4a'}`)
-      try {
-        let n = 0
-        const teile: Buffer[] = []
-        for await (const c of req) {
-          n += (c as Buffer).length
-          if (n > DIKTAT_GRENZE) return verwerfen(413, t('server.zuGross'))
-          teile.push(c as Buffer)
-        }
-        if (!n) return json(400, { fehler: t('mobil.leer') })
-        fs.writeFileSync(datei, Buffer.concat(teile))
-        const text = await erkennenDatei(datei, this.deck.einstellungen.get().sprache ?? {})
-        return json(200, { text })
-      } catch (err) {
-        return json(422, { fehler: kurz((err as Error).message, 200) })
-      } finally {
-        fs.rmSync(ordner, { recursive: true, force: true })
-      }
-    }
-
     // --- Eingang des Decks (UI-10): eine Option wählen, die die Session selbst vorgegeben hat, und/oder eigenen Text geben.
     // Eigener Text wird nie in eine Session getippt (V10, R-89): er liegt als Datei neben der Frage, die Session bekommt den Pfad.
     if (url.pathname === '/api/antwort' || url.pathname === '/api/gesehen') {
       const b = JSON.parse((await text(req, TEXT_GRENZE * 4 + 1024)) || '{}') as { option?: string; text?: string; art?: string }
-      const p = this.deck.projektFrei(url.searchParams.get('p') ?? '')
+      const p = this.deck.projektZumAnsehen(url.searchParams.get('p') ?? '')
       const kennung = url.searchParams.get('id') ?? ''
       if (!p) return json(404, { fehler: t('fehler.projektUnbekannt') })
       if (url.pathname === '/api/antwort') {
-        const f = pk.fragen(p.pfad).find((x) => x.id === kennung)
+        const f = pk.fragen(this.deck.ablage(p)).find((x) => x.id === kennung)
         if (!f || f.antwort || f.erledigt) return json(404, { fehler: t('frage.fehlt', { id: kennung }) })
         // Heikle Einstellungen bestätigt nur das Fenster des Decks (R-71); der Kern lehnt es von hier ohnehin ab.
         if (this.deck.einstellungsFrage(p, f).einstellung) return json(403, { fehler: t('einst.nurAmDeck') })
@@ -245,7 +215,7 @@ export class Mobil {
         if (b.option === undefined && !eigen) return json(400, { fehler: t('mobil.optionFehlt') })
         let zeile: string | undefined
         if (eigen) {
-          const datei = pk.frageAntwortDatei(p.pfad, f.id)
+          const datei = pk.frageAntwortDatei(this.deck.ablage(p), f.id)
           writeFileAtomic(datei, `${t('mobil.antwortKopf', { titel: f.titel.replace(/\s+/g, ' '), name: nutzer() })}\n\n${eigen}\n`)
           zeile = t('mobil.antwortDatei', { datei })
         }
@@ -253,8 +223,8 @@ export class Mobil {
         return json(200, { ok: true })
       }
       if (b.art === 'hinweis') {
-        if (!pk.hinweise(p.pfad).some((h) => h.id === kennung)) return json(404, { fehler: t('server.nichtGefunden') })
-        pk.hinweisGesehen(p.pfad, kennung)
+        if (!pk.hinweise(this.deck.ablage(p)).some((h) => h.id === kennung)) return json(404, { fehler: t('server.nichtGefunden') })
+        pk.hinweisGesehen(this.deck.ablage(p), kennung)
       } else if (b.art === 'sitzung') {
         const s = this.deck.sitzungen.get(kennung)
         if (!s || s.projektId !== p.id) return json(404, { fehler: t('server.nichtGefunden') })
@@ -270,7 +240,7 @@ export class Mobil {
 
     if (url.pathname === '/api/hochladen') {
       if (Number(req.headers['content-length'] ?? 0) > GRENZE) return verwerfen(413, t('server.zuGross'))
-      const ordner = pk.anfrageOrdner(p.pfad, a.id)
+      const ordner = pk.anfrageOrdner(this.deck.ablage(p), a.id)
       ensureDir(ordner)
       const teil = path.join(ordner, `.${crypto.randomBytes(6).toString('hex')}.teil`)
       let n = 0
@@ -303,8 +273,8 @@ export class Mobil {
   }
 
   private ziel(url: URL): { p: NonNullable<ReturnType<Deck['projekte']['get']>>; a: pk.Anfrage } | null {
-    const p = this.deck.projektFrei(url.searchParams.get('p') ?? '')
-    const a = p ? pk.anfrage(p.pfad, url.searchParams.get('id') ?? '') : null
+    const p = this.deck.projektZumAnsehen(url.searchParams.get('p') ?? '')
+    const a = p ? pk.anfrage(this.deck.ablage(p), url.searchParams.get('id') ?? '') : null
     return p && a && a.status !== 'erledigt' ? { p, a } : null
   }
 
@@ -313,7 +283,7 @@ export class Mobil {
    * Ohne Farben und Steuerzeichen; es gibt von hier keinen Weg zurück in die Session.
    */
   async bildschirm(pid: string, sid: string): Promise<{ projekt: string; titel: string; zustand: string; text: string; zeit: string } | null> {
-    const p = this.deck.projektFrei(pid)
+    const p = this.deck.projektZumAnsehen(pid)
     const s = p ? this.deck.sitzungen.get(sid) : undefined
     if (!p || !s || s.projektId !== p.id || s.zustand === 'beendet' || !s.tmux) return null
     let text: string
@@ -326,7 +296,7 @@ export class Mobil {
   /** Projekte mit ihren lesbaren Artefakten (R-90), zuletzt benutzte zuerst. */
   lesbare(): { projekte: { id: string; name: string; artefakte: { id: string; titel: string; typ: string }[] }[] } {
     const liste = this.deck.projekte.liste()
-      .filter((p) => p.hatCoop && !p.ausgeblendet && !this.deck.heimatSperre(p))
+      .filter((p) => p.hatCoop && !p.ausgeblendet && !this.deck.sitzungSperre(p))
       .sort((x, y) => (y.zuletzt || 0) - (x.zuletzt || 0) || x.name.localeCompare(y.name))
       .map((p) => ({
         id: p.id, name: p.name,
@@ -341,7 +311,7 @@ export class Mobil {
    * Markdown kommt nur aus dem Projekt (über `innerhalb`, also ohne gesperrte Dateien und ohne Symlinks hinaus).
    */
   lesen(pid: string, aid: string): object | null {
-    const p = this.deck.projektFrei(pid)
+    const p = this.deck.projektZumAnsehen(pid)
     if (!p || !p.hatCoop) return null
     const a = this.deck.projekte.artefakt(p, aid)
     if (!a || !(LESBAR as readonly string[]).includes(a.typ)) return null
@@ -385,11 +355,11 @@ export class Mobil {
     const anfragen: object[] = []
     const projekte: { id: string; name: string; zuletzt: number; sitzungen: { id: string; titel: string }[] }[] = []
     for (const p of this.deck.projekte.liste()) {
-      if (this.deck.heimatSperre(p)) continue
+      if (this.deck.sitzungSperre(p)) continue
       const laufend = this.deck.sitzungen.liste(p.id).filter((s) => s.zustand !== 'beendet')
       if ((p.hatCoop && !p.ausgeblendet) || laufend.length) projekte.push({ id: p.id, name: p.name, zuletzt: laufend.length ? jetzt : p.zuletzt || 0, sitzungen: laufend.map((s) => ({ id: s.id, titel: s.titel })) })
       if (!p.hatCoop) continue
-      for (const a of pk.anfragen(p.pfad)) {
+      for (const a of pk.anfragen(this.deck.ablage(p))) {
         if (a.status === 'erledigt' || (a.status === 'geliefert' && jetzt - Date.parse(a.geliefert ?? a.zeit) > SICHTBAR_MS)) continue
         const s = this.deck.sitzungen.get(a.von === 'handy' ? a.an ?? '' : a.von)
         anfragen.push({

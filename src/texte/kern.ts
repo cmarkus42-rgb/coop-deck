@@ -44,6 +44,8 @@ export const de = {
   'briefing.rolle.schreiben': 'schreiben',
   'fehler.sitzungUnbekannt': 'Session unbekannt.',
   'fehler.sitzungLaeuftNicht': 'Die Session läuft nicht.',
+  'fehler.webVorlage': 'Keine Web-App „{vorlage}“. Bekannt: {liste}.',
+  'fehler.keineWebSitzung': 'Das ist keine Web-Session.',
   'fehler.freigabeOffen': '„{titel}“ wartet auf deine Freigabe. Antworte zuerst im Terminal, der Auftrag geht danach hinaus. Ist dort nichts offen, genügt die Eingabetaste.',
   'fehler.methodeUnbekannt': 'Unbekannte Methode {name}',
   'ablage.unlesbar': '{datei} war nicht lesbar ({grund}); Kopie: {kopie}',
@@ -66,6 +68,8 @@ export const de = {
   'auftrag.uebergabe': 'Setze die Arbeit dort fort, wo die Übergabe {id} aufhört. Sie steht in {pfad} unter „eintraege“. Lies sie zuerst.',
   'auftrag.fragebogen': '{name} hat den Fragebogen „{titel}“ beantwortet ({n} von {von}). Die Antworten stehen im Feld „antwort“ je Frage in {pfad}. Lies sie und arbeite danach weiter.',
   'auftrag.wahl': '{name} hat bei „{titel}“ Variante {variante} gewählt. Wahl und Begründung stehen in {pfad}. Lies sie und arbeite danach weiter.',
+  'auftrag.wahlRegler': '{name} hat bei „{titel}“ Variante {variante} gewählt und die Regler eingestellt. Wahl, Werte (`regler[].wert`) und Begründung stehen in {pfad}. Lies sie und arbeite danach weiter.',
+  'auftrag.regler': '{name} hat bei „{titel}“ die Regler eingestellt. Die Werte (`regler[].wert`) und die Begründung stehen in {pfad}. Lies sie und arbeite danach weiter.',
   'auftrag.punkt': 'Arbeite am Roadmap-Punkt {id} „{titel}“. Auftrag, Abnahmekriterien und Lage stehen im Briefing.',
   'auftrag.liesBriefing': 'Lies zuerst {briefing} — dort stehen Projektkontext und die Regeln der Zusammenarbeit.',
   'sitzung.terminal': 'Terminal {n}',
@@ -146,6 +150,10 @@ export const de = {
   // --- Briefing
   'briefing.titel': '# Coop Deck — Briefing für die Session „{titel}“',
   'briefing.lage': 'Du arbeitest im Projekt „{projekt}“ ({pfad}) in einer Session des Coop Deck. {name} sitzt davor: links dein Terminal, rechts die Artefakte des Projekts im Browserfenster. Arbeitssprache ist Deutsch.',
+  'briefing.web': 'Du arbeitest als Web-App ohne Terminal; an das Projekt kommst du nur über die Werkzeuge deines Connectors. Wo dieses Briefing `coop <befehl>` nennt, nimm das gleichnamige Werkzeug des Connectors (`deck_zeigen`, `deck_hinweis`, `deck_roadmap_status`, `deck_uebergabe` …); eine Shell gibt es nicht. Beginne jeden Zug mit `projekt_start`: es bringt mit, was {name} dir seitdem im Deck geschickt hat.',
+  'briefing.nutzen': 'Dies ist das Werkzeug „{werkzeug}“. Es wird an {name} entwickelt; hier wird es benutzt. Änderungen am Werkzeug selbst (Skripte, Anweisungen, sein .coop/) gehören an {name} und gehen hier beim nächsten Abgleich verloren. Artefakte, Roadmap und Übergaben des Werkzeugs liest du hier nur; coop lehnt ab, was sie ändern würde. Hinweise, Fragen, Anfragen und Bilder dieser Session legt das Deck unter {ablage} ab, nicht im Werkzeug.',
+  'briefing.nutzenArbeiten': 'Arbeiten liegen in den Ordnern dieser Muster: {muster}. Jede hat ihre eigene Heimat; für eine Arbeit startest du die Session in ihrem Ordner.',
+  'briefing.nutzenOhneArbeiten': 'Das Werkzeug nennt keine Arbeiten (`arbeiten` in .coop/project.json).',
   'briefing.arbeit': 'Diese Arbeit gehört zum Werkzeug „{werkzeug}“ ({pfad}); dessen Anweisungen im Ordner darüber gelten mit. Ändere hier die Arbeit, nicht das Werkzeug: am Werkzeug selbst (Code, Skripte, sein .coop/) arbeitet eine Session im Werkzeugordner an dessen Entwicklungs-Heimat.',
   'briefing.zweck': 'Zweck dieser Session: {zweck}',
   'briefing.zusammenarbeit': '## Zusammenarbeit',
@@ -175,6 +183,7 @@ export const de = {
   'briefing.mcp': 'Wo deine CLI MCP unterstützt, gibt es dieselben Funktionen als Tools des Servers `coop` (`coop_zeigen`, `coop_hinweis`, `coop_frage`, `coop_roadmap_status` …). Nimm, was dir zur Hand ist; beides wirkt gleich.',
   'briefing.rueckmeldung': 'Rückmeldungen von {name} kommen als eine Zeile mit dem Pfad einer `.md`-Datei. Lies die Datei ganz: sie nennt je Marke, was gemeint ist und was er dazu sagt. Ist ein Bezug als geschätzt gekennzeichnet, nenne dein Verständnis in einem Satz, bevor du baust. Danach `coop rueckmeldung erledigt <kennung> --notiz "…"`.',
   'briefing.typisiert': 'Typisierte Artefakte trennen Daten und Darstellung: ändere die Datendatei, nie die Typvorlage. Schreibe nicht in `CLAUDE.md`/`AGENTS.md`, um dem Deck etwas mitzuteilen.',
+  'briefing.selbstPruefen': 'Denk mit, ob das Projekt davon gewinnt, dass du deine Arbeit selbst prüfen kannst: ein Autopilot oder eine Simulation mit festem Zufall und anhaltbarer Uhr, ein Artefakt mit Reglern für Fragen, die man sehen muss statt beschreiben, ein Dienst. Lohnt es sich, schlag es {name} in einem Satz vor; gebaut wird es auf {name}s Wort.',
   'briefing.blatt': '## Projektblatt ({pfad})',
   'briefing.blattRegel': 'Vorgaben darin sind verbindlich. Neue Vorgaben von {name} trägst du dort sofort ein.',
   'briefing.gekuerzt': '[gekürzt — vollständig in der Datei]',
@@ -379,6 +388,7 @@ export const de = {
   'befehl.unbeantwortet': 'Noch nicht beantwortet.',
   'befehl.bildOhneFenster': 'Bilder rendert das Fenster des Decks, und gerade ist keins offen. Der Kern läuft weiter; mit offenem Fenster geht es wieder.',
   'befehl.bildWovon': 'Wovon? coop bild <artefakt|adresse>',
+  'befehl.bildNurLokal': '{host} liegt nicht auf diesem Rechner. coop bild lädt nur Adressen von 127.0.0.1 und localhost, nichts aus dem Netz. Eine Seite aus dem Netz: als Datei ins Projekt legen oder mit coop artefakt import aufnehmen.',
   'befehl.bildDeckAdresse': 'Die Adresse zeigt auf das Deck selbst; ein Bild davon gibt es nicht. Seiten des Decks bekommst du so: coop bild <artefakt|datei> mit der Kennung eines Artefakts oder dem Pfad einer Datei im Projekt (coop artefakt liste nennt die Kennungen). Für das Fenster: coop bild --fenster.',
   'befehl.bildZeige': '--zeige kennt: {liste}',
   'befehl.bildDichte': '--dichte kennt: normal, kompakt',
@@ -435,6 +445,7 @@ export const de = {
   coop uebergabe "<Stand>" [--offen "…"]… [--naechster "…"] [--an <projekt>]   --an: an ein anderes Projekt (Name, Kennung, Pfad); entsteht dort
   coop kern start | stop | status              der Kern des Decks, der auch ohne Fenster läuft
   coop kern dienst ein | aus                   Kern beim Anmelden starten (LaunchAgent, systemd)
+  coop aktualisierung stand | sehen | holen | tauschen   neue Fassung von der Quelle holen, bauen, tauschen (Einstellungen → Aktualisierung)
   coop einstellung liste [--json] | zeige <schlüssel>      Einstellungen des Decks
   coop einstellung setze <schlüssel> <wert> [<schlüssel> <wert> …] [--warten]   heikle erst nach Bestätigung im Deck
   coop einstellung probe helfer                Antwortet das Hilfsmodell?
@@ -477,12 +488,15 @@ coop kern dienst ein | aus [--trocken]     beim Anmelden starten (macOS: LaunchA
   'cli.kern.status': `Kern läuft: PID {pid}, seit {seit}
 Rechner: {rechner} (Kennung {kennung})
 Port {port} auf 127.0.0.1, Fassung {fassung}
+Gebaut aus: {commit}
 Fähigkeiten: {faehigkeiten}
 Signatur: {signatur}
 Fenster: {fenster}
 {dienst}
 Protokoll: {log}`,
   'cli.kern.fensterJa': 'verbunden',
+  'cli.kern.commit': '{commit} ({sauber})',
+  'cli.kern.commitUnbekannt': 'unbekannt (aus dem Quelltext gestartet oder vor R-99 gebaut)',
   'cli.kern.signatur.fest': 'fest (eigene Identität; macOS behält die Freigaben über Neubauten)',
   'cli.kern.signatur.adhoc': 'ad hoc (macOS vergisst mit jedem Neubau die Freigaben, etwa Lokales Netzwerk; Abhilfe: Anleitung, „Erste Schritte“, Abschnitt „Die selbst gebaute App und die Freigaben von macOS“)',
   'cli.kern.signatur.unbekannt': 'unbekannt oder nicht zutreffend (kein macOS-App-Bündel, oder codesign gab keine Auskunft)',
@@ -760,6 +774,8 @@ export const en: Record<keyof typeof de, string> = {
   'briefing.rolle.schreiben': 'write',
   'fehler.sitzungUnbekannt': 'Unknown session.',
   'fehler.sitzungLaeuftNicht': 'The session is not running.',
+  'fehler.webVorlage': 'No web app “{vorlage}”. Known: {liste}.',
+  'fehler.keineWebSitzung': 'That is not a web session.',
   'fehler.freigabeOffen': '“{titel}” is waiting for your approval. Answer in the terminal first, the message goes out afterwards. If nothing is open there, pressing Enter is enough.',
   'fehler.methodeUnbekannt': 'Unknown method {name}',
   'ablage.unlesbar': '{datei} could not be read ({grund}); copy: {kopie}',
@@ -782,6 +798,8 @@ export const en: Record<keyof typeof de, string> = {
   'auftrag.uebergabe': 'Continue the work where handover {id} leaves off. It is in {pfad} under “eintraege”. Read it first.',
   'auftrag.fragebogen': '{name} has answered the questionnaire “{titel}” ({n} of {von}). The answers are in the field “antwort” of each question in {pfad}. Read them, then carry on.',
   'auftrag.wahl': '{name} has chosen variant {variante} in “{titel}”. Choice and reasons are in {pfad}. Read them, then carry on.',
+  'auftrag.wahlRegler': '{name} has chosen variant {variante} in “{titel}” and set the sliders. Choice, values (`regler[].wert`) and reasons are in {pfad}. Read them, then carry on.',
+  'auftrag.regler': '{name} has set the sliders in “{titel}”. The values (`regler[].wert`) and reasons are in {pfad}. Read them, then carry on.',
   'auftrag.punkt': 'Work on roadmap item {id} “{titel}”. Task, acceptance criteria and context are in the briefing.',
   'auftrag.liesBriefing': 'First read {briefing} — it holds the project context and the rules for working together.',
   'sitzung.terminal': 'Terminal {n}',
@@ -862,6 +880,10 @@ export const en: Record<keyof typeof de, string> = {
   // --- Briefing
   'briefing.titel': '# Coop Deck — briefing for the session “{titel}”',
   'briefing.lage': 'You are working in the project “{projekt}” ({pfad}) in a session of the Coop Deck. {name} is at the deck: your terminal on the left, the artifacts of the project in the browser pane on the right. The working language is English. The commands, flags, field names and status values of the deck are German words; use them as written.',
+  'briefing.web': 'You work as a web app without a terminal; the project is reached only through your connector’s tools. Where this briefing says `coop <command>`, use the connector tool of the same name (`deck_zeigen`, `deck_hinweis`, `deck_roadmap_status`, `deck_uebergabe` …); there is no shell. Start every turn with `projekt_start`: it brings what {name} sent you in the deck since.',
+  'briefing.nutzen': 'This is the tool “{werkzeug}”. It is developed on {name}; here it is used. Changes to the tool itself (scripts, instructions, its .coop/) belong on {name} and are lost here at the next sync. Here you only read the tool\'s artefacts, roadmap and handovers; coop refuses anything that would change them. The deck keeps this session\'s notes, questions, requests and images under {ablage}, not in the tool.',
+  'briefing.nutzenArbeiten': 'Works live in the folders of these patterns: {muster}. Each has its own home; for a work, start the session in its folder.',
+  'briefing.nutzenOhneArbeiten': 'The tool names no works (`arbeiten` in .coop/project.json).',
   'briefing.arbeit': 'This work belongs to the tool “{werkzeug}” ({pfad}); its instructions in the folder above apply as well. Change the work here, not the tool: the tool itself (code, scripts, its .coop/) is changed by a session in the tool folder at its development home.',
   'briefing.zweck': 'Purpose of this session: {zweck}',
   'briefing.zusammenarbeit': '## Working together',
@@ -891,6 +913,7 @@ export const en: Record<keyof typeof de, string> = {
   'briefing.mcp': 'Where your CLI supports MCP, the same functions exist as tools of the server `coop` (`coop_zeigen`, `coop_hinweis`, `coop_frage`, `coop_roadmap_status` …). Use whichever is at hand; both have the same effect.',
   'briefing.rueckmeldung': 'Feedback from {name} arrives as one line with the path of a `.md` file. Read the whole file: for each mark it says what is meant and what they say about it. If a reference is flagged as estimated, state your understanding in one sentence before you build. Afterwards `coop rueckmeldung erledigt <id> --notiz "…"`.',
   'briefing.typisiert': 'Typed artifacts separate data and presentation: change the data file, never the type template. Do not write to `CLAUDE.md`/`AGENTS.md` to tell the deck something.',
+  'briefing.selbstPruefen': 'Consider whether the project would gain from you being able to check your own work: an autopilot or a simulation with seeded randomness and a clock that can be paused, an artifact with sliders for questions that must be seen rather than described, a service. If it is worth it, propose it to {name} in one sentence; it gets built on {name}\'s word.',
   'briefing.blatt': '## Project sheet ({pfad})',
   'briefing.blattRegel': 'The requirements in it are binding. Enter new requirements from {name} there right away.',
   'briefing.gekuerzt': '[truncated — full text in the file]',
@@ -1095,6 +1118,7 @@ export const en: Record<keyof typeof de, string> = {
   'befehl.unbeantwortet': 'Not answered yet.',
   'befehl.bildOhneFenster': 'Images are rendered by the deck window, and none is open right now. The core keeps running; with a window open it works again.',
   'befehl.bildWovon': 'Of what? coop bild <artifact|url>',
+  'befehl.bildNurLokal': '{host} is not on this machine. coop bild only loads addresses on 127.0.0.1 and localhost, nothing from the network. For a page from the web: put it into the project as a file or take it in with coop artefakt import.',
   'befehl.bildDeckAdresse': 'The address points to the deck itself; there is no picture of it. Pages of the deck are available like this: coop bild <artifact|file> with the id of an artifact or the path of a file in the project (coop artefakt liste lists the ids). For the window: coop bild --fenster.',
   'befehl.bildZeige': '--zeige knows: {liste}',
   'befehl.bildDichte': '--dichte knows: normal, kompakt',
@@ -1151,6 +1175,7 @@ export const en: Record<keyof typeof de, string> = {
   coop uebergabe "<state>" [--offen "…"]… [--naechster "…"] [--an <project>]   --an: to another project (name, id, path); created there
   coop kern start | stop | status              the core of the deck, which also runs without a window
   coop kern dienst ein | aus                   start the core at login (LaunchAgent, systemd)
+  coop aktualisierung stand | sehen | holen | tauschen   fetch, build and swap in a new version from the source (Settings → Update)
   coop einstellung liste [--json] | zeige <key>            settings of the deck
   coop einstellung setze <key> <value> [<key> <value> …] [--warten]   sensitive ones only after confirmation in the deck
   coop einstellung probe helfer                does the helper model answer?
@@ -1198,12 +1223,15 @@ coop kern dienst ein | aus [--trocken]     start at login (macOS: LaunchAgent, L
   'cli.kern.status': `Core running: PID {pid}, since {seit}
 Machine: {rechner} (ID {kennung})
 Port {port} on 127.0.0.1, build {fassung}
+Built from: {commit}
 Capabilities: {faehigkeiten}
 Signature: {signatur}
 Window: {fenster}
 {dienst}
 Log: {log}`,
   'cli.kern.fensterJa': 'connected',
+  'cli.kern.commit': '{commit} ({sauber})',
+  'cli.kern.commitUnbekannt': 'unknown (started from source or built before R-99)',
   'cli.kern.signatur.fest': 'fixed (own identity; macOS keeps permissions across rebuilds)',
   'cli.kern.signatur.adhoc': 'ad hoc (macOS forgets permissions such as Local Network with every rebuild; remedy: guide, “First steps”, section “The self-built app and macOS permissions”)',
   'cli.kern.signatur.unbekannt': 'unknown or not applicable (no macOS app bundle, or codesign gave no answer)',

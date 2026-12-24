@@ -165,6 +165,9 @@ export const de = {
   'typ.variantenwahl.senden': 'Wahl an die Session senden',
   'typ.variantenwahl.nochmal': 'Geänderte Wahl senden',
   'typ.variantenwahl.geschickt': 'Abgeschickt um {zeit}. Die Session liest die Wahl, sobald ihr laufender Schritt endet.',
+  'typ.variantenwahl.grundRegler': 'Was fällt dir auf? Was soll die Session damit machen?',
+  'typ.variantenwahl.sendenRegler': 'Werte an die Session senden',
+  'typ.variantenwahl.nochmalRegler': 'Geänderte Werte senden',
 
   // --- Verlauf der Rückmeldungen
   'typ.verlauf.titel': 'Verlauf: {name}',
@@ -215,6 +218,8 @@ export const de = {
   'typ.dateien.alsSeite': 'Als Seite',
   'typ.dateien.alsSeiteTitel': 'Die Seite selbst in einem eigenen Reiter öffnen (abgeschottet)',
   'typ.dateien.pfadKopieren': 'Pfad kopieren',
+  'typ.dateien.imFinder': 'Im Finder zeigen',
+  'typ.dateien.imDateimanager': 'Im Dateimanager zeigen',
   'typ.dateien.kopiert': 'Kopiert: {pfad}',
   'typ.dateien.ungespeichert': 'ungespeichert',
   'typ.dateien.ungespeichertFrage': '„{name}“ hat ungespeicherte Änderungen.',
@@ -252,6 +257,7 @@ export const de = {
   'typ.dateien.grund.kodierung': 'Die Datei ist kein UTF-8.',
   'typ.dateien.grund.zuGross': 'Zu groß zum Speichern.',
   'typ.dateien.grund.keinEditor': 'Hier gibt es keinen Texteditor, an den das Deck die Datei geben kann.',
+  'typ.dateien.grund.keinDateimanager': 'Kein Fenster des Decks ist offen, das den Eintrag im Dateimanager zeigen könnte.',
   'typ.dateien.extern': 'Im Texteditor öffnen',
   'typ.dateien.externOffen': '„{name}“ ist im Texteditor offen.',
   'typ.dateien.externOrdner': '„{name}“ ist im Dateimanager gezeigt.',
@@ -445,6 +451,9 @@ export const en: Record<keyof typeof de, string> = {
   'typ.variantenwahl.senden': 'Send choice to the session',
   'typ.variantenwahl.nochmal': 'Send changed choice',
   'typ.variantenwahl.geschickt': 'Sent at {zeit}. The session reads the choice as soon as its current step ends.',
+  'typ.variantenwahl.grundRegler': 'What do you notice? What should the session do with it?',
+  'typ.variantenwahl.sendenRegler': 'Send values to the session',
+  'typ.variantenwahl.nochmalRegler': 'Send changed values',
 
   // --- History of feedback
   'typ.verlauf.titel': 'History: {name}',
@@ -495,6 +504,8 @@ export const en: Record<keyof typeof de, string> = {
   'typ.dateien.alsSeite': 'As page',
   'typ.dateien.alsSeiteTitel': 'Open the page itself in a tab of its own (isolated)',
   'typ.dateien.pfadKopieren': 'Copy path',
+  'typ.dateien.imFinder': 'Show in Finder',
+  'typ.dateien.imDateimanager': 'Show in file manager',
   'typ.dateien.kopiert': 'Copied: {pfad}',
   'typ.dateien.ungespeichert': 'unsaved',
   'typ.dateien.ungespeichertFrage': '“{name}” has unsaved changes.',
@@ -532,6 +543,7 @@ export const en: Record<keyof typeof de, string> = {
   'typ.dateien.grund.kodierung': 'The file is not UTF-8.',
   'typ.dateien.grund.zuGross': 'Too large to save.',
   'typ.dateien.grund.keinEditor': 'There is no text editor here the deck could hand the file to.',
+  'typ.dateien.grund.keinDateimanager': 'No deck window is open that could show the entry in the file manager.',
   'typ.dateien.extern': 'Open in text editor',
   'typ.dateien.externOffen': '“{name}” is open in the text editor.',
   'typ.dateien.externOrdner': '“{name}” is shown in the file manager.',
